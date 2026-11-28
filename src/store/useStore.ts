@@ -749,6 +749,7 @@ export const useStore = create<StoreState>((set, get) => ({
       voiceOnboardingCompleted: false,
       language: 'auto',
       autoSpeak: true,
+      autoSendVoice: false,
       speechSpeed: 'normal',
     },
     reminder: {

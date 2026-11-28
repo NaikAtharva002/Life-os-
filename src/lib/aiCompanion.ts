@@ -95,17 +95,17 @@ export type CompanionReplyResult =
 
 export const RIT_NAME = 'Rit';
 
-export const RIT_SUBTITLE = 'Your personal Life OS companion';
+export const RIT_SUBTITLE = 'Your personal AI companion';
 
 export const RIT_ORB_TOOLTIP = 'Talk to Rit';
 
 export const RIT_SUGGESTED_PROMPTS = [
-  '✨ Plan my day',
-  '📚 Help me study',
-  '🎯 Review my goals',
-  '🧠 I feel overwhelmed',
-  '💪 Help me stay consistent',
-  "💬 Let's talk",
+  'Plan my day',
+  'Help me focus',
+  'Review my goals',
+  "I'm feeling overwhelmed",
+  'Help me study',
+  "Let's talk",
 ] as const;
 
 export const RIT_WELCOME_MESSAGE =
@@ -332,11 +332,13 @@ export function buildRitSystemPrompt({
   languagePreference = 'auto',
 }: {
   scopedContext: ScopedContextPacket;
-  languagePreference?: 'auto' | 'en' | 'hi';
+  languagePreference?: 'auto' | 'en' | 'hi' | 'hinglish';
 }): string {
   const languageDirective =
     languagePreference === 'hi'
-      ? 'Respond in natural Hindi or Hinglish matching the user script/style.'
+      ? 'Respond in natural Hindi (Devanagari or clean natural Hindi phrasing matching the user).'
+      : languagePreference === 'hinglish'
+      ? 'Respond in natural Hinglish, mixing casual English and Romanized Hindi naturally.'
       : languagePreference === 'en'
       ? 'Respond in warm, natural conversational English.'
       : 'Mirror the user’s language automatically: respond in English if they write in English, natural Hindi if they write in Hindi, and natural Hinglish if they mix Hindi and English (never force-translate unnecessarily). Remember the conversational language flow.';
@@ -368,7 +370,7 @@ export async function sendCompanionMessage({
   history: CompanionMessage[];
   snapshot: CompanionStoreSnapshot;
   activeRoute?: string;
-  languagePreference?: 'auto' | 'en' | 'hi';
+  languagePreference?: 'auto' | 'en' | 'hi' | 'hinglish';
   signal?: AbortSignal;
 }): Promise<CompanionReplyResult> {
   const connectionStatus = getAIConnectionStatus(snapshot.settings);

@@ -844,7 +844,7 @@ export interface UserWorkspace {
 }
 
 export type RitVoiceGender = 'female' | 'male';
-export type RitLanguagePreference = 'auto' | 'en' | 'hi';
+export type RitLanguagePreference = 'auto' | 'en' | 'hi' | 'hinglish';
 export type RitSpeechSpeed = 'slow' | 'normal' | 'fast';
 
 export interface RitCompanionSettings {
@@ -852,6 +852,7 @@ export interface RitCompanionSettings {
   voiceOnboardingCompleted: boolean;
   language: RitLanguagePreference;
   autoSpeak: boolean;
+  autoSendVoice: boolean;
   speechSpeed: RitSpeechSpeed;
 }
 

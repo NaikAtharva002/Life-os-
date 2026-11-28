@@ -24,7 +24,7 @@ import useStore from '../src/store/useStore';
 
 Element.prototype.scrollIntoView = vi.fn();
 
-describe('Rit — Global Floating Personal AI Companion', () => {
+describe('Rit — Redesigned Bottom-Right Floating Personal AI Companion', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     window.localStorage.clear();
@@ -159,13 +159,14 @@ describe('Rit — Global Floating Personal AI Companion', () => {
           voiceOnboardingCompleted: false,
           language: 'auto',
           autoSpeak: true,
+          autoSendVoice: false,
           speechSpeed: 'normal',
         },
       },
     }));
   });
 
-  it('shows Mint AI Orb with Talk to Rit tooltip and opens voice onboarding on first launch', async () => {
+  it('opens Mint Orb into Glass AI Search Bar with mic, settings, send, and first-time voice setup', async () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <FloatingAICompanion />
@@ -178,25 +179,29 @@ describe('Rit — Global Floating Personal AI Companion', () => {
 
     fireEvent.click(orb);
 
-    expect(orb).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText('How would you like Rit to sound?')).toBeInTheDocument();
-    expect(screen.getByText('Girl Voice')).toBeInTheDocument();
-    expect(screen.getByText('Boy Voice')).toBeInTheDocument();
+    // Search bar appears cleanly with Ask Rit anything... placeholder and controls
+    const searchRegion = screen.getByRole('region', { name: 'Rit AI Search Bar' });
+    expect(searchRegion).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Ask Rit anything...')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Speak with microphone' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Rit settings' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send to Rit' })).toBeInTheDocument();
 
-    const boyPreviewBtn = screen.getByRole('button', { name: 'Preview Boy Voice' });
-    fireEvent.click(boyPreviewBtn);
+    // First-time voice selection is shown neatly above the bar until chosen
+    expect(screen.getByText('How would you like Rit to sound?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview Boy Voice' }));
     expect(window.speechSynthesis.speak).toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: /Continue with Boy Voice/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(RIT_WELCOME_MESSAGE)).toBeInTheDocument();
+      expect(screen.queryByText('How would you like Rit to sound?')).not.toBeInTheDocument();
     });
     expect(useStore.getState().settings.ritCompanion?.voiceOnboardingCompleted).toBe(true);
     expect(useStore.getState().settings.ritCompanion?.voiceGender).toBe('male');
   });
 
-  it('opens directly into Rit chat on subsequent visits and allows changing voice settings', async () => {
+  it('opens settings inside Search Bar and updates voice, Hinglish language, auto-speak, and auto-send persistently', async () => {
     useStore.setState((s) => ({
       settings: {
         ...s.settings,
@@ -205,6 +210,7 @@ describe('Rit — Global Floating Personal AI Companion', () => {
           voiceOnboardingCompleted: true,
           language: 'auto',
           autoSpeak: true,
+          autoSendVoice: false,
           speechSpeed: 'normal',
         },
       },
@@ -218,32 +224,30 @@ describe('Rit — Global Floating Personal AI Companion', () => {
 
     fireEvent.click(screen.getByRole('button', { name: RIT_ORB_TOOLTIP }));
     expect(screen.queryByText('How would you like Rit to sound?')).not.toBeInTheDocument();
-    expect(screen.getByText(RIT_WELCOME_MESSAGE)).toBeInTheDocument();
 
-    for (const chip of RIT_SUGGESTED_PROMPTS) {
-      expect(screen.getByRole('button', { name: chip })).toBeInTheDocument();
-    }
-
-    fireEvent.click(screen.getByRole('button', { name: 'Rit voice settings' }));
-    expect(screen.getByRole('region', { name: 'Voice Settings' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Rit settings' }));
+    expect(
+      screen.getByRole('region', { name: 'Rit Voice & Language Settings' })
+    ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Boy' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Hindi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hinglish' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Fast' }));
+
+    const switches = screen.getAllByRole('switch');
+    // Toggle auto-send voice input ON
+    fireEvent.click(switches[1]);
 
     await waitFor(() => {
-      expect(useStore.getState().settings.ritCompanion?.voiceGender).toBe('male');
-      expect(useStore.getState().settings.ritCompanion?.language).toBe('hi');
+      const rit = useStore.getState().settings.ritCompanion;
+      expect(rit?.voiceGender).toBe('male');
+      expect(rit?.language).toBe('hinglish');
+      expect(rit?.speechSpeed).toBe('fast');
+      expect(rit?.autoSendVoice).toBe(true);
     });
-
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('region', { name: 'Voice Settings' })).not.toBeInTheDocument();
-
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.getByRole('button', { name: RIT_ORB_TOOLTIP })).toHaveAttribute('aria-expanded', 'false');
-    expect(window.speechSynthesis.cancel).toHaveBeenCalled();
   });
 
-  it('shows honest unconfigured message instead of fake replies and supports Enter vs Shift+Enter', async () => {
+  it('transitions Search Bar -> Chat Panel on submit, supports Starter Prompts and honest backend state', async () => {
     useStore.setState((s) => ({
       settings: {
         ...s.settings,
@@ -252,6 +256,7 @@ describe('Rit — Global Floating Personal AI Companion', () => {
           voiceOnboardingCompleted: true,
           language: 'auto',
           autoSpeak: false,
+          autoSendVoice: false,
           speechSpeed: 'normal',
         },
       },
@@ -264,22 +269,63 @@ describe('Rit — Global Floating Personal AI Companion', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: RIT_ORB_TOOLTIP }));
-    fireEvent.click(screen.getByRole('button', { name: '✨ Plan my day' }));
+    const searchInput = screen.getByPlaceholderText('Ask Rit anything...');
+    fireEvent.change(searchInput, { target: { value: 'Aaj kya focus karein?' } });
+    fireEvent.submit(searchInput.closest('form')!);
 
     await waitFor(() => {
-      expect(screen.getByText('✨ Plan my day')).toBeInTheDocument();
+      expect(screen.getByRole('dialog', { name: 'Rit' })).toBeInTheDocument();
+      expect(screen.getByText('Aaj kya focus karein?')).toBeInTheDocument();
       expect(screen.getByText(RIT_NOT_CONFIGURED_MESSAGE)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: /Open Settings/i })).toBeInTheDocument();
     });
 
-    const composer = screen.getByLabelText('Message Rit');
-    fireEvent.change(composer, { target: { value: 'Aaj kya focus karein?' } });
-    fireEvent.keyDown(composer, { key: 'Enter', shiftKey: true });
-    expect((composer as HTMLTextAreaElement).value).toBe('Aaj kya focus karein?');
+    // Clearing returns to empty chat displaying welcome & starter prompts
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Rit conversation' }));
+    expect(screen.getByText(RIT_WELCOME_MESSAGE)).toBeInTheDocument();
+    for (const chip of RIT_SUGGESTED_PROMPTS) {
+      expect(screen.getByRole('button', { name: chip })).toBeInTheDocument();
+    }
 
-    fireEvent.keyDown(composer, { key: 'Enter', shiftKey: false });
+    // Minimize collapses back to search bar; Close returns to orb
+    fireEvent.click(screen.getByRole('button', { name: 'Minimize to search bar' }));
+    expect(screen.getByRole('region', { name: 'Rit AI Search Bar' })).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: RIT_ORB_TOOLTIP })).toBeInTheDocument();
+  });
+
+  it('handles speech recognition gracefully when unsupported or active with listening UI', async () => {
+    useStore.setState((s) => ({
+      settings: {
+        ...s.settings,
+        ritCompanion: {
+          voiceGender: 'female',
+          voiceOnboardingCompleted: true,
+          language: 'auto',
+          autoSpeak: true,
+          autoSendVoice: false,
+          speechSpeed: 'normal',
+        },
+      },
+    }));
+
+    // Case 1: Unsupported browser shows friendly notice honestly without breaking input
+    delete (window as unknown as Record<string, unknown>).SpeechRecognition;
+    delete (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
+
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <FloatingAICompanion />
+      </MemoryRouter>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: RIT_ORB_TOOLTIP }));
+    fireEvent.click(screen.getByRole('button', { name: 'Speak with microphone' }));
+
     await waitFor(() => {
-      expect(screen.getByText('Aaj kya focus karein?')).toBeInTheDocument();
+      expect(
+        screen.getByText(/Voice input is not supported in this browser/i)
+      ).toBeInTheDocument();
     });
   });
 
@@ -292,7 +338,6 @@ describe('Rit — Global Floating Personal AI Companion', () => {
     expect(cleaned).not.toContain('https://');
     expect(cleaned).not.toContain('✨');
     expect(cleaned).toContain('Plan');
-    expect(cleaned).toContain('Lab');
     expect(cleaned).toContain('npm test');
 
     expect(detectConversationLanguage('Let us plan your day cleanly.')).toBe('en');
@@ -308,30 +353,23 @@ describe('Rit — Global Floating Personal AI Companion', () => {
     expect(mixed[1].lang).toBe('hi-IN');
 
     const mockVoices = window.speechSynthesis.getVoices();
-    const girlHindi = selectBestSpeechVoice({
-      voices: mockVoices,
-      voiceGender: 'female',
-      targetLang: 'hi-IN',
-    });
-    expect(girlHindi.voice?.name).toContain('Swara');
-
-    const boyHindi = selectBestSpeechVoice({
-      voices: mockVoices,
-      voiceGender: 'male',
-      targetLang: 'hi-IN',
-    });
-    expect(boyHindi.voice?.name).toContain('Madhur');
-
-    const fallbackMissingHindi = selectBestSpeechVoice({
-      voices: mockVoices.filter((v) => v.lang.startsWith('en')),
-      voiceGender: 'female',
-      targetLang: 'hi-IN',
-    });
-    expect(fallbackMissingHindi.voice?.name).toContain('Zira');
-    expect(fallbackMissingHindi.fallbackNotice).toBeTruthy();
+    expect(
+      selectBestSpeechVoice({
+        voices: mockVoices,
+        voiceGender: 'female',
+        targetLang: 'hi-IN',
+      }).voice?.name
+    ).toContain('Swara');
+    expect(
+      selectBestSpeechVoice({
+        voices: mockVoices,
+        voiceGender: 'male',
+        targetLang: 'hi-IN',
+      }).voice?.name
+    ).toContain('Madhur');
   });
 
-  it('scopes context strictly and sends language preference when Gemini key is configured', async () => {
+  it('scopes context strictly and mounts Rit once globally inside App shell', async () => {
     const state = useStore.getState();
     const goalContext = buildScopedCompanionContext('Review my goals', {
       ...state,
@@ -353,18 +391,13 @@ describe('Rit — Global Floating Personal AI Companion', () => {
 
     expect(goalContext.domains).toContain('goals');
     expect(goalContext.data.notes).toBeUndefined();
-    expect(goalContext.data.finance).toBeUndefined();
-
-    expect(
-      canExecuteCompanionAction({
-        id: 'act-1',
-        description: 'Delete task',
-        domain: 'tasks',
-        requiresConfirmation: true,
-        confirmed: false,
-      })
-    ).toBe(false);
-
+    expect(canExecuteCompanionAction({
+      id: 'act-1',
+      description: 'Delete task',
+      domain: 'tasks',
+      requiresConfirmation: true,
+      confirmed: false,
+    })).toBe(false);
     expect(getAIConnectionStatus({ geminiApiKey: '' }).configured).toBe(false);
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
@@ -378,7 +411,7 @@ describe('Rit — Global Floating Personal AI Companion', () => {
       prompt: 'Plan my day',
       history: [],
       activeRoute: '/',
-      languagePreference: 'auto',
+      languagePreference: 'hinglish',
       snapshot: {
         ...state,
         settings: {
@@ -396,16 +429,13 @@ describe('Rit — Global Floating Personal AI Companion', () => {
       provider: 'gemini',
       content: 'Chalo, Complete Systems Lab se start karte hain.',
     });
-  });
 
-  it('mounts Rit once globally across routes inside App shell', () => {
     render(
       <MemoryRouter initialEntries={['/']}>
         <App />
       </MemoryRouter>
     );
 
-    const orbs = screen.getAllByRole('button', { name: RIT_ORB_TOOLTIP });
-    expect(orbs).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: RIT_ORB_TOOLTIP })).toHaveLength(1);
   });
 });

@@ -86,6 +86,7 @@ export class LifeOSRepository {
         voiceOnboardingCompleted: false,
         language: 'auto',
         autoSpeak: true,
+        autoSendVoice: false,
         speechSpeed: 'normal',
       },
       reminder: {

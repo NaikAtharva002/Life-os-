@@ -36,6 +36,7 @@ export const RIT_DEFAULT_SETTINGS: RitCompanionSettings = {
   voiceOnboardingCompleted: false,
   language: 'auto',
   autoSpeak: true,
+  autoSendVoice: false,
   speechSpeed: 'normal',
 };
 
@@ -197,8 +198,11 @@ export function loadStoredRitSettings(): RitCompanionSettings {
       voiceGender: parsed.voiceGender === 'male' ? 'male' : 'female',
       voiceOnboardingCompleted: Boolean(parsed.voiceOnboardingCompleted),
       language:
-        parsed.language === 'hi' || parsed.language === 'en' ? parsed.language : 'auto',
+        parsed.language === 'hi' || parsed.language === 'en' || parsed.language === 'hinglish'
+          ? parsed.language
+          : 'auto',
       autoSpeak: parsed.autoSpeak !== undefined ? Boolean(parsed.autoSpeak) : true,
+      autoSendVoice: parsed.autoSendVoice !== undefined ? Boolean(parsed.autoSendVoice) : false,
       speechSpeed:
         parsed.speechSpeed === 'slow' || parsed.speechSpeed === 'fast'
           ? parsed.speechSpeed
@@ -341,6 +345,9 @@ export function detectConversationLanguage(
 ): DetectedTextLanguage {
   if (preference === 'hi') {
     return /[\u0900-\u097F]/.test(text) ? 'hi' : 'hinglish';
+  }
+  if (preference === 'hinglish') {
+    return 'hinglish';
   }
   if (preference === 'en') {
     return 'en';
