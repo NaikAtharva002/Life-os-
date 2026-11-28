@@ -250,7 +250,7 @@ export default function SettingsPage() {
                         </span>
                       )}
                       {isActive && (
-                        <span style={{ fontSize: '10px', background: 'var(--accent-primary)', color: '#FFFFFF', padding: '1px 6px', borderRadius: '4px', marginLeft: '6px', fontWeight: 700 }}>
+                        <span style={{ fontSize: '10px', background: 'var(--accent-primary)', color: 'var(--text-on-accent)', padding: '1px 6px', borderRadius: '4px', marginLeft: '6px', fontWeight: 700 }}>
                           ACTIVE
                         </span>
                       )}

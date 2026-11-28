@@ -129,7 +129,7 @@ export default function AnalyticsPage() {
       });
     }
 
-    if (overallAttendancePct < 75) {
+    if (totalClassesCount > 0 && overallAttendancePct < 75) {
       list.push({
         type: 'warning',
         title: 'Academic Attendance Warning',
@@ -137,7 +137,13 @@ export default function AnalyticsPage() {
       });
     }
 
-    if (savingsRate >= 40) {
+    if (financeTransactions.length === 0) {
+      list.push({
+        type: 'tip',
+        title: 'Awaiting Financial Records',
+        desc: 'Log income or expenses inside Finance to compute savings rate and cashflow velocity from real entries.',
+      });
+    } else if (savingsRate >= 40) {
       list.push({
         type: 'positive',
         title: 'Strong Capital Accumulation',
@@ -151,7 +157,7 @@ export default function AnalyticsPage() {
       });
     }
 
-    const overdueCount = tasks.filter((t) => t.isOverdue).length;
+    const overdueCount = tasks.filter((t) => t.isOverdue && !t.isCompleted).length;
     if (overdueCount > 0) {
       list.push({
         type: 'warning',
@@ -160,20 +166,33 @@ export default function AnalyticsPage() {
       });
     }
 
+    if (tasks.length === 0 && habits.length === 0 && goals.length === 0 && financeTransactions.length === 0) {
+      list.push({
+        type: 'tip',
+        title: 'Clean Slate Workspace',
+        desc: 'All metrics show zero until you log your first task, habit, goal, or transaction.',
+      });
+    }
+
     return list;
-  }, [productivityScore, overallAttendancePct, savingsRate, tasks]);
+  }, [productivityScore, overallAttendancePct, totalClassesCount, savingsRate, financeTransactions.length, tasks, habits.length, goals.length]);
 
   return (
-    <div className="page-container" style={{ padding: '24px 28px', maxWidth: '1280px', margin: '0 auto' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '14px' }}>
-        <div>
-          <h1 style={{ fontSize: '26px', fontWeight: 800, margin: '0 0 4px 0', letterSpacing: '-0.02em' }}>
-            Central Intelligence & Analytics
-          </h1>
-          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '14px' }}>
-            Actionable synthesis across productivity, academics, financial velocity, and physical conditioning.
-          </p>
+    <div className="page-container animate-in">
+      <div className="editorial-hero">
+        <div className="editorial-hero-scrim" aria-hidden="true" />
+        <div className="editorial-hero-content">
+          <div>
+            <span className="section-eyebrow" style={{ display: 'inline-block', marginBottom: '6px' }}>
+              Telemetry &amp; Trends
+            </span>
+            <h1 className="font-editorial" style={{ fontSize: 'clamp(1.45rem, 2.3vw, 2rem)', fontWeight: 700, margin: '0 0 6px 0', letterSpacing: '-0.025em', color: 'var(--text-primary)' }}>
+              Central Intelligence &amp; Analytics
+            </h1>
+            <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '13.5px' }}>
+              Actionable synthesis computed solely from your real tasks, academics, financial velocity, and physical conditioning.
+            </p>
+          </div>
         </div>
       </div>
 

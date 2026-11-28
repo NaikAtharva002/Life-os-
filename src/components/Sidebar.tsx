@@ -24,6 +24,7 @@ import {
   Orbit,
   Sparkles,
   Heart,
+  CalendarDays,
   type LucideIcon,
 } from 'lucide-react';
 import useStore from '../store/useStore';
@@ -96,8 +97,19 @@ export default function Sidebar({
   const primaryLoop: NavItem[] = [
     { id: 'dashboard', label: 'Today', icon: Sun, badge: todayTasksCount > 0 ? todayTasksCount : undefined },
     { id: 'tasks', label: 'Tasks', icon: CheckSquare, badge: overdueCount > 0 ? overdueCount : undefined, warning: overdueCount > 0 },
-    { id: 'goals', label: 'Goals', icon: Target, badge: criticalGoalsCount > 0 ? criticalGoalsCount : undefined },
+    { id: 'planner', label: 'Planner', icon: CalendarDays },
     { id: 'habits', label: 'Habits', icon: Repeat },
+    { id: 'goals', label: 'Goals', icon: Target, badge: criticalGoalsCount > 0 ? criticalGoalsCount : undefined },
+  ];
+
+  const cadenceItems: NavItem[] = [
+    { id: 'assistant', label: 'RIT Agent', icon: Sparkles },
+    { id: 'obsidian', label: 'Journal & Notes', icon: FileText },
+    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+    { id: 'focus', label: 'Deep Focus', icon: Compass },
+    { id: 'review', label: 'Evening Review', icon: Moon },
+    { id: 'history', label: 'Review Archive', icon: History },
+    { id: 'universe', label: 'Knowledge Universe', icon: Orbit },
   ];
 
   const studentHub: NavItem[] = [
@@ -106,16 +118,6 @@ export default function Sidebar({
     { id: 'fitness', label: 'Fitness', icon: Dumbbell },
     { id: 'career', label: 'Career', icon: Briefcase },
     { id: 'lifestyle', label: 'Lifestyle', icon: Heart },
-    { id: 'obsidian', label: 'Notes', icon: FileText },
-  ];
-
-  const cadenceItems: NavItem[] = [
-    { id: 'assistant', label: 'RIT Agent', icon: Sparkles },
-    { id: 'universe', label: 'Knowledge Universe', icon: Orbit },
-    { id: 'focus', label: 'Deep Focus', icon: Compass },
-    { id: 'review', label: 'Evening Review', icon: Moon },
-    { id: 'history', label: 'Review Archive', icon: History },
-    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
   ];
 
   const handleNavigate = (viewId: string) => {
@@ -249,37 +251,8 @@ export default function Sidebar({
 
         {/* Navigation Links */}
         <nav className="sidebar-nav">
-          {!collapsed && <div className="sidebar-section-label">Daily Loop</div>}
+          {!collapsed && <div className="sidebar-section-label">Command</div>}
           {primaryLoop.map(renderNavItem)}
-
-          {!collapsed ? (
-            <button
-              type="button"
-              onClick={() => setHubExpanded((p) => !p)}
-              className="sidebar-section-label"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                width: '100%',
-              }}
-            >
-              <span>Student Hub</span>
-              <ChevronDown
-                size={12}
-                style={{
-                  transform: hubExpanded ? 'rotate(0deg)' : 'rotate(-90deg)',
-                  transition: 'transform 160ms ease',
-                }}
-              />
-            </button>
-          ) : (
-            <div style={{ height: '8px' }} />
-          )}
-          {(collapsed || hubExpanded) && studentHub.map(renderNavItem)}
 
           {!collapsed ? (
             <button
@@ -296,7 +269,7 @@ export default function Sidebar({
                 width: '100%',
               }}
             >
-              <span>Cadence</span>
+              <span>Intelligence</span>
               <ChevronDown
                 size={12}
                 style={{
@@ -309,6 +282,35 @@ export default function Sidebar({
             <div style={{ height: '8px' }} />
           )}
           {(collapsed || cadenceExpanded) && cadenceItems.map(renderNavItem)}
+
+          {!collapsed ? (
+            <button
+              type="button"
+              onClick={() => setHubExpanded((p) => !p)}
+              className="sidebar-section-label"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                background: 'transparent',
+                border: 'none',
+                cursor: 'pointer',
+                width: '100%',
+              }}
+            >
+              <span>Dimensions</span>
+              <ChevronDown
+                size={12}
+                style={{
+                  transform: hubExpanded ? 'rotate(0deg)' : 'rotate(-90deg)',
+                  transition: 'transform 160ms ease',
+                }}
+              />
+            </button>
+          ) : (
+            <div style={{ height: '8px' }} />
+          )}
+          {(collapsed || hubExpanded) && studentHub.map(renderNavItem)}
         </nav>
 
         {/* Sidebar Footer */}

@@ -464,7 +464,7 @@ export default function AssistantPage() {
                     padding: '12px 15px',
                     borderRadius: isUser ? '14px 14px 4px 14px' : '14px 14px 14px 4px',
                     background: isUser ? 'var(--accent-primary)' : 'var(--bg-subtle)',
-                    color: isUser ? '#FFFFFF' : 'var(--text-primary)',
+                    color: isUser ? 'var(--text-on-accent)' : 'var(--text-primary)',
                     border: isUser ? 'none' : '1px solid var(--border-default)',
                     fontSize: '13.5px',
                     lineHeight: 1.55,

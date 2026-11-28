@@ -22,6 +22,7 @@ import {
   Orbit,
   Sparkles,
   Heart,
+  CalendarDays,
   X,
 } from 'lucide-react';
 import useStore from '../store/useStore';
@@ -140,9 +141,10 @@ export default function GlobalCommandPalette({
   };
 
   const navRoutes = [
-    { id: 'dashboard', label: 'Today Command Center', shortcut: 'G D', icon: Sun },
+    { id: 'dashboard', label: 'Overview Command Center', shortcut: 'G D', icon: Sun },
     { id: 'assistant', label: 'RIT Intelligence Workspace', shortcut: 'RIT', icon: Sparkles },
     { id: 'tasks', label: 'Tasks & Schedule', shortcut: 'G T', icon: CheckSquare },
+    { id: 'planner', label: 'Planner & Calendar', shortcut: 'G P', icon: CalendarDays },
     { id: 'goals', label: 'Goals & Milestones', shortcut: 'G G', icon: Target },
     { id: 'habits', label: 'Habits & Streaks', shortcut: 'G H', icon: Repeat },
     { id: 'academics', label: 'Academics & Attendance', shortcut: 'G A', icon: GraduationCap },

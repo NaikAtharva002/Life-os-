@@ -192,7 +192,7 @@ Room: ${sub.roomOrLink || 'Lecture Hall'}
   });
 
   return (
-    <div className="page-container" style={{ padding: '24px 28px', maxWidth: '1380px', margin: '0 auto', height: 'calc(100vh - 48px)', display: 'flex', flexDirection: 'column' }}>
+    <div className="page-container animate-in" style={{ minHeight: 'calc(100vh - 120px)', display: 'flex', flexDirection: 'column' }}>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
@@ -278,7 +278,7 @@ Room: ${sub.roomOrLink || 'Lecture Hall'}
                   style={{
                     border: 'none',
                     background: selectedFolder === f ? 'var(--accent)' : 'var(--bg-secondary)',
-                    color: selectedFolder === f ? '#fff' : 'var(--text-muted)',
+                    color: selectedFolder === f ? 'var(--text-on-accent)' : 'var(--text-secondary)',
                     fontSize: '11px',
                     fontWeight: 600,
                     padding: '3px 8px',

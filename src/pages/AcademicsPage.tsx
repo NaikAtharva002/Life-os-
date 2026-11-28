@@ -59,7 +59,7 @@ export default function AcademicsPage() {
   const [subCredits, setSubCredits] = useState('4');
   const [subProf, setSubProf] = useState('');
   const [subRoom, setSubRoom] = useState('');
-  const [subColor, setSubColor] = useState('#6366F1');
+  const [subColor, setSubColor] = useState('#B6F536');
   const [subTargetAtt, setSubTargetAtt] = useState('75');
 
   const [asgTitle, setAsgTitle] = useState('');
@@ -157,61 +157,44 @@ export default function AcademicsPage() {
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
-      {/* 1. EDITORIAL PHOTOGRAPHIC HERO SECTION */}
-      <section
-        className="editorial-hero"
-        style={{
-          minHeight: '220px',
-          backgroundImage: `url(${getPhoto('academics-hero').path})`,
-          backgroundPosition: 'center 45%',
-        }}
-      >
-        <div className="editorial-hero-scrim" />
+      {/* 1. AMBIENT EDITORIAL HEADER */}
+      <section className="editorial-hero">
+        <div className="editorial-hero-scrim" aria-hidden="true" />
 
-        <div className="editorial-hero-content" style={{ padding: '24px 32px' }}>
+        <div className="editorial-hero-content">
           <div>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 600,
-                color: 'var(--accent-light)',
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-                display: 'inline-block',
-                marginBottom: '6px',
-              }}
-            >
+            <span className="section-eyebrow" style={{ display: 'inline-block', marginBottom: '6px' }}>
               Academic Excellence
             </span>
             <h1
               className="font-editorial"
               style={{
-                fontSize: '32px',
-                fontWeight: 500,
-                color: '#ffffff',
+                fontSize: 'clamp(1.45rem, 2.3vw, 2rem)',
+                fontWeight: 700,
+                color: 'var(--text-primary)',
                 margin: '0 0 6px 0',
-                letterSpacing: '-0.02em',
+                letterSpacing: '-0.025em',
               }}
             >
               University Command &amp; Scholarship
             </h1>
-            <p style={{ margin: 0, fontSize: '13.5px', color: 'rgba(255, 255, 255, 0.92)', maxWidth: '560px' }}>
+            <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--text-secondary)', maxWidth: '560px' }}>
               Attendance safety calculus, assignment pipeline, and examination preparation.
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: '10px' }}>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <button
+              type="button"
               onClick={() => setShowAsgModal(true)}
               className="btn btn-secondary"
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', background: 'rgba(9, 9, 11, 0.82)', backdropFilter: 'blur(8px)', color: '#FFFFFF', borderColor: 'var(--border-default)' }}
             >
               <Clock size={15} /> New Assignment
             </button>
             <button
+              type="button"
               onClick={() => setShowSubjectModal(true)}
               className="btn btn-primary"
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}
             >
               <Plus size={15} /> Add Subject
             </button>

@@ -52,18 +52,18 @@ export default function DesignSystemPage() {
   const [progressVal, setProgressVal] = useState(68);
 
   const brandColors = [
-    { name: 'Electric Indigo', hex: '#6366F1', role: 'Primary action, focus states, active navigation', token: '--accent-primary' },
-    { name: 'Amber Momentum', hex: '#F59E0B', role: 'Streaks, velocity highlights, warning accents', token: '--accent-secondary' },
-    { name: 'Obsidian Zinc', hex: '#09090B', role: 'Dark mode canvas, primary ink on light theme', token: '--bg-main' },
-    { name: 'Paper Ivory', hex: '#F8F9FB', role: 'Light mode canvas, crisp soft surface contrast', token: '--bg-surface' },
-    { name: 'Neutral Slate', hex: '#71717A', role: 'Secondary metadata, borders, subtle chrome', token: '--text-muted' },
+    { name: 'Acid Lime', hex: '#B6F536', role: 'Primary action, focus states, active navigation (Dark)', token: '--accent-primary' },
+    { name: 'Restrained Mint', hex: '#5CE1A6', role: 'Secondary momentum, balanced milestones, highlights', token: '--accent-secondary' },
+    { name: 'Deep Obsidian Ink', hex: '#060709', role: 'Deep ambient dark background canvas', token: '--bg-main' },
+    { name: 'Layered Graphite', hex: '#0F1216', role: 'Primary dark cards and elevated panels', token: '--bg-surface' },
+    { name: 'Cool Muted Gray', hex: '#9CA3B0', role: 'Secondary readable labels and UI metadata', token: '--text-secondary' },
   ];
 
   const semanticStatuses = [
-    { name: 'Success (Emerald)', token: '--status-success', bgToken: '--status-success-bg', hex: '#10B981' },
-    { name: 'Warning (Amber)', token: '--status-warning', bgToken: '--status-warning-bg', hex: '#F59E0B' },
-    { name: 'Danger (Rose)', token: '--status-danger', bgToken: '--status-danger-bg', hex: '#F43F5E' },
-    { name: 'Info (Sky)', token: '--status-info', bgToken: '--status-info-bg', hex: '#38BDF8' },
+    { name: 'Success (Muted Green)', token: '--status-success', bgToken: '--status-success-bg', hex: '#4ADE80' },
+    { name: 'Warning (Soft Amber)', token: '--status-warning', bgToken: '--status-warning-bg', hex: '#FBBF24' },
+    { name: 'Danger (Restrained Red)', token: '--status-danger', bgToken: '--status-danger-bg', hex: '#F87171' },
+    { name: 'Info (Cool Cyan)', token: '--status-info', bgToken: '--status-info-bg', hex: '#67E8F9' },
   ];
 
   return (
@@ -82,14 +82,14 @@ export default function DesignSystemPage() {
       >
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-            <span className="badge badge-brick">Obsidian Studio &amp; Paper Ivory</span>
-            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Internal Token Gallery</span>
+            <span className="badge badge-brick">Ambient Dark Intelligence &amp; Paper Ink</span>
+            <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Internal Token Gallery</span>
           </div>
           <h1 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
-            LIFE OS Design System 3.0
+            LIFE OS Design System 4.0
           </h1>
           <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
-            Unified Swiss Linear design tokens, self-hosted Plus Jakarta Sans + JetBrains Mono typography, and zero-noise UI primitives.
+            Deep ink surfaces, electric lime/acid green accents, selective Liquid Glass overlays, and Plus Jakarta Sans + JetBrains Mono typography.
           </p>
         </div>
 

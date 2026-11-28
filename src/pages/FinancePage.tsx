@@ -175,64 +175,48 @@ export default function FinancePage() {
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
       {/* 1. EDITORIAL PHOTOGRAPHIC HERO SECTION */}
-      <section
-        className="editorial-hero"
-        style={{
-          minHeight: '220px',
-          backgroundImage: `url(${getPhoto('finance-hero').path})`,
-          backgroundPosition: 'center 40%',
-        }}
-      >
-        <div className="editorial-hero-scrim" />
+      <section className="editorial-hero">
+        <div className="editorial-hero-scrim" aria-hidden="true" />
 
-        <div className="editorial-hero-content" style={{ padding: '24px 32px' }}>
+        <div className="editorial-hero-content">
           <div>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 600,
-                color: 'var(--accent-light)',
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-                display: 'inline-block',
-                marginBottom: '6px',
-              }}
-            >
+            <span className="section-eyebrow" style={{ display: 'inline-block', marginBottom: '6px' }}>
               Capital &amp; Wealth Architecture
             </span>
             <h1
               className="font-editorial"
               style={{
-                fontSize: '32px',
-                fontWeight: 500,
-                color: '#ffffff',
+                fontSize: 'clamp(1.45rem, 2.3vw, 2rem)',
+                fontWeight: 700,
+                color: 'var(--text-primary)',
                 margin: '0 0 6px 0',
-                letterSpacing: '-0.02em',
+                letterSpacing: '-0.025em',
               }}
             >
               Financial Velocity &amp; Cashflow
             </h1>
-            <p style={{ margin: 0, fontSize: '13.5px', color: 'rgba(255, 255, 255, 0.85)', maxWidth: '520px' }}>
+            <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--text-secondary)', maxWidth: '520px' }}>
               Local-first expense tracking, savings runways, and disciplined allocation.
             </p>
           </div>
 
           <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
             <button
+              type="button"
               onClick={() => setShowBudgetModal(true)}
               className="btn btn-secondary btn-sm"
-              style={{ background: 'rgba(9, 9, 11, 0.82)', backdropFilter: 'blur(8px)', color: '#FFFFFF', borderColor: 'var(--border-default)' }}
             >
               Set Budget
             </button>
             <button
+              type="button"
               onClick={() => setShowSavingsModal(true)}
               className="btn btn-secondary btn-sm"
-              style={{ background: 'rgba(9, 9, 11, 0.82)', backdropFilter: 'blur(8px)', color: '#FFFFFF', borderColor: 'var(--border-default)' }}
             >
               <PiggyBank size={13} /> Savings Goal
             </button>
             <button
+              type="button"
               onClick={() => setShowTxModal(true)}
               className="btn btn-primary btn-sm"
             >

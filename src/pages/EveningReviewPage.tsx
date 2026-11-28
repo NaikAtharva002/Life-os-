@@ -484,7 +484,7 @@ export default function EveningReviewPage() {
                         flexShrink: 0,
                       }}
                     >
-                      {isCompleted && <Check size={12} color="#ffffff" strokeWidth={2.5} />}
+                      {isCompleted && <Check size={12} color="var(--text-on-accent)" strokeWidth={2.5} />}
                     </div>
                     <div>
                       <div
@@ -497,8 +497,8 @@ export default function EveningReviewPage() {
                       >
                         {h.name}
                       </div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }} className="tabular">
-                        🔥 {h.streak}d streak
+                      <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }} className="tabular">
+                        {h.streak}d streak
                       </div>
                     </div>
                   </div>
@@ -512,7 +512,7 @@ export default function EveningReviewPage() {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: '#fff',
+                      color: isCompleted ? 'var(--text-on-accent)' : 'var(--text-secondary)',
                     }}
                   >
                     {isCompleted ? <Check size={14} strokeWidth={3} /> : '·'}
@@ -693,7 +693,7 @@ export default function EveningReviewPage() {
                     height: '26px',
                     borderRadius: '50%',
                     background: colors[idx],
-                    color: '#fff',
+                    color: 'var(--text-on-accent)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sun, CheckSquare, Repeat, Target, Menu, Plus } from 'lucide-react';
+import { Sun, CheckSquare, CalendarDays, Target, Menu, Plus } from 'lucide-react';
 import useStore from '../store/useStore';
 import { todayLocal } from '../lib/dates';
 
@@ -18,7 +18,7 @@ export default function MobileBottomNav({ onOpenMenu, onQuickCreate }: MobileBot
     (t) => !t.isCompleted && (t.isOverdue || (t.dueDate && t.dueDate < todayStr))
   ).length;
 
-  const isMoreActive = !['dashboard', 'tasks', 'habits', 'goals'].includes(activeView);
+  const isMoreActive = !['dashboard', 'tasks', 'planner'].includes(activeView);
 
   return (
     <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
@@ -66,15 +66,15 @@ export default function MobileBottomNav({ onOpenMenu, onQuickCreate }: MobileBot
 
         <button
           type="button"
-          onClick={() => setActiveView('habits')}
-          className={`mobile-bottom-nav-item ${activeView === 'habits' ? 'active' : ''}`}
-          aria-label="Habits"
-          aria-current={activeView === 'habits' ? 'page' : undefined}
+          onClick={() => setActiveView('planner')}
+          className={`mobile-bottom-nav-item ${activeView === 'planner' ? 'active' : ''}`}
+          aria-label="Planner"
+          aria-current={activeView === 'planner' ? 'page' : undefined}
         >
           <div className="mobile-bottom-nav-icon-wrapper">
-            <Repeat size={19} strokeWidth={activeView === 'habits' ? 2.2 : 1.8} />
+            <CalendarDays size={19} strokeWidth={activeView === 'planner' ? 2.2 : 1.8} />
           </div>
-          <span className="mobile-bottom-nav-label">Habits</span>
+          <span className="mobile-bottom-nav-label">Planner</span>
         </button>
 
         <button

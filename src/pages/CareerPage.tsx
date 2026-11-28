@@ -16,7 +16,7 @@ import {
   Calendar,
 } from 'lucide-react';
 import type { JobApplication } from '../types';
-import { EmptyState } from '../components/ui';
+import { EmptyState, PageHeader } from '../components/ui';
 import ContextualTipBanner from '../components/ContextualTipBanner';
 
 export default function CareerPage() {
@@ -141,35 +141,30 @@ export default function CareerPage() {
   };
 
   return (
-    <div className="page-container" style={{ padding: '24px 28px', maxWidth: '1280px', margin: '0 auto' }}>
-      {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', flexWrap: 'wrap', gap: '16px' }}>
-        <div>
-          <h1 style={{ fontSize: '26px', fontWeight: 800, margin: '0 0 4px 0', letterSpacing: '-0.02em' }}>
-            Career & Engineering Roadmap
-          </h1>
-          <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '14px' }}>
-            Job & internship applications pipeline, skill development matrix, and project portfolio.
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <button
-            onClick={() => setShowProjectModal(true)}
-            className="btn btn-secondary"
-            style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}
-          >
-            <FolderGit2 size={16} /> Add Project
-          </button>
-          <button
-            onClick={() => setShowAppModal(true)}
-            className="btn btn-primary"
-            style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}
-          >
-            <Plus size={16} /> Add Application
-          </button>
-        </div>
-      </div>
+    <div className="page-container animate-in">
+      <PageHeader
+        eyebrow="Engineering & Trajectory"
+        title="Career & Engineering Roadmap"
+        description="Job and internship applications pipeline, skill development matrix, and project portfolio."
+        actions={
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => setShowProjectModal(true)}
+              className="btn btn-secondary"
+            >
+              <FolderGit2 size={16} /> Add Project
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAppModal(true)}
+              className="btn btn-primary"
+            >
+              <Plus size={16} /> Add Application
+            </button>
+          </div>
+        }
+      />
 
       {/* Career Metrics Strip */}
       <div className="summary-strip">

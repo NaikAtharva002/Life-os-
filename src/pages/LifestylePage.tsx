@@ -16,7 +16,7 @@ import {
 import useStore from '../store/useStore';
 import { todayLocal } from '../lib/dates';
 import type { LifestyleCategory, LifestyleItem } from '../types';
-import { EmptyState } from '../components/ui';
+import { EmptyState, PageHeader } from '../components/ui';
 
 const CATEGORIES: Array<{ id: 'all' | LifestyleCategory; label: string }> = [
   { id: 'all', label: 'All Dimensions' },
@@ -143,52 +143,39 @@ export default function LifestylePage() {
 
   return (
     <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Header */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          flexWrap: 'wrap',
-          gap: '12px',
-        }}
-      >
-        <div>
-          <h1 style={{ fontSize: '22px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-            Lifestyle & Experiences
-          </h1>
-          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '4px 0 0' }}>
-            Track travel plans, hobbies, meaningful memories, relationships, and lived experiences outside work.
-          </p>
-        </div>
-
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => {
-              try {
-                sessionStorage.setItem(
-                  'lifeos_rit_pending_prompt',
-                  'Summarize my lifestyle balance, hobbies, and planned experiences.'
-                );
-              } catch {}
-              setActiveView('assistant');
-            }}
-          >
-            <Sparkles size={15} />
-            Ask RIT
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => openNewModal()}
-          >
-            <Plus size={15} />
-            Add Experience
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        eyebrow="Human Dimensions"
+        title="Lifestyle & Experiences"
+        description="Track travel plans, hobbies, meaningful memories, relationships, and lived experiences outside work."
+        actions={
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => {
+                try {
+                  sessionStorage.setItem(
+                    'lifeos_rit_pending_prompt',
+                    'Summarize my lifestyle balance, hobbies, and planned experiences.'
+                  );
+                } catch {}
+                setActiveView('assistant');
+              }}
+            >
+              <Sparkles size={15} />
+              Ask RIT
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => openNewModal()}
+            >
+              <Plus size={15} />
+              Add Experience
+            </button>
+          </div>
+        }
+      />
 
       {/* Summary Cards */}
       <div

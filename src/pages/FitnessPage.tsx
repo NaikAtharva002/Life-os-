@@ -204,60 +204,43 @@ export default function FitnessPage() {
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '28px' }}>
       {/* 1. EDITORIAL PHOTOGRAPHIC HERO SECTION */}
-      <section
-        className="editorial-hero"
-        style={{
-          minHeight: '220px',
-          backgroundImage: `url(${getPhoto('gym-hero').path})`,
-          backgroundPosition: 'center 35%',
-        }}
-      >
-        <div className="editorial-hero-scrim" />
+      <section className="editorial-hero">
+        <div className="editorial-hero-scrim" aria-hidden="true" />
 
-        <div className="editorial-hero-content" style={{ padding: '24px 32px' }}>
+        <div className="editorial-hero-content">
           <div>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 600,
-                color: 'var(--accent-light)',
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-                display: 'inline-block',
-                marginBottom: '6px',
-              }}
-            >
+            <span className="section-eyebrow" style={{ display: 'inline-block', marginBottom: '6px' }}>
               Strength &amp; Conditioning
             </span>
             <h1
               className="font-editorial"
               style={{
-                fontSize: '32px',
-                fontWeight: 500,
-                color: '#ffffff',
+                fontSize: 'clamp(1.45rem, 2.3vw, 2rem)',
+                fontWeight: 700,
+                color: 'var(--text-primary)',
                 margin: '0 0 6px 0',
-                letterSpacing: '-0.02em',
+                letterSpacing: '-0.025em',
               }}
             >
               Progressive Overload &amp; Body Architecture
             </h1>
-            <p style={{ margin: 0, fontSize: '13.5px', color: '#cbd5e1', maxWidth: '540px' }}>
+            <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--text-secondary)', maxWidth: '540px' }}>
               Track weights, session volumes, hypertrophy splits, and body composition.
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: '10px' }}>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <button
+              type="button"
               onClick={() => setShowMetricModal(true)}
               className="btn btn-secondary"
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', background: 'rgba(9, 9, 11, 0.82)', backdropFilter: 'blur(8px)', color: '#FFFFFF', borderColor: 'var(--border-default)' }}
             >
               <Scale size={15} /> Log Weight
             </button>
             <button
+              type="button"
               onClick={() => setShowLogModal(true)}
               className="btn btn-primary"
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px' }}
             >
               <Plus size={15} /> Log Workout
             </button>

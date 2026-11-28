@@ -39,6 +39,7 @@ const AnalyticsPage = React.lazy(() => import('./pages/AnalyticsPage'));
 const KnowledgeUniversePage = React.lazy(() => import('./pages/KnowledgeUniversePage'));
 const AssistantPage = React.lazy(() => import('./pages/AssistantPage'));
 const LifestylePage = React.lazy(() => import('./pages/LifestylePage'));
+const PlannerPage = React.lazy(() => import('./pages/PlannerPage'));
 const DesignSystemPage = React.lazy(() => import('./pages/DesignSystemPage'));
 
 function PageSkeletonFallback() {
@@ -227,12 +228,14 @@ export default function App() {
         const jumpMap: Record<string, string> = {
           d: 'dashboard',
           t: 'tasks',
+          p: 'planner',
           g: 'goals',
           h: 'habits',
           f: 'finance',
           w: 'fitness',
           a: 'academics',
           c: 'career',
+          l: 'lifestyle',
           n: 'obsidian',
           u: 'universe',
           r: 'review',
@@ -332,6 +335,25 @@ export default function App() {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
             <button
               type="button"
+              onClick={() => setActiveView('assistant')}
+              className="btn btn-secondary btn-sm desktop-only"
+              title="Open RIT Intelligence"
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  width: '7px',
+                  height: '7px',
+                  borderRadius: '50%',
+                  background: 'var(--accent-primary)',
+                  display: 'inline-block',
+                }}
+              />
+              RIT
+            </button>
+
+            <button
+              type="button"
               onClick={() => setCommandPaletteOpen(true)}
               className="toolbar-search-btn"
               aria-label="Search and command palette"
@@ -376,6 +398,8 @@ export default function App() {
                 <Route path="/" element={<Dashboard />} />
                 <Route path="/today" element={<Navigate to="/" replace />} />
                 <Route path="/tasks" element={<TasksPage />} />
+                <Route path="/planner" element={<PlannerPage />} />
+                <Route path="/calendar" element={<Navigate to="/planner" replace />} />
                 <Route path="/goals" element={<GoalsPage />} />
                 <Route path="/habits" element={<HabitsPage />} />
                 <Route path="/academics" element={<AcademicsPage />} />

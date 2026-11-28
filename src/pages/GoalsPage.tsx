@@ -242,56 +242,39 @@ export default function GoalsPage() {
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
 
-      {/* 1. EDITORIAL PHOTOGRAPHIC HEADER BANNER */}
-      <section
-        className="editorial-hero"
-        style={{
-          minHeight: '210px',
-          backgroundImage: `url(${getPhoto('dashboard-workspace').path})`,
-          backgroundPosition: 'center 40%',
-        }}
-      >
-        <div className="editorial-hero-scrim" />
+      {/* 1. AMBIENT EDITORIAL HEADER */}
+      <section className="editorial-hero">
+        <div className="editorial-hero-scrim" aria-hidden="true" />
 
-        <div className="editorial-hero-content" style={{ padding: '24px 32px' }}>
+        <div className="editorial-hero-content">
           <div>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 600,
-                color: 'var(--accent-light)',
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-                display: 'inline-block',
-                marginBottom: '6px',
-              }}
-            >
+            <span className="section-eyebrow" style={{ display: 'inline-block', marginBottom: '6px' }}>
               Strategic Horizons 2.0
             </span>
             <h1
               className="font-editorial"
               style={{
-                fontSize: '32px',
-                fontWeight: 500,
-                color: '#ffffff',
+                fontSize: 'clamp(1.45rem, 2.3vw, 2rem)',
+                fontWeight: 700,
+                color: 'var(--text-primary)',
                 margin: '0 0 6px 0',
-                letterSpacing: '-0.02em',
+                letterSpacing: '-0.025em',
               }}
             >
               Goal Planning &amp; Execution Engine
             </h1>
-            <p style={{ margin: 0, fontSize: '13.5px', color: 'rgba(255, 255, 255, 0.85)', maxWidth: '540px' }}>
+            <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--text-secondary)', maxWidth: '540px' }}>
               Bridge ambitions with actionable milestones, quantitative targets, and connected daily execution.
             </p>
           </div>
 
           <button
+            type="button"
             className="btn btn-primary"
             onClick={() => {
               setEditingGoal(undefined);
               setIsModalOpen(true);
             }}
-            style={{ padding: '8px 18px', fontSize: '13px' }}
           >
             <Plus size={15} /> Create Goal
           </button>
@@ -767,7 +750,7 @@ export default function GoalsPage() {
                               flexShrink: 0,
                             }}
                           >
-                            {m.isCompleted && <Check size={9} color="#fff" strokeWidth={3} />}
+                            {m.isCompleted && <Check size={9} color="var(--text-on-accent)" strokeWidth={3} />}
                           </div>
                           <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                             {m.title}
@@ -1025,9 +1008,9 @@ export default function GoalsPage() {
                       padding: '4px 8px',
                       borderRadius: '4px',
                       background: 'var(--palette-brick)',
-                      color: '#ffffff',
+                      color: 'var(--text-on-accent)',
                       fontSize: '10.5px',
-                      fontWeight: 600,
+                      fontWeight: 700,
                       whiteSpace: 'nowrap',
                     }}
                   >
@@ -1080,9 +1063,9 @@ export default function GoalsPage() {
                       padding: '4px 8px',
                       borderRadius: '4px',
                       background: 'var(--palette-walnut)',
-                      color: '#ffffff',
+                      color: 'var(--text-on-accent)',
                       fontSize: '10.5px',
-                      fontWeight: 600,
+                      fontWeight: 700,
                       whiteSpace: 'nowrap',
                     }}
                   >

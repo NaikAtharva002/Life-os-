@@ -13,3 +13,4 @@ export * from './Toast';
 export * from './Skeleton';
 export * from './ImageWithFallback';
 export * from './HabitIcon';
+export * from './PageHeader';

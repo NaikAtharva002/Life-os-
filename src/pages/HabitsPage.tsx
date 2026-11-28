@@ -135,9 +135,9 @@ export default function HabitsPage() {
   const getHeatmapColor = (level: number) => {
     switch (level) {
       case 1:
-        return 'rgba(99, 102, 241, 0.28)';
+        return 'color-mix(in srgb, var(--accent-primary) 26%, transparent)';
       case 2:
-        return 'rgba(99, 102, 241, 0.62)';
+        return 'color-mix(in srgb, var(--accent-primary) 58%, transparent)';
       case 3:
         return 'var(--accent-primary)';
       default:
@@ -197,60 +197,40 @@ export default function HabitsPage() {
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {/* 1. EDITORIAL PHOTOGRAPHIC HERO BANNER */}
-      <section
-        className="editorial-hero"
-        style={{
-          minHeight: '220px',
-          backgroundImage: `url(${getPhoto('habit-reading').path})`,
-          backgroundPosition: 'center 45%',
-          borderRadius: '16px',
-          overflow: 'hidden',
-          position: 'relative',
-        }}
-      >
-        <div className="editorial-hero-scrim" />
+      {/* 1. AMBIENT EDITORIAL HEADER */}
+      <section className="editorial-hero">
+        <div className="editorial-hero-scrim" aria-hidden="true" />
 
-        <div className="editorial-hero-content" style={{ padding: '28px 36px', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '16px' }}>
+        <div className="editorial-hero-content">
           <div>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 700,
-                color: 'var(--accent-light)',
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-                display: 'inline-block',
-                marginBottom: '6px',
-              }}
-            >
-              Habit Architecture 2.0 • Behavioral Systems
+            <span className="section-eyebrow" style={{ display: 'inline-block', marginBottom: '6px' }}>
+              Habit Architecture 2.0 · Behavioral Systems
             </span>
             <h1
               className="font-editorial"
               style={{
-                fontSize: '32px',
-                fontWeight: 600,
-                color: '#ffffff',
+                fontSize: 'clamp(1.45rem, 2.3vw, 2rem)',
+                fontWeight: 700,
+                color: 'var(--text-primary)',
                 margin: '0 0 6px 0',
-                letterSpacing: '-0.02em',
+                letterSpacing: '-0.025em',
               }}
             >
               The Architecture of Consistency
             </h1>
-            <p style={{ margin: 0, fontSize: '13.5px', color: 'rgba(255, 255, 255, 0.88)', maxWidth: '540px', lineHeight: 1.4 }}>
+            <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--text-secondary)', maxWidth: '540px', lineHeight: 1.45 }}>
               We do not rise to the level of our goals; we fall to the level of our daily systems. Build automaticity through atomic habits.
             </p>
           </div>
 
           <div style={{ display: 'flex', gap: '10px' }}>
             <button
+              type="button"
               className="btn btn-primary"
               onClick={() => {
                 setEditingHabit(undefined);
                 setIsModalOpen(true);
               }}
-              style={{ padding: '10px 20px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', boxShadow: '0 4px 14px var(--accent-border)' }}
             >
               <Plus size={16} /> Deploy Habit
             </button>
@@ -488,15 +468,15 @@ export default function HabitsPage() {
                           width: '38px',
                           height: '38px',
                           borderRadius: '10px',
-                          backgroundColor: h.color || '#6366F1',
+                          backgroundColor: h.color || 'var(--accent-primary)',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
                           fontSize: '20px',
-                          boxShadow: `0 3px 10px ${h.color || '#6366F1'}30`,
+                          boxShadow: '0 3px 10px var(--accent-subtle)',
                         }}
                       >
-                        <HabitIcon icon={h.icon} size={20} color="var(--accent-primary)" />
+                        <HabitIcon icon={h.icon} size={20} color="var(--text-on-accent)" />
                       </div>
                       <div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -752,11 +732,11 @@ export default function HabitsPage() {
                 Adherence density across all active habit protocols
               </span>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
               <span>Low</span>
               <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: 'var(--bg-subtle)', border: '1px solid var(--border-default)' }} />
-              <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: 'rgba(99, 102, 241, 0.28)' }} />
-              <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: 'rgba(99, 102, 241, 0.62)' }} />
+              <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: 'color-mix(in srgb, var(--accent-primary) 26%, transparent)' }} />
+              <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: 'color-mix(in srgb, var(--accent-primary) 58%, transparent)' }} />
               <span style={{ width: '12px', height: '12px', borderRadius: '3px', background: 'var(--accent-primary)' }} />
               <span>High</span>
             </div>

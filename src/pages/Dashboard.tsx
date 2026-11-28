@@ -222,8 +222,8 @@ export default function Dashboard() {
     ringCircumference - (timerProgressPct / 100) * ringCircumference;
 
   return (
-    <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      {/* 1. CLEAN TODAY COMMAND HEADER */}
+    <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
+      {/* 1. PERSONAL EDITORIAL WELCOME & QUICK ACTION STRIP */}
       <section
         style={{
           display: 'flex',
@@ -231,13 +231,14 @@ export default function Dashboard() {
           justifyContent: 'space-between',
           flexWrap: 'wrap',
           gap: '16px',
-          paddingBottom: '4px',
+          paddingBottom: '6px',
+          borderBottom: '1px solid var(--border-subtle)',
         }}
       >
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
             <span className="badge badge-brick font-tabular">{todayFormatted}</span>
-            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+            <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
               {todayTasks.length} task{todayTasks.length !== 1 ? 's' : ''} scheduled
               {habitsToday.length > 0 ? ` · ${habitsToday.length - habitsCompletedTodayCount} habits open` : ''}
             </span>
@@ -248,9 +249,16 @@ export default function Dashboard() {
           >
             {settings.userName?.trim() ? `${greeting}, ${settings.userName.trim()}` : `${greeting}`}
           </h1>
+          <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--text-secondary)' }}>
+            {overdueTasks.length > 0
+              ? `${overdueTasks.length} overdue item${overdueTasks.length > 1 ? 's' : ''} need triage today.`
+              : todayTasks.length > 0
+              ? `You have ${todayTasks.length} focused task${todayTasks.length > 1 ? 's' : ''} lined up for today.`
+              : 'Calm workspace. Capture a priority or check your upcoming week.'}
+          </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
           <div
             style={{
               display: 'flex',
@@ -275,6 +283,14 @@ export default function Dashboard() {
 
           <button
             type="button"
+            onClick={() => setActiveView('planner')}
+            className="btn btn-secondary btn-sm"
+          >
+            <Calendar size={13} /> Planner
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowWidgetCustomizer(true)}
             className="btn btn-secondary btn-sm"
             aria-label="Customize dashboard widgets"
@@ -284,62 +300,109 @@ export default function Dashboard() {
         </div>
       </section>
 
-      {/* 2. NATURAL LANGUAGE QUICK CAPTURE + RIT LIQUID GLASS BAR */}
+      {/* Quick Action Bar */}
+      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          className="btn btn-primary btn-sm"
+          onClick={() => setTaskModalInit({ dueDate: todayStr, priority: 'high' })}
+        >
+          <Plus size={13} /> New Task
+        </button>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveView('planner')}>
+          <Calendar size={13} /> Schedule Event
+        </button>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveView('obsidian')}>
+          <Plus size={13} /> New Note
+        </button>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveView('habits')}>
+          <Repeat size={13} /> Habits
+        </button>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveView('focus')}>
+          <Play size={12} /> Focus Mode
+        </button>
+      </div>
+
+      {/* 2. NATURAL LANGUAGE QUICK CAPTURE + SELECTIVE LIQUID GLASS DAILY INTELLIGENCE */}
       <QuickTaskBar
         compact
         onExpandDetails={(vals) => setTaskModalInit(vals || {})}
       />
 
-      <LiquidGlassSurface style={{ borderRadius: '14px', padding: '14px 16px' }} frost={5}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: '12px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 280px', minWidth: 0 }}>
-            <Sparkles size={16} color="var(--accent-primary)" style={{ flexShrink: 0 }} />
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                launchRitPrompt(ritPrompt);
-              }}
-              style={{ display: 'flex', gap: '8px', flex: 1, minWidth: 0 }}
-            >
-              <input
-                type="text"
-                className="input"
-                aria-label="Ask RIT from dashboard"
-                placeholder="Ask RIT: Plan my day, audit deadlines, add a trip or goal..."
-                value={ritPrompt}
-                onChange={(e) => setRitPrompt(e.target.value)}
-                style={{ flex: 1, minWidth: 0 }}
-              />
-              <button type="submit" className="btn btn-primary btn-sm" style={{ flexShrink: 0 }}>
-                Ask RIT
+      <LiquidGlassSurface style={{ borderRadius: '16px', padding: '16px 18px' }} frost={6}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span className="badge badge-brick">RIT Daily Intelligence</span>
+              <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+                {overdueTasks.length > 0
+                  ? `${overdueTasks.length} overdue · `
+                  : ''}
+                {upcomingEvents.length} upcoming event{upcomingEvents.length !== 1 ? 's' : ''} in 7d
+                {academicAlertSubject ? ` · Attendance alert: ${academicAlertSubject.code}` : ''}
+              </span>
+            </div>
+            {overdueTasks.length > 0 && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => launchRitPrompt('Why am I falling behind and what should I reschedule today?')}
+              >
+                Review Overdue with RIT
               </button>
-            </form>
+            )}
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={() => launchRitPrompt('What should I focus on right now?')}
-            >
-              Focus Brief
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              onClick={openLiquidGlassSearch}
-            >
-              <Search size={13} />
-              Universal Search
-            </button>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '12px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 280px', minWidth: 0 }}>
+              <Sparkles size={16} color="var(--accent-primary)" style={{ flexShrink: 0 }} />
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  launchRitPrompt(ritPrompt);
+                }}
+                style={{ display: 'flex', gap: '8px', flex: 1, minWidth: 0 }}
+              >
+                <input
+                  type="text"
+                  className="input"
+                  aria-label="Ask RIT from dashboard"
+                  placeholder="Ask RIT: Plan my day, audit deadlines, add a trip or goal..."
+                  value={ritPrompt}
+                  onChange={(e) => setRitPrompt(e.target.value)}
+                  style={{ flex: 1, minWidth: 0 }}
+                />
+                <button type="submit" className="btn btn-primary btn-sm" style={{ flexShrink: 0 }}>
+                  Ask RIT
+                </button>
+              </form>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => launchRitPrompt('What should I focus on right now?')}
+              >
+                Focus Brief
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={openLiquidGlassSearch}
+              >
+                <Search size={13} />
+                Universal Search
+              </button>
+            </div>
           </div>
         </div>
       </LiquidGlassSurface>
@@ -728,7 +791,7 @@ export default function Dashboard() {
                             borderRadius: '50%',
                             border: isDone ? 'none' : '1.5px solid var(--border-light)',
                             background: isDone ? 'var(--accent-primary)' : 'var(--bg-surface)',
-                            color: isDone ? '#FFFFFF' : 'var(--text-muted)',
+                            color: isDone ? 'var(--text-on-accent)' : 'var(--text-secondary)',
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',

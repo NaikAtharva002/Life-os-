@@ -167,7 +167,7 @@ export default function FocusModePage() {
               style={{
                 border: 'none',
                 background: selectedBg === bg.id ? 'var(--accent-primary)' : 'transparent',
-                color: selectedBg === bg.id ? '#FFFFFF' : 'var(--text-secondary)',
+                color: selectedBg === bg.id ? 'var(--text-on-accent)' : 'var(--text-secondary)',
                 fontWeight: 600,
                 fontSize: '11px',
                 padding: '4px 12px',

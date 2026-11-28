@@ -21,7 +21,7 @@ import TaskModal from '../components/TaskModal';
 import QuickTaskBar from '../components/QuickTaskBar';
 import TaskKanbanBoard from '../components/TaskKanbanBoard';
 import TaskCalendarView from '../components/TaskCalendarView';
-import { EmptyState } from '../components/ui';
+import { EmptyState, PageHeader } from '../components/ui';
 import ContextualTipBanner from '../components/ContextualTipBanner';
 import type { Task, Priority, TaskStatus } from '../types';
 import { todayLocal } from '../lib/dates';
@@ -281,100 +281,64 @@ export default function TasksPage() {
 
   return (
     <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Page Header */}
-      <div className="page-header" style={{ margin: 0 }}>
-        <div>
-          <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <CheckSquare size={26} color="var(--accent-primary)" />
-            Task Management & Priorities 2.0
-          </h1>
-          <p style={{ margin: '4px 0 0', color: 'var(--text-secondary)', fontSize: '14px' }}>
-            Multi-view priority execution, subtask checklists, recurring intervals, and focus session orchestration.
-          </p>
-        </div>
+      <PageHeader
+        eyebrow="Execution Engine"
+        title="Tasks & Priority Queue"
+        description="Multi-view priority execution, subtask checklists, recurring intervals, and focus orchestration."
+        actions={
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <div
+              style={{
+                display: 'flex',
+                background: 'var(--bg-subtle)',
+                borderRadius: '8px',
+                padding: '3px',
+                border: '1px solid var(--border-default)',
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => handleSetViewMode('list')}
+                className={`tab-pill ${viewMode === 'list' ? 'active' : ''}`}
+                style={{ padding: '5px 10px', fontSize: '12px' }}
+              >
+                <LayoutList size={14} />
+                List
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetViewMode('kanban')}
+                className={`tab-pill ${viewMode === 'kanban' ? 'active' : ''}`}
+                style={{ padding: '5px 10px', fontSize: '12px' }}
+              >
+                <Kanban size={14} />
+                Kanban
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSetViewMode('calendar')}
+                className={`tab-pill ${viewMode === 'calendar' ? 'active' : ''}`}
+                style={{ padding: '5px 10px', fontSize: '12px' }}
+              >
+                <CalendarDays size={14} />
+                Calendar
+              </button>
+            </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          {/* View Mode Switcher */}
-          <div
-            style={{
-              display: 'flex',
-              background: 'var(--bg-secondary)',
-              borderRadius: '8px',
-              padding: '3px',
-              border: '1px solid var(--border)',
-            }}
-          >
             <button
-              onClick={() => handleSetViewMode('list')}
-              className="btn btn-sm"
-              style={{
-                background: viewMode === 'list' ? 'var(--bg-card)' : 'transparent',
-                color: viewMode === 'list' ? 'var(--text-primary)' : 'var(--text-secondary)',
-                border: 'none',
-                boxShadow: viewMode === 'list' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '5px 12px',
-                fontSize: '12px',
-                fontWeight: viewMode === 'list' ? 700 : 500,
+              type="button"
+              className="btn btn-primary"
+              onClick={() => {
+                setEditingTask(undefined);
+                setModalInitialValues(undefined);
+                setIsModalOpen(true);
               }}
             >
-              <LayoutList size={14} />
-              List
-            </button>
-            <button
-              onClick={() => handleSetViewMode('kanban')}
-              className="btn btn-sm"
-              style={{
-                background: viewMode === 'kanban' ? 'var(--bg-card)' : 'transparent',
-                color: viewMode === 'kanban' ? 'var(--text-primary)' : 'var(--text-secondary)',
-                border: 'none',
-                boxShadow: viewMode === 'kanban' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '5px 12px',
-                fontSize: '12px',
-                fontWeight: viewMode === 'kanban' ? 700 : 500,
-              }}
-            >
-              <Kanban size={14} />
-              Kanban
-            </button>
-            <button
-              onClick={() => handleSetViewMode('calendar')}
-              className="btn btn-sm"
-              style={{
-                background: viewMode === 'calendar' ? 'var(--bg-card)' : 'transparent',
-                color: viewMode === 'calendar' ? 'var(--text-primary)' : 'var(--text-secondary)',
-                border: 'none',
-                boxShadow: viewMode === 'calendar' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '5px 12px',
-                fontSize: '12px',
-                fontWeight: viewMode === 'calendar' ? 700 : 500,
-              }}
-            >
-              <CalendarDays size={14} />
-              Calendar
+              <Plus size={16} /> New Task
             </button>
           </div>
-
-          <button
-            className="btn btn-primary"
-            onClick={() => {
-              setEditingTask(undefined);
-              setModalInitialValues(undefined);
-              setIsModalOpen(true);
-            }}
-          >
-            <Plus size={16} /> New Task
-          </button>
-        </div>
-      </div>
+        }
+      />
 
       {/* Contextual Progressive Guidance Tip */}
       <ContextualTipBanner
