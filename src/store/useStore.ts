@@ -9,6 +9,7 @@ import {
   savePriorityWeights,
   type PriorityWeightsConfig,
 } from '../services/taskIntelligenceService';
+import type { GeneratedSubtaskDraft } from '../services/taskBreakdownService';
 import type {
   Goal,
   Task,
@@ -120,6 +121,20 @@ interface StoreState {
   recalculateTaskPriorities: (weights?: PriorityWeightsConfig) => Promise<void>;
   setTaskPriorityOverride: (id: string, priority: Priority | null) => Promise<void>;
   updatePriorityWeights: (weights: PriorityWeightsConfig) => Promise<void>;
+  commitTaskBreakdown: (
+    parentData: {
+      existingTaskId?: string;
+      title: string;
+      description?: string;
+      priority?: Priority;
+      category?: string;
+      dueDate?: string;
+      goalId?: string;
+      careerProjectId?: string;
+    },
+    subtasks: GeneratedSubtaskDraft[]
+  ) => Promise<{ parentTask: Task; childTasks: Task[] }>;
+  syncParentTaskProgress: (parentId: string) => Promise<void>;
 
   // 3. Habits (Advanced Habit Tracking 2.0)
   habits: Habit[];
@@ -1360,6 +1375,11 @@ export const useStore = create<StoreState>((set, get) => ({
       recurrence: taskData.recurrence || 'none',
       recurrenceConfig: taskData.recurrenceConfig,
       parentRecurringTaskId: taskData.parentRecurringTaskId,
+      parentTaskId: taskData.parentTaskId,
+      subtaskIds: taskData.subtaskIds,
+      progress: taskData.progress,
+      completionCriteria: taskData.completionCriteria,
+      suggestedResources: taskData.suggestedResources,
       tags: taskData.tags || [],
       estimatedDuration: taskData.estimatedDuration,
       actualDuration: taskData.actualDuration || 0,
@@ -1466,22 +1486,35 @@ export const useStore = create<StoreState>((set, get) => ({
     const nextTasks = prevTasks
       .filter((t) => t.id !== id)
       .map((t) => {
+        let updated = t;
+        let touched = false;
         if (t.dependsOnTaskIds?.includes(id)) {
-          const cleaned = {
-            ...t,
-            dependsOnTaskIds: t.dependsOnTaskIds.filter((dep) => dep !== id),
+          updated = {
+            ...updated,
+            dependsOnTaskIds: updated.dependsOnTaskIds!.filter((dep) => dep !== id),
             updatedAt: now,
           };
-          affectedDependents.push(cleaned);
-          return cleaned;
+          touched = true;
         }
-        return t;
+        if (t.subtaskIds?.includes(id)) {
+          updated = {
+            ...updated,
+            subtaskIds: updated.subtaskIds!.filter((sid) => sid !== id),
+            updatedAt: now,
+          };
+          touched = true;
+        }
+        if (touched) affectedDependents.push(updated);
+        return updated;
       });
 
     set({ tasks: nextTasks });
     try {
       await LifeOSRepository.deleteTask(id);
       await Promise.all(affectedDependents.map((dep) => LifeOSRepository.saveTask(dep)));
+      if (prevTask.parentTaskId) {
+        await get().syncParentTaskProgress(prevTask.parentTaskId);
+      }
       await get().recalculateTaskPriorities();
     } catch (err) {
       set({ tasks: prevTasks });
@@ -1495,6 +1528,24 @@ export const useStore = create<StoreState>((set, get) => ({
   },
 
   completeTask: async (id) => {
+    const existingTask = get().tasks.find((t) => t.id === id);
+    if (!existingTask) return;
+
+    // Guard against completing parent task while mandatory child subtasks remain incomplete
+    if (!existingTask.isCompleted) {
+      const incompleteChildren = get().tasks.filter(
+        (t) => t.parentTaskId === id && !t.isCompleted && !t.isArchived
+      );
+      if (incompleteChildren.length > 0) {
+        get().addToast({
+          type: 'warning',
+          title: 'Incomplete Subtasks Remaining',
+          message: `Complete all ${incompleteChildren.length} remaining subtask(s) before marking "${existingTask.title}" complete.`,
+        });
+        return;
+      }
+    }
+
     const now = new Date().toISOString();
     let updatedTask: Task | undefined;
     let nextRecurringTask: Task | undefined;
@@ -1608,6 +1659,11 @@ export const useStore = create<StoreState>((set, get) => ({
           }
         }
       }
+
+      if (updatedTask.parentTaskId) {
+        await get().syncParentTaskProgress(updatedTask.parentTaskId);
+      }
+      await get().recalculateTaskPriorities();
     }
   },
 
@@ -1663,6 +1719,11 @@ export const useStore = create<StoreState>((set, get) => ({
           }
         }
       }
+
+      if (updatedTask.parentTaskId) {
+        await get().syncParentTaskProgress(updatedTask.parentTaskId);
+      }
+      await get().recalculateTaskPriorities();
     }
   },
 
@@ -1991,6 +2052,160 @@ export const useStore = create<StoreState>((set, get) => ({
     savePriorityWeights(normalized);
     await get().updateSettings({ priorityWeights: normalized });
     await get().recalculateTaskPriorities(normalized);
+  },
+
+  syncParentTaskProgress: async (parentId: string) => {
+    const state = get();
+    const parent = state.tasks.find((t) => t.id === parentId);
+    if (!parent) return;
+
+    const children = state.tasks.filter((t) => t.parentTaskId === parentId && !t.isArchived);
+    if (children.length === 0) {
+      if (parent.progress !== undefined || (parent.subtaskIds?.length || 0) > 0) {
+        await get().updateTask(parentId, { progress: undefined, subtaskIds: [] });
+      }
+      return;
+    }
+
+    const completedCount = children.filter((c) => c.isCompleted).length;
+    const progress = Math.round((completedCount / children.length) * 100);
+    const subtaskIds = children.map((c) => c.id);
+    const summedActual = children.reduce((sum, c) => sum + (c.actualDuration || 0), 0);
+    const shouldReopenParent = parent.isCompleted && completedCount < children.length;
+
+    await get().updateTask(parentId, {
+      progress,
+      subtaskIds,
+      actualDuration: Math.max(parent.actualDuration || 0, summedActual),
+      ...(shouldReopenParent
+        ? { isCompleted: false, status: 'in_progress', completedAt: undefined }
+        : {}),
+    });
+  },
+
+  commitTaskBreakdown: async (parentData, subtasks) => {
+    const accepted = subtasks.filter((s) => s.selected);
+    const now = new Date().toISOString();
+
+    let parentTask = parentData.existingTaskId
+      ? get().tasks.find((t) => t.id === parentData.existingTaskId)
+      : undefined;
+
+    if (!parentTask) {
+      await get().addTask({
+        title: parentData.title.trim(),
+        description: parentData.description?.trim() || undefined,
+        priority: parentData.priority || 'high',
+        category: parentData.category || (parentData.careerProjectId ? 'Projects' : 'General'),
+        status: 'in_progress',
+        dueDate: parentData.dueDate || undefined,
+        goalId: parentData.goalId || undefined,
+        careerProjectId: parentData.careerProjectId || undefined,
+        estimatedDuration: accepted.reduce((sum, s) => sum + (s.estimatedDuration || 0), 0) || undefined,
+        subtasks: [],
+        subtaskIds: [],
+        progress: 0,
+        isCompleted: false,
+        isOverdue: false,
+      });
+      parentTask = get().tasks[0];
+    }
+
+    // Pre-assign real IDs so logical dependencies resolve cleanly between accepted siblings
+    const indexToNewId = new Map<number, string>();
+    const acceptedOriginalIndices = subtasks
+      .map((s, idx) => (s.selected ? idx : -1))
+      .filter((idx) => idx !== -1);
+
+    accepted.forEach((_, pos) => {
+      indexToNewId.set(acceptedOriginalIndices[pos], uuidv4());
+    });
+
+    const childTasks: Task[] = accepted.map((draft, pos) => {
+      const origIdx = acceptedOriginalIndices[pos];
+      const childId = indexToNewId.get(origIdx)!;
+      const resolvedDeps = draft.dependsOnIndices
+        .map((depIdx) => indexToNewId.get(depIdx))
+        .filter((depId): depId is string => Boolean(depId && depId !== childId));
+
+      return {
+        id: childId,
+        parentTaskId: parentTask!.id,
+        title: draft.title.trim(),
+        description: draft.description?.trim() || undefined,
+        priority: draft.priority,
+        category: parentTask!.category || 'General',
+        status: 'todo',
+        dueDate: draft.suggestedDeadline || parentTask!.dueDate,
+        estimatedDuration: draft.estimatedDuration,
+        actualDuration: 0,
+        completionCriteria: draft.completionCriteria,
+        suggestedResources: draft.suggestedResources,
+        dependsOnTaskIds: resolvedDeps,
+        goalId: parentTask!.goalId,
+        careerProjectId: parentTask!.careerProjectId,
+        subtasks: [],
+        tags: ['ai-breakdown'],
+        order: pos,
+        isCompleted: false,
+        isOverdue: false,
+        createdAt: now,
+        updatedAt: now,
+      };
+    });
+
+    const updatedParentSubtaskIds = [
+      ...(parentTask.subtaskIds || []),
+      ...childTasks.map((c) => c.id),
+    ];
+
+    set((s) => ({
+      tasks: [
+        ...childTasks,
+        ...s.tasks.map((t) =>
+          t.id === parentTask!.id
+            ? {
+                ...t,
+                subtaskIds: updatedParentSubtaskIds,
+                progress: t.progress ?? 0,
+                updatedAt: now,
+              }
+            : t
+        ),
+      ],
+    }));
+
+    await Promise.all([
+      ...childTasks.map((c) => LifeOSRepository.saveTask(c)),
+      LifeOSRepository.saveTask({
+        ...parentTask,
+        subtaskIds: updatedParentSubtaskIds,
+        progress: parentTask.progress ?? 0,
+        updatedAt: now,
+      }),
+    ]);
+
+    await get().syncParentTaskProgress(parentTask.id);
+    if (parentTask.careerProjectId) {
+      const proj = get().careerProjects.find((p) => p.id === parentTask!.careerProjectId);
+      if (proj && proj.status === 'completed') {
+        const reopenedProj = { ...proj, status: 'in-progress' as const, updatedAt: now };
+        set((s) => ({
+          careerProjects: s.careerProjects.map((p) => (p.id === proj.id ? reopenedProj : p)),
+        }));
+        await LifeOSRepository.saveCareerProject(reopenedProj);
+      }
+    }
+    await get().recalculateTaskPriorities();
+
+    get().addToast({
+      type: 'success',
+      title: 'AI Breakdown Saved',
+      message: `Added ${childTasks.length} linked subtask(s) under "${parentTask.title}".`,
+    });
+
+    const latestParent = get().tasks.find((t) => t.id === parentTask!.id) || parentTask;
+    return { parentTask: latestParent, childTasks };
   },
 
   markOverdueTasks: async () => {

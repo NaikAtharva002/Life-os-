@@ -34,6 +34,7 @@ interface TaskItemProps {
   smartPriority?: SmartPriorityResult;
   selected?: boolean;
   onToggleSelect?: (taskId: string) => void;
+  onBreakDownWithAI?: (task: Task) => void;
   draggable?: boolean;
   onDragStart?: (taskId: string) => void;
   onDragOver?: (e: React.DragEvent, taskId: string) => void;
@@ -58,6 +59,7 @@ export default function TaskItem({
   smartPriority,
   selected = false,
   onToggleSelect,
+  onBreakDownWithAI,
   draggable = false,
   onDragStart,
   onDragOver,
@@ -85,6 +87,7 @@ export default function TaskItem({
   const [isRescheduling, setIsRescheduling] = useState(false);
   const [newDate, setNewDate] = useState(task.dueDate || '');
   const [showSubtasks, setShowSubtasks] = useState(false);
+  const [showChildTasks, setShowChildTasks] = useState(false);
   const [showSmartDetails, setShowSmartDetails] = useState(false);
   const [newSubtaskInput, setNewSubtaskInput] = useState('');
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -136,6 +139,13 @@ export default function TaskItem({
 
   const subtasks = task.subtasks || [];
   const completedSubtasks = subtasks.filter((st) => st.isCompleted).length;
+  const childTasks = tasks.filter((t) => t.parentTaskId === task.id && !t.isArchived);
+  const completedChildCount = childTasks.filter((c) => c.isCompleted).length;
+  const parentProgressPct =
+    childTasks.length > 0
+      ? Math.round((completedChildCount / childTasks.length) * 100)
+      : task.progress;
+  const parentTask = task.parentTaskId ? tasks.find((t) => t.id === task.parentTaskId) : undefined;
 
   return (
     <div
@@ -390,8 +400,26 @@ export default function TaskItem({
                   style={{ cursor: 'pointer', fontSize: '10px', padding: '1px 6px' }}
                 >
                   {showSubtasks ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
-                  {completedSubtasks}/{subtasks.length} subtasks
+                  {completedSubtasks}/{subtasks.length} checklist
                 </button>
+              )}
+
+              {childTasks.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowChildTasks((p) => !p)}
+                  className="badge badge-brick font-tabular"
+                  style={{ cursor: 'pointer', fontSize: '10px', padding: '1px 6px' }}
+                >
+                  {showChildTasks ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
+                  {completedChildCount}/{childTasks.length} linked ({parentProgressPct}%)
+                </button>
+              )}
+
+              {parentTask && (
+                <span className="badge badge-silver" style={{ fontSize: '10px', padding: '1px 5px' }}>
+                  Subtask of: {parentTask.title.slice(0, 20)}
+                </span>
               )}
 
               {isBlocked && !task.isCompleted && (
@@ -447,6 +475,17 @@ export default function TaskItem({
 
         {/* Action Controls */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
+          {!task.isCompleted && onBreakDownWithAI && (
+            <button
+              type="button"
+              onClick={() => onBreakDownWithAI(task)}
+              className="btn btn-secondary btn-sm"
+              style={{ fontSize: '11px', padding: '3px 8px' }}
+              title="Break Down with AI"
+            >
+              <Sparkles size={10} /> Break Down with AI
+            </button>
+          )}
           {!task.isCompleted && (
             <button
               type="button"
@@ -581,6 +620,62 @@ export default function TaskItem({
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* Linked Child Subtasks Tray */}
+      {showChildTasks && childTasks.length > 0 && (
+        <div
+          style={{
+            padding: '10px 14px',
+            background: 'var(--bg-elevated)',
+            borderTop: '1px solid var(--border-subtle)',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px' }}>
+            <span style={{ fontWeight: 700, color: 'var(--text-secondary)' }}>
+              Decomposed Subtasks ({completedChildCount}/{childTasks.length} · {parentProgressPct}%)
+            </span>
+          </div>
+          <div className="progress-track">
+            <div className="progress-fill" style={{ width: `${parentProgressPct || 0}%` }} />
+          </div>
+          {childTasks.map((child) => (
+            <div
+              key={child.id}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '5px 8px',
+                borderRadius: '6px',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-default)',
+                fontSize: '12px',
+                gap: '8px',
+              }}
+            >
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', flex: 1 }}>
+                <input
+                  type="checkbox"
+                  checked={child.isCompleted}
+                  onChange={() => (child.isCompleted ? reopenTask(child.id) : completeTask(child.id))}
+                  style={{ accentColor: 'var(--accent-primary)' }}
+                />
+                <span style={{ textDecoration: child.isCompleted ? 'line-through' : 'none', color: child.isCompleted ? 'var(--text-muted)' : 'var(--text-primary)' }}>
+                  {child.title}
+                </span>
+              </label>
+              {child.estimatedDuration && (
+                <span className="badge badge-silver font-tabular" style={{ fontSize: '10px' }}>
+                  {child.estimatedDuration}m
+                </span>
+              )}
+            </div>
+          ))}
         </div>
       )}
 

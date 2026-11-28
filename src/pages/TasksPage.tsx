@@ -30,6 +30,7 @@ import TaskCalendarView from '../components/TaskCalendarView';
 import TaskTimelineView from '../components/TaskTimelineView';
 import TaskIntelligencePanel from '../components/TaskIntelligencePanel';
 import SmartPrioritySection from '../components/SmartPrioritySection';
+import TaskBreakdownModal from '../components/TaskBreakdownModal';
 import { DomainPageLayout } from '../components/layout';
 import { EmptyState, Skeleton } from '../components/ui';
 import ContextualTipBanner from '../components/ContextualTipBanner';
@@ -115,6 +116,7 @@ export default function TasksPage() {
 
   // Modal & Quick Project creation state
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [breakdownTarget, setBreakdownTarget] = useState<Partial<Task> | null>(null);
   const [editingTask, setEditingTask] = useState<Task | undefined>(undefined);
   const [modalInitialValues, setModalInitialValues] = useState<{
     title?: string;
@@ -439,6 +441,14 @@ export default function TasksPage() {
             className={`btn btn-sm ${showIntelligence ? 'btn-primary' : 'btn-secondary'}`}
           >
             <Sparkles size={13} /> Intelligence
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setBreakdownTarget({})}
+            className="btn btn-secondary btn-sm"
+          >
+            <Sparkles size={13} /> Break Down with AI
           </button>
 
           <button type="button" className="btn btn-primary btn-sm" onClick={() => handleOpenNew()}>
@@ -862,6 +872,7 @@ export default function TasksPage() {
                 smartPriority={smartPriorityMap.get(t.id)}
                 selected={selectedIds.includes(t.id)}
                 onToggleSelect={toggleSelectId}
+                onBreakDownWithAI={(task) => setBreakdownTarget(task)}
                 draggable
                 onDragStart={(id) => setDraggedTaskId(id)}
                 onDragOver={(e) => e.preventDefault()}
@@ -913,6 +924,14 @@ export default function TasksPage() {
             setEditingTask(undefined);
             setModalInitialValues(undefined);
           }}
+        />
+      )}
+
+      {breakdownTarget !== null && (
+        <TaskBreakdownModal
+          isOpen={true}
+          initialTask={breakdownTarget}
+          onClose={() => setBreakdownTarget(null)}
         />
       )}
 

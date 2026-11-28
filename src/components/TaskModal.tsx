@@ -22,6 +22,7 @@ import type {
 } from '../types';
 import useStore from '../store/useStore';
 import { generateTaskBreakdown } from '../services/taskIntelligenceService';
+import TaskBreakdownModal from './TaskBreakdownModal';
 
 interface TaskModalProps {
   isOpen?: boolean;
@@ -155,6 +156,7 @@ export default function TaskModal({
   const [editingSubtaskTitle, setEditingSubtaskTitle] = useState('');
   const [isBreakingDown, setIsBreakingDown] = useState(false);
   const [breakdownSourceNote, setBreakdownSourceNote] = useState<string | null>(null);
+  const [showAiBreakdownModal, setShowAiBreakdownModal] = useState(false);
 
   const [dependsOnTaskIds, setDependsOnTaskIds] = useState<string[]>(
     targetTask?.dependsOnTaskIds || []
@@ -401,9 +403,19 @@ export default function TaskModal({
               <span className="badge badge-silver">Archived</span>
             )}
           </div>
-          <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close modal">
-            <X size={18} />
-          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <button
+              type="button"
+              onClick={() => setShowAiBreakdownModal(true)}
+              className="btn btn-secondary btn-sm"
+              style={{ fontSize: '11.5px', color: 'var(--accent-light)' }}
+            >
+              <Sparkles size={12} /> Break Down with AI
+            </button>
+            <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close modal">
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflowY: 'auto' }}>
@@ -997,6 +1009,24 @@ export default function TaskModal({
           </div>
         </form>
       </div>
+      <TaskBreakdownModal
+        isOpen={showAiBreakdownModal}
+        initialTask={{
+          id: targetTask?.id,
+          title,
+          description: description || notes,
+          priority,
+          category,
+          dueDate: dueDate || undefined,
+          goalId: goalId || undefined,
+          careerProjectId: careerProjectId || undefined,
+        }}
+        onClose={() => setShowAiBreakdownModal(false)}
+        onCommitted={() => {
+          setShowAiBreakdownModal(false);
+          onClose();
+        }}
+      />
     </div>
   );
 }

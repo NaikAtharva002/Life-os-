@@ -173,6 +173,11 @@ export interface Task {
   recurrence?: TaskRecurrence;
   recurrenceConfig?: TaskRecurrenceConfig;
   parentRecurringTaskId?: string;
+  parentTaskId?: string;
+  subtaskIds?: string[];
+  progress?: number; // 0-100 for decomposed parent tasks
+  completionCriteria?: string;
+  suggestedResources?: string[];
   subtasks: SubTask[];
   attachments?: TaskAttachment[];
   tags?: string[];
