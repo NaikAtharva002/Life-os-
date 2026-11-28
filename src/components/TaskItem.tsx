@@ -1,7 +1,5 @@
 ﻿import React, { useState } from 'react';
 import {
-  CheckCircle2,
-  Circle,
   Calendar,
   Clock,
   Edit2,
@@ -14,14 +12,13 @@ import {
   ChevronDown,
   ChevronRight,
   Plus,
-  Tag,
   Link as LinkIcon,
   Repeat,
-  Check,
 } from 'lucide-react';
 import type { Task, Priority, TaskStatus } from '../types';
 import useStore from '../store/useStore';
 import { todayLocal, tomorrowLocal } from '../lib/dates';
+import { SpringCheck } from './ui';
 
 interface TaskItemProps {
   task: Task;
@@ -186,26 +183,19 @@ export default function TaskItem({ task, onEdit, onDelete, showGoal = true }: Ta
       >
         {/* Left: Complete checkbox + Title + Meta */}
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', flex: 1, minWidth: 0 }}>
-          {/* Checkbox */}
-          <button
-            onClick={handleToggleComplete}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              padding: '2px 0 0 0',
-              color: task.isCompleted ? 'var(--status-success, #22C55E)' : 'var(--text-muted)',
-              display: 'flex',
-              alignItems: 'center',
-            }}
-            title={task.isCompleted ? 'Reopen task' : isBlocked ? 'Blocked by other tasks' : 'Mark completed'}
-          >
-            {task.isCompleted ? (
-              <CheckCircle2 size={18} color="var(--status-success, #22C55E)" />
-            ) : (
-              <Circle size={18} color={isBlocked ? 'var(--danger, #EF4444)' : 'var(--border-focus)'} />
-            )}
-          </button>
+          {/* Animated SpringCheck completion toggle */}
+          <div style={{ paddingTop: '2px' }}>
+            <SpringCheck
+              size="md"
+              radius="9999px"
+              checked={task.isCompleted}
+              onChange={() => handleToggleComplete()}
+              color={isBlocked ? 'var(--status-danger)' : 'var(--status-success)'}
+              fillColor="var(--status-success)"
+              ariaLabel={task.isCompleted ? `Reopen task ${task.title}` : `Mark ${task.title} completed`}
+              title={task.isCompleted ? 'Reopen task' : isBlocked ? 'Blocked by other tasks' : 'Mark completed'}
+            />
+          </div>
 
           {/* Title & Metadata */}
           <div style={{ flex: 1, minWidth: 0 }}>
@@ -681,22 +671,13 @@ export default function TaskItem({ task, onEdit, onDelete, showGoal = true }: Ta
                 fontSize: '12px',
               }}
             >
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', flex: 1 }}>
-                <input
-                  type="checkbox"
-                  checked={st.isCompleted}
-                  onChange={() => toggleSubtask(task.id, st.id)}
-                  style={{ accentColor: 'var(--palette-brick)' }}
-                />
-                <span
-                  style={{
-                    color: st.isCompleted ? 'var(--text-muted)' : 'var(--text-primary)',
-                    textDecoration: st.isCompleted ? 'line-through' : 'none',
-                  }}
-                >
-                  {st.title}
-                </span>
-              </label>
+              <SpringCheck
+                size="sm"
+                checked={st.isCompleted}
+                onChange={() => toggleSubtask(task.id, st.id)}
+                label={st.title}
+                style={{ flex: 1, minWidth: 0 }}
+              />
               <button
                 type="button"
                 onClick={() => deleteSubtask(task.id, st.id)}

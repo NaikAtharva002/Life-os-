@@ -22,7 +22,6 @@ import {
   Palette,
   Monitor,
   Orbit,
-  Sparkles,
   Heart,
   CalendarDays,
   type LucideIcon,
@@ -110,7 +109,6 @@ export default function Sidebar({
   ];
 
   const cadenceItems: NavItem[] = [
-    { id: 'assistant', label: 'RIT Agent', icon: Sparkles },
     { id: 'obsidian', label: 'Journal & Notes', icon: FileText },
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
     { id: 'focus', label: 'Deep Focus', icon: Compass },

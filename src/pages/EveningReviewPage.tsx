@@ -20,6 +20,7 @@ import {
 import useStore from '../store/useStore';
 import type { Priority, EveningReview, Task } from '../types';
 import { filterVisible, isSameLocalDate, todayLocal, tomorrowLocal } from '../lib/dates';
+import { SpringCheck } from '../components/ui';
 
 export default function EveningReviewPage() {
   const isDemoMode = useStore((s) => s.settings.isDemoMode);
@@ -483,37 +484,17 @@ export default function EveningReviewPage() {
                   }}
                   title="Click to toggle completion"
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div
-                      style={{
-                        width: '18px',
-                        height: '18px',
-                        borderRadius: '4px',
-                        background: isCompleted ? 'var(--status-success)' : 'transparent',
-                        border: isCompleted ? 'none' : '1.5px solid var(--border-default)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
-                      }}
-                    >
-                      {isCompleted && <Check size={12} color="var(--text-on-accent)" strokeWidth={2.5} />}
-                    </div>
-                    <div>
-                      <div
-                        style={{
-                          fontSize: '12.5px',
-                          fontWeight: 500,
-                          color: isCompleted ? 'var(--text-secondary)' : 'var(--text-primary)',
-                          textDecoration: isCompleted ? 'line-through' : 'none',
-                        }}
-                      >
-                        {h.name}
-                      </div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }} className="tabular">
-                        {h.streak}d streak
-                      </div>
-                    </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0 }}>
+                    <SpringCheck
+                      size="sm"
+                      checked={Boolean(isCompleted)}
+                      onChange={() => {}}
+                      color="var(--status-success)"
+                      fillColor="var(--status-success)"
+                      label={h.name}
+                      description={`${h.streak}d streak`}
+                      style={{ flex: 1, minWidth: 0, pointerEvents: 'none' }}
+                    />
                   </div>
 
                   <div
