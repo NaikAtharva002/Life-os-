@@ -1,94 +1,96 @@
-﻿import React from 'react';
-import {
-  Plus,
-  Clock,
-  Calendar,
-  CheckCircle2,
-  AlertTriangle,
-  Play,
-  ArrowRight,
-  MoreVertical,
-} from 'lucide-react';
+﻿import React, { useState } from 'react';
+import { Plus, Clock, Calendar, Play, Sparkles, FolderGit2 } from 'lucide-react';
 import type { Task, Priority, TaskStatus } from '../types';
+import type { SmartPriorityResult } from '../services/taskIntelligenceService';
 import useStore from '../store/useStore';
 import { todayLocal } from '../lib/dates';
 
 interface TaskKanbanBoardProps {
   tasks: Task[];
+  smartPriorityMap?: Map<string, SmartPriorityResult>;
   onEditTask: (task: Task) => void;
   onAddTaskToStatus: (status: TaskStatus) => void;
 }
 
-const KANBAN_COLUMNS: { id: TaskStatus; label: string; color: string; desc: string }[] = [
-  { id: 'backlog', label: 'Backlog', color: 'var(--text-muted)', desc: 'Future or unorganized ideas' },
-  { id: 'todo', label: 'To Do', color: 'var(--text-secondary)', desc: 'Ready for action' },
-  { id: 'in_progress', label: 'In Progress', color: 'var(--accent-primary)', desc: 'Active execution' },
-  { id: 'completed', label: 'Completed', color: 'var(--status-success, #22C55E)', desc: 'Accomplished milestones' },
+const KANBAN_COLUMNS: { id: TaskStatus; label: string; color: string }[] = [
+  { id: 'backlog', label: 'Backlog', color: 'var(--text-muted)' },
+  { id: 'todo', label: 'To Do', color: 'var(--text-secondary)' },
+  { id: 'in_progress', label: 'In Progress', color: 'var(--accent-primary)' },
+  { id: 'completed', label: 'Completed', color: 'var(--status-success)' },
 ];
 
 const PRIORITY_COLORS: Record<Priority, string> = {
-  critical: 'var(--priority-critical)',
-  high: 'var(--priority-high, #D97706)',
-  medium: 'var(--priority-medium, #2563EB)',
-  low: 'var(--priority-low, #6B7280)',
+  critical: 'var(--status-danger)',
+  high: 'var(--status-warning)',
+  medium: 'var(--accent-primary)',
+  low: 'var(--text-muted)',
 };
 
 export default function TaskKanbanBoard({
   tasks,
+  smartPriorityMap,
   onEditTask,
   onAddTaskToStatus,
 }: TaskKanbanBoardProps) {
   const setTaskStatus = useStore((s) => s.setTaskStatus);
-  const completeTask = useStore((s) => s.completeTask);
-  const reopenTask = useStore((s) => s.reopenTask);
   const startTaskFocusSession = useStore((s) => s.startTaskFocusSession);
+  const careerProjects = useStore((s) => s.careerProjects);
+
+  const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
+  const [dragOverCol, setDragOverCol] = useState<TaskStatus | null>(null);
 
   const todayStr = todayLocal();
+  const projectMap = new Map(careerProjects.map((p) => [p.id, p]));
 
-  const getTasksForColumn = (colId: TaskStatus) => {
-    return tasks.filter((t) => {
+  const getTasksForColumn = (colId: TaskStatus) =>
+    tasks.filter((t) => {
       if (t.isArchived) return false;
-      if (colId === 'completed') {
-        return t.isCompleted || t.status === 'completed' || t.status === 'done';
-      }
-      if (colId === 'in_progress') {
-        return !t.isCompleted && (t.status === 'in_progress' || t.status === 'in-progress');
-      }
-      if (colId === 'backlog') {
-        return !t.isCompleted && t.status === 'backlog';
-      }
-      // 'todo' default
+      if (colId === 'completed') return t.isCompleted || t.status === 'completed' || t.status === 'done';
+      if (colId === 'in_progress') return !t.isCompleted && (t.status === 'in_progress' || t.status === 'in-progress');
+      if (colId === 'backlog') return !t.isCompleted && t.status === 'backlog';
       return !t.isCompleted && (t.status === 'todo' || !t.status);
     });
-  };
 
   return (
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))',
-        gap: '16px',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
+        gap: '14px',
         alignItems: 'start',
       }}
     >
       {KANBAN_COLUMNS.map((col) => {
         const colTasks = getTasksForColumn(col.id);
+        const isDropTarget = dragOverCol === col.id;
 
         return (
           <div
             key={col.id}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOverCol(col.id);
+            }}
+            onDragLeave={() => setDragOverCol(null)}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (draggedTaskId) {
+                setTaskStatus(draggedTaskId, col.id);
+              }
+              setDraggedTaskId(null);
+              setDragOverCol(null);
+            }}
             style={{
-              background: 'var(--bg-secondary)',
+              background: isDropTarget ? 'var(--accent-subtle)' : 'var(--bg-subtle)',
               borderRadius: '12px',
-              border: '1px solid var(--border)',
+              border: isDropTarget ? '1px solid var(--accent-primary)' : '1px solid var(--border-default)',
               padding: '12px',
-              minHeight: '440px',
+              minHeight: '420px',
               display: 'flex',
               flexDirection: 'column',
-              boxShadow: 'var(--panel-shadow)',
+              transition: 'border-color 0.12s ease, background 0.12s ease',
             }}
           >
-            {/* Column Header */}
             <div
               style={{
                 display: 'flex',
@@ -96,68 +98,54 @@ export default function TaskKanbanBoard({
                 justifyContent: 'space-between',
                 marginBottom: '12px',
                 paddingBottom: '8px',
-                borderBottom: '1px solid var(--border-default)',
+                borderBottom: '1px solid var(--border-subtle)',
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span
-                  style={{
-                    width: '8px',
-                    height: '8px',
-                    borderRadius: '50%',
-                    background: col.color,
-                  }}
-                />
+                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: col.color }} />
                 <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>
                   {col.label}
                 </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    background: 'var(--border-default)',
-                    color: 'var(--text-secondary)',
-                    padding: '1px 6px',
-                    borderRadius: '10px',
-                  }}
-                >
-                  {colTasks.length}
-                </span>
+                <span className="badge badge-silver font-tabular">{colTasks.length}</span>
                 <button
                   type="button"
                   onClick={() => onAddTaskToStatus(col.id)}
-                  className="btn btn-ghost"
-                  style={{ padding: '2px', color: 'var(--text-muted)' }}
+                  className="btn btn-ghost btn-icon"
                   title={`Add task to ${col.label}`}
+                  aria-label={`Add task to ${col.label}`}
                 >
                   <Plus size={14} />
                 </button>
               </div>
             </div>
 
-            {/* Task Cards Stack */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
               {colTasks.map((t) => {
                 const completedSubs = t.subtasks?.filter((s) => s.isCompleted).length || 0;
                 const totalSubs = t.subtasks?.length || 0;
-                const subtaskPct = totalSubs > 0 ? Math.round((completedSubs / totalSubs) * 100) : 0;
                 const isOverdue = t.isOverdue && !t.isCompleted;
+                const smart = smartPriorityMap?.get(t.id);
+                const project = t.careerProjectId ? projectMap.get(t.careerProjectId) : undefined;
 
                 return (
                   <div
                     key={t.id}
+                    draggable
+                    onDragStart={() => setDraggedTaskId(t.id)}
+                    onDragEnd={() => {
+                      setDraggedTaskId(null);
+                      setDragOverCol(null);
+                    }}
                     onClick={() => onEditTask(t)}
                     style={{
                       background: 'var(--bg-card)',
                       borderRadius: '8px',
                       border: '1px solid var(--border-default)',
-                      borderLeft: `3px solid ${PRIORITY_COLORS[t.priority] || 'var(--priority-medium)'}`,
+                      borderLeft: `3px solid ${PRIORITY_COLORS[t.priority] || 'var(--accent-primary)'}`,
                       padding: '10px 12px',
-                      cursor: 'pointer',
-                      transition: 'transform 0.1s ease, box-shadow 0.1s ease',
-                      boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+                      cursor: 'grab',
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '6px' }}>
@@ -168,13 +156,10 @@ export default function TaskKanbanBoard({
                           color: t.isCompleted ? 'var(--text-muted)' : 'var(--text-primary)',
                           textDecoration: t.isCompleted ? 'line-through' : 'none',
                           lineHeight: 1.35,
-                          marginBottom: '4px',
                         }}
                       >
                         {t.title}
                       </div>
-
-                      {/* Focus button */}
                       {!t.isCompleted && (
                         <button
                           type="button"
@@ -182,43 +167,35 @@ export default function TaskKanbanBoard({
                             e.stopPropagation();
                             startTaskFocusSession(t.id);
                           }}
-                          className="btn btn-ghost"
-                          style={{
-                            padding: '2px 4px',
-                            color: 'var(--accent-primary)',
-                            fontSize: '10px',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                          }}
+                          className="btn btn-ghost btn-icon"
                           title="Start focus timer"
                         >
-                          <Play size={10} fill="currentColor" />
+                          <Play size={11} color="var(--accent-primary)" fill="currentColor" />
                         </button>
                       )}
                     </div>
 
-                    {/* Subtasks Progress */}
-                    {totalSubs > 0 && (
-                      <div style={{ margin: '6px 0' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10px', color: 'var(--text-muted)', marginBottom: '2px' }}>
-                          <span>Subtasks</span>
-                          <span>
-                            {completedSubs}/{totalSubs}
+                    {(project || smart) && (
+                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '6px' }}>
+                        {smart && !t.isCompleted && (
+                          <span className="badge badge-brick font-tabular" style={{ fontSize: '10px', padding: '1px 5px' }}>
+                            <Sparkles size={9} /> {smart.score}
                           </span>
-                        </div>
-                        <div style={{ width: '100%', height: '3px', background: 'var(--bg-elevated)', borderRadius: '2px', overflow: 'hidden' }}>
-                          <div
-                            style={{
-                              width: `${subtaskPct}%`,
-                              height: '100%',
-                              background: 'var(--palette-brick)',
-                            }}
-                          />
-                        </div>
+                        )}
+                        {project && (
+                          <span className="badge badge-silver" style={{ fontSize: '10px', padding: '1px 5px' }}>
+                            <FolderGit2 size={9} /> {project.title.slice(0, 14)}
+                          </span>
+                        )}
                       </div>
                     )}
 
-                    {/* Meta Row: Due date + Duration */}
+                    {totalSubs > 0 && (
+                      <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', marginTop: '6px' }} className="font-tabular">
+                        {completedSubs}/{totalSubs} subtasks
+                      </div>
+                    )}
+
                     <div
                       style={{
                         display: 'flex',
@@ -232,8 +209,9 @@ export default function TaskKanbanBoard({
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                         {t.dueDate && (
                           <span
+                            className="font-tabular"
                             style={{
-                              color: isOverdue ? 'var(--danger, #EF4444)' : 'var(--text-muted)',
+                              color: isOverdue ? 'var(--status-danger)' : 'var(--text-muted)',
                               fontWeight: isOverdue ? 600 : 400,
                               display: 'inline-flex',
                               alignItems: 'center',
@@ -244,16 +222,13 @@ export default function TaskKanbanBoard({
                             {t.dueDate === todayStr ? 'Today' : t.dueDate}
                           </span>
                         )}
-
                         {t.estimatedDuration && (
-                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
-                            <Clock size={10} />
-                            {t.estimatedDuration}m
+                          <span className="font-tabular" style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
+                            <Clock size={10} /> {t.estimatedDuration}m
                           </span>
                         )}
                       </div>
 
-                      {/* Quick Column Shift Selector */}
                       <select
                         value={col.id}
                         onClick={(e) => e.stopPropagation()}
@@ -261,20 +236,20 @@ export default function TaskKanbanBoard({
                           e.stopPropagation();
                           setTaskStatus(t.id, e.target.value as TaskStatus);
                         }}
+                        aria-label={`Move ${t.title}`}
                         style={{
                           fontSize: '10px',
-                          background: 'var(--bg-secondary)',
+                          background: 'var(--bg-subtle)',
                           color: 'var(--text-secondary)',
                           border: '1px solid var(--border-default)',
                           borderRadius: '4px',
-                          padding: '1px 3px',
-                          cursor: 'pointer',
+                          padding: '1px 4px',
                         }}
                       >
-                        <option value="backlog">Move to Backlog</option>
-                        <option value="todo">Move to To Do</option>
-                        <option value="in_progress">Move to In Progress</option>
-                        <option value="completed">Move to Done</option>
+                        <option value="backlog">Backlog</option>
+                        <option value="todo">To Do</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="completed">Done</option>
                       </select>
                     </div>
                   </div>
@@ -293,7 +268,7 @@ export default function TaskKanbanBoard({
                     margin: 'auto 0',
                   }}
                 >
-                  No tasks in {col.label.toLowerCase()}
+                  Drop tasks here or click +
                 </div>
               )}
             </div>

@@ -1,23 +1,27 @@
-﻿import React, { useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import {
   X,
-  Flag,
-  Target,
   Plus,
   Trash2,
-  Repeat,
   Tag,
-  Clock,
-  Layers,
-  FileText,
   Copy,
   Archive,
-  Link as LinkIcon,
-  CheckCircle2,
-  AlertTriangle,
+  Sparkles,
+  Paperclip,
+  ExternalLink,
+  FileText,
 } from 'lucide-react';
-import type { Task, Priority, TaskStatus, TaskRecurrence, SubTask, TaskRecurrenceConfig } from '../types';
+import type {
+  Task,
+  Priority,
+  TaskStatus,
+  TaskRecurrence,
+  SubTask,
+  TaskRecurrenceConfig,
+  TaskAttachment,
+} from '../types';
 import useStore from '../store/useStore';
+import { generateTaskBreakdown } from '../services/taskIntelligenceService';
 
 interface TaskModalProps {
   isOpen?: boolean;
@@ -27,39 +31,45 @@ interface TaskModalProps {
   defaultDate?: string;
   defaultCategory?: string;
   defaultGoalId?: string;
+  defaultProjectId?: string;
+  defaultStatus?: TaskStatus;
   defaultEstimatedDuration?: number;
   initialValues?: {
     title?: string;
     priority?: Priority;
+    status?: TaskStatus;
+    startDate?: string;
     dueDate?: string;
     category?: string;
     estimatedDuration?: number;
+    careerProjectId?: string;
+    goalId?: string;
   };
   onClose: () => void;
 }
 
-const PRIORITIES: { id: Priority; label: string; icon: string; color: string; desc: string }[] = [
-  { id: 'critical', label: 'Critical', icon: '🔥', color: 'var(--priority-critical)', desc: 'Must ship today' },
-  { id: 'high', label: 'High', icon: '⚡', color: 'var(--priority-high, #D97706)', desc: 'Key milestone' },
-  { id: 'medium', label: 'Medium', icon: '📌', color: 'var(--priority-medium, #2563EB)', desc: 'Standard task' },
-  { id: 'low', label: 'Low', icon: '🌱', color: 'var(--priority-low, #6B7280)', desc: 'Nice to have' },
+const PRIORITIES: { id: Priority; label: string; color: string; desc: string }[] = [
+  { id: 'critical', label: 'Critical', color: 'var(--status-danger)', desc: 'Must ship today' },
+  { id: 'high', label: 'High', color: 'var(--status-warning)', desc: 'Key milestone' },
+  { id: 'medium', label: 'Medium', color: 'var(--accent-primary)', desc: 'Standard task' },
+  { id: 'low', label: 'Low', color: 'var(--text-muted)', desc: 'Nice to have' },
 ];
 
-const STATUS_OPTIONS: { id: TaskStatus; label: string; color: string }[] = [
-  { id: 'backlog', label: 'Backlog', color: 'var(--text-muted)' },
-  { id: 'todo', label: 'To Do', color: 'var(--text-secondary)' },
-  { id: 'in_progress', label: 'In Progress', color: 'var(--accent-primary)' },
-  { id: 'completed', label: 'Completed', color: 'var(--status-success, #22C55E)' },
-  { id: 'archived', label: 'Archived', color: 'var(--text-muted)' },
+const STATUS_OPTIONS: { id: TaskStatus; label: string }[] = [
+  { id: 'backlog', label: 'Backlog' },
+  { id: 'todo', label: 'To Do' },
+  { id: 'in_progress', label: 'In Progress' },
+  { id: 'completed', label: 'Completed' },
+  { id: 'archived', label: 'Archived' },
 ];
 
 const DURATION_PRESETS = [
   { label: '15m', value: 15 },
-  { label: '25m (Pomodoro)', value: 25 },
+  { label: '25m (Sprint)', value: 25 },
   { label: '45m', value: 45 },
-  { label: '60m (1 Hour)', value: 60 },
+  { label: '60m (1h)', value: 60 },
   { label: '90m (Deep Work)', value: 90 },
-  { label: '120m (2 Hours)', value: 120 },
+  { label: '120m (2h)', value: 120 },
 ];
 
 export default function TaskModal({
@@ -70,12 +80,12 @@ export default function TaskModal({
   defaultDate,
   defaultCategory,
   defaultGoalId,
+  defaultProjectId,
+  defaultStatus = 'todo',
   defaultEstimatedDuration,
   initialValues,
   onClose,
 }: TaskModalProps) {
-  if (!isOpen) return null;
-
   const targetTask = task || editingTask;
   const addTask = useStore((s) => s.addTask);
   const updateTask = useStore((s) => s.updateTask);
@@ -83,21 +93,31 @@ export default function TaskModal({
   const archiveTask = useStore((s) => s.archiveTask);
   const unarchiveTask = useStore((s) => s.unarchiveTask);
   const deleteTask = useStore((s) => s.deleteTask);
+  const addToast = useStore((s) => s.addToast);
+
   const goals = useStore((s) => s.goals);
   const tasks = useStore((s) => s.tasks);
   const academicSubjects = useStore((s) => s.academicSubjects);
   const careerProjects = useStore((s) => s.careerProjects);
+  const timetableSlots = useStore((s) => s.timetableSlots);
+  const eveningReviews = useStore((s) => s.eveningReviews);
+  const obsidianNotes = useStore((s) => s.obsidianNotes);
+  const settings = useStore((s) => s.settings);
 
-  // Form states
   const [title, setTitle] = useState(targetTask?.title || initialValues?.title || '');
   const [description, setDescription] = useState(targetTask?.description || '');
   const [notes, setNotes] = useState(targetTask?.notes || '');
   const [priority, setPriority] = useState<Priority>(
     targetTask?.priority || initialValues?.priority || defaultPriority
   );
-  const [status, setStatus] = useState<TaskStatus>(targetTask?.status || 'todo');
+  const [status, setStatus] = useState<TaskStatus>(
+    targetTask?.status || initialValues?.status || defaultStatus
+  );
   const [category, setCategory] = useState(
     targetTask?.category || initialValues?.category || defaultCategory || 'General'
+  );
+  const [startDate, setStartDate] = useState(
+    targetTask?.startDate || initialValues?.startDate || ''
   );
   const [dueDate, setDueDate] = useState(
     targetTask?.dueDate || initialValues?.dueDate || defaultDate || ''
@@ -106,9 +126,16 @@ export default function TaskModal({
   const [estimatedDuration, setEstimatedDuration] = useState<number | undefined>(
     targetTask?.estimatedDuration ?? initialValues?.estimatedDuration ?? defaultEstimatedDuration
   );
-  const [goalId, setGoalId] = useState(targetTask?.goalId || defaultGoalId || '');
+  const [actualDuration, setActualDuration] = useState<number>(
+    targetTask?.actualDuration ?? 0
+  );
+  const [goalId, setGoalId] = useState(
+    targetTask?.goalId || initialValues?.goalId || defaultGoalId || ''
+  );
   const [academicSubjectId, setAcademicSubjectId] = useState(targetTask?.academicSubjectId || '');
-  const [careerProjectId, setCareerProjectId] = useState(targetTask?.careerProjectId || '');
+  const [careerProjectId, setCareerProjectId] = useState(
+    targetTask?.careerProjectId || initialValues?.careerProjectId || defaultProjectId || ''
+  );
   const [recurrence, setRecurrence] = useState<TaskRecurrence>(
     (targetTask?.recurrence as TaskRecurrence) || 'none'
   );
@@ -116,22 +143,41 @@ export default function TaskModal({
     targetTask?.recurrenceConfig?.interval || 1
   );
 
-  // Tags state
   const [tags, setTags] = useState<string[]>(targetTask?.tags || []);
   const [tagInput, setTagInput] = useState('');
 
-  // Subtasks state
   const [subtasks, setSubtasks] = useState<SubTask[]>(targetTask?.subtasks || []);
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
   const [editingSubtaskId, setEditingSubtaskId] = useState<string | null>(null);
   const [editingSubtaskTitle, setEditingSubtaskTitle] = useState('');
+  const [isBreakingDown, setIsBreakingDown] = useState(false);
+  const [breakdownSourceNote, setBreakdownSourceNote] = useState<string | null>(null);
 
-  // Dependencies state
   const [dependsOnTaskIds, setDependsOnTaskIds] = useState<string[]>(
     targetTask?.dependsOnTaskIds || []
   );
 
-  // Candidate dependencies: other tasks (excluding self)
+  const [attachments, setAttachments] = useState<TaskAttachment[]>(
+    targetTask?.attachments || []
+  );
+  const [attachUrl, setAttachUrl] = useState('');
+  const [attachName, setAttachName] = useState('');
+  const [attachNoteId, setAttachNoteId] = useState('');
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
+  if (!isOpen) return null;
+
   const candidateDependencies = tasks.filter(
     (t) => (!targetTask || t.id !== targetTask.id) && !t.isArchived
   );
@@ -143,10 +189,6 @@ export default function TaskModal({
       setTags([...tags, clean]);
     }
     setTagInput('');
-  };
-
-  const handleRemoveTag = (t: string) => {
-    setTags(tags.filter((x) => x !== t));
   };
 
   const handleAddSubtask = () => {
@@ -162,39 +204,86 @@ export default function TaskModal({
     setNewSubtaskTitle('');
   };
 
-  const handleToggleSubtask = (id: string) => {
-    setSubtasks(
-      subtasks.map((st) => (st.id === id ? { ...st, isCompleted: !st.isCompleted } : st))
-    );
-  };
-
-  const handleRemoveSubtask = (id: string) => {
-    setSubtasks(subtasks.filter((st) => st.id !== id));
-  };
-
-  const handleSaveSubtaskEdit = (id: string) => {
-    if (!editingSubtaskTitle.trim()) {
-      handleRemoveSubtask(id);
-    } else {
-      setSubtasks(
-        subtasks.map((st) =>
-          st.id === id ? { ...st, title: editingSubtaskTitle.trim() } : st
-        )
+  const handleAiBreakdown = async () => {
+    if (!title.trim() || isBreakingDown) return;
+    setIsBreakingDown(true);
+    try {
+      const result = await generateTaskBreakdown(
+        { title: title.trim(), description, notes, category, estimatedDuration },
+        {
+          tasks,
+          goals,
+          careerProjects,
+          academicSubjects,
+          timetableSlots,
+          eveningReviews,
+          obsidianNotes,
+        },
+        settings.geminiApiKey
       );
+      const existingTitles = new Set(subtasks.map((s) => s.title.toLowerCase()));
+      const newSubs: SubTask[] = result.steps
+        .filter((s) => !existingTitles.has(s.toLowerCase()))
+        .map((step) => ({
+          id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+          title: step,
+          isCompleted: false,
+        }));
+      if (newSubs.length > 0) {
+        setSubtasks((prev) => [...prev, ...newSubs]);
+      }
+      setBreakdownSourceNote(result.explanation);
+    } finally {
+      setIsBreakingDown(false);
     }
-    setEditingSubtaskId(null);
-    setEditingSubtaskTitle('');
+  };
+
+  const handleAddUrlAttachment = () => {
+    if (!attachUrl.trim()) return;
+    const url = attachUrl.trim();
+    setAttachments((prev) => [
+      ...prev,
+      {
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+        name: attachName.trim() || url.replace(/^https?:\/\//, '').slice(0, 42),
+        type: 'link',
+        urlOrRef: url,
+        addedAt: new Date().toISOString(),
+      },
+    ]);
+    setAttachUrl('');
+    setAttachName('');
+  };
+
+  const handleAttachNote = (noteId: string) => {
+    if (!noteId) return;
+    const note = obsidianNotes.find((n) => n.id === noteId);
+    if (!note) return;
+    if (attachments.some((a) => a.type === 'note' && a.urlOrRef === note.id)) return;
+    setAttachments((prev) => [
+      ...prev,
+      {
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+        name: note.title,
+        type: 'note',
+        urlOrRef: note.id,
+        addedAt: new Date().toISOString(),
+      },
+    ]);
+    setAttachNoteId('');
   };
 
   const toggleDependency = (depId: string) => {
-    // Avoid self and circular dependencies
     if (dependsOnTaskIds.includes(depId)) {
       setDependsOnTaskIds(dependsOnTaskIds.filter((x) => x !== depId));
     } else {
-      // Check for direct circular dependency (if depId depends on current task)
       const depTask = tasks.find((t) => t.id === depId);
       if (targetTask && depTask?.dependsOnTaskIds?.includes(targetTask.id)) {
-        alert('Cannot add dependency: this would create a circular dependency loop.');
+        addToast({
+          type: 'warning',
+          title: 'Circular Dependency Blocked',
+          message: `"${depTask.title}" already depends on this task.`,
+        });
         return;
       }
       setDependsOnTaskIds([...dependsOnTaskIds, depId]);
@@ -216,48 +305,36 @@ export default function TaskModal({
 
     const isCompleted = status === 'completed';
 
+    const payload = {
+      title: title.trim(),
+      description: description.trim() || undefined,
+      notes: notes.trim() || undefined,
+      priority,
+      status,
+      category,
+      startDate: startDate || undefined,
+      dueDate: dueDate || undefined,
+      dueTime: dueTime || undefined,
+      estimatedDuration,
+      actualDuration: actualDuration > 0 ? actualDuration : 0,
+      goalId: goalId || undefined,
+      academicSubjectId: academicSubjectId || undefined,
+      careerProjectId: careerProjectId || undefined,
+      recurrence,
+      recurrenceConfig,
+      subtasks,
+      tags,
+      dependsOnTaskIds,
+      attachments,
+      isCompleted,
+      completedAt: isCompleted ? (targetTask?.completedAt || new Date().toISOString()) : undefined,
+    };
+
     if (targetTask) {
-      await updateTask(targetTask.id, {
-        title: title.trim(),
-        description,
-        notes,
-        priority,
-        status,
-        category,
-        dueDate: dueDate || undefined,
-        dueTime: dueTime || undefined,
-        estimatedDuration,
-        goalId: goalId || undefined,
-        academicSubjectId: academicSubjectId || undefined,
-        careerProjectId: careerProjectId || undefined,
-        recurrence,
-        recurrenceConfig,
-        subtasks,
-        tags,
-        dependsOnTaskIds,
-        isCompleted,
-        completedAt: isCompleted ? (targetTask.completedAt || new Date().toISOString()) : undefined,
-      });
+      await updateTask(targetTask.id, payload);
     } else {
       await addTask({
-        title: title.trim(),
-        description,
-        notes,
-        priority,
-        category,
-        status,
-        dueDate: dueDate || undefined,
-        dueTime: dueTime || undefined,
-        estimatedDuration,
-        goalId: goalId || undefined,
-        academicSubjectId: academicSubjectId || undefined,
-        careerProjectId: careerProjectId || undefined,
-        recurrence,
-        recurrenceConfig,
-        subtasks,
-        tags,
-        dependsOnTaskIds,
-        isCompleted,
+        ...payload,
         isOverdue: false,
       });
     }
@@ -265,41 +342,22 @@ export default function TaskModal({
     onClose();
   };
 
-  const handleDuplicate = async () => {
-    if (targetTask) {
-      await duplicateTask(targetTask.id);
-      onClose();
-    }
-  };
-
-  const handleArchive = async () => {
-    if (targetTask) {
-      if (targetTask.isArchived) {
-        await unarchiveTask(targetTask.id);
-      } else {
-        await archiveTask(targetTask.id);
-      }
-      onClose();
-    }
-  };
-
-  const handleDelete = async () => {
-    if (targetTask && window.confirm(`Permanently delete task "${targetTask.title}"?`)) {
-      await deleteTask(targetTask.id);
-      onClose();
-    }
-  };
-
   const completedSubtasksCount = subtasks.filter((st) => st.isCompleted).length;
   const subtasksPercent =
     subtasks.length > 0 ? Math.round((completedSubtasksCount / subtasks.length) * 100) : 0;
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div
+      className="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label={targetTask ? 'Edit Task' : 'Create New Task'}
+      onClick={onClose}
+    >
       <div
         className="modal"
         style={{
-          maxWidth: '680px',
+          maxWidth: '720px',
           maxHeight: '92vh',
           display: 'flex',
           flexDirection: 'column',
@@ -311,12 +369,11 @@ export default function TaskModal({
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
         <div
           className="modal-header"
           style={{
-            padding: '16px 22px',
-            borderBottom: '1px solid var(--border)',
+            padding: '14px 22px',
+            borderBottom: '1px solid var(--border-default)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -329,44 +386,30 @@ export default function TaskModal({
                 width: '10px',
                 height: '10px',
                 borderRadius: '50%',
-                background: PRIORITIES.find((p) => p.id === priority)?.color || 'var(--palette-brick)',
+                background: PRIORITIES.find((p) => p.id === priority)?.color || 'var(--accent-primary)',
               }}
             />
-            <h2 className="modal-title" style={{ fontSize: '16px', fontWeight: 700, margin: 0 }}>
-              {targetTask ? 'Edit Task' : 'Create New Task'}
+            <h2 className="modal-title" style={{ fontSize: '15.5px', fontWeight: 700, margin: 0 }}>
+              {targetTask ? 'Edit Task' : 'Create Task'}
             </h2>
             {targetTask?.isArchived && (
-              <span
-                style={{
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  background: 'var(--bg-secondary)',
-                  color: 'var(--text-muted)',
-                  padding: '2px 8px',
-                  borderRadius: '10px',
-                }}
-              >
-                Archived
-              </span>
+              <span className="badge badge-silver">Archived</span>
             )}
           </div>
-          <button className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close modal">
+          <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close modal">
             <X size={18} />
           </button>
         </div>
 
-        {/* Scrollable Body */}
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflowY: 'auto' }}>
-          <div style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: '16px', flex: 1 }}>
-            {/* Title */}
+          <div style={{ padding: '18px 22px', display: 'flex', flexDirection: 'column', gap: '14px', flex: 1 }}>
+            {/* Title & Description */}
             <div>
-              <label className="label" style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-                Task Title *
-              </label>
+              <label className="label">Task Title *</label>
               <input
                 type="text"
                 className="input"
-                placeholder="e.g. Raft Consensus Protocol Implementation"
+                placeholder="e.g. Implement Raft leader election tests"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 autoFocus
@@ -375,18 +418,25 @@ export default function TaskModal({
               />
             </div>
 
-            {/* Status & Priority Row */}
+            <div>
+              <label className="label">Description</label>
+              <input
+                type="text"
+                className="input"
+                placeholder="Concise objective or definition of done..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </div>
+
+            {/* Status & Category */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-              {/* Status */}
               <div>
-                <label className="label" style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-                  Lifecycle Status
-                </label>
+                <label className="label">Status</label>
                 <select
                   className="input"
                   value={status}
                   onChange={(e) => setStatus(e.target.value as TaskStatus)}
-                  style={{ fontSize: '12.5px', padding: '8px 10px' }}
                 >
                   {STATUS_OPTIONS.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -395,17 +445,12 @@ export default function TaskModal({
                   ))}
                 </select>
               </div>
-
-              {/* Category */}
               <div>
-                <label className="label" style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-                  Life Dimension / Category
-                </label>
+                <label className="label">Category</label>
                 <select
                   className="input"
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  style={{ fontSize: '12.5px', padding: '8px 10px' }}
                 >
                   <option value="General">General</option>
                   <option value="Work">Work</option>
@@ -418,11 +463,9 @@ export default function TaskModal({
               </div>
             </div>
 
-            {/* Priority Selector (Visual Grid) */}
+            {/* Priority Selector */}
             <div>
-              <label className="label" style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-                Priority Level
-              </label>
+              <label className="label">Priority</label>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
                 {PRIORITIES.map((p) => {
                   const isSelected = priority === p.id;
@@ -441,14 +484,12 @@ export default function TaskModal({
                         display: 'flex',
                         flexDirection: 'column',
                         alignItems: 'center',
-                        gap: '4px',
-                        transition: 'all 0.12s ease',
+                        gap: '2px',
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '12px', fontWeight: 700 }}>
-                        <span>{p.icon}</span>
-                        <span>{p.label}</span>
-                      </div>
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: isSelected ? p.color : 'var(--text-primary)' }}>
+                        {p.label}
+                      </span>
                       <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>{p.desc}</span>
                     </button>
                   );
@@ -456,43 +497,41 @@ export default function TaskModal({
               </div>
             </div>
 
-            {/* Date, Time, Duration & Recurrence Grid */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px' }}>
+            {/* Dates, Durations & Recurrence */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: '10px' }}>
               <div>
-                <label className="label" style={{ fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-                  Due Date
-                </label>
+                <label className="label">Start Date</label>
+                <input
+                  type="date"
+                  className="input"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label">Due Date</label>
                 <input
                   type="date"
                   className="input"
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
-                  style={{ fontSize: '12px', padding: '7px 8px' }}
                 />
               </div>
-
               <div>
-                <label className="label" style={{ fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-                  Due Time
-                </label>
+                <label className="label">Due Time</label>
                 <input
                   type="time"
                   className="input"
                   value={dueTime}
                   onChange={(e) => setDueTime(e.target.value)}
-                  style={{ fontSize: '12px', padding: '7px 8px' }}
                 />
               </div>
-
               <div>
-                <label className="label" style={{ fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-                  Estimated Time
-                </label>
+                <label className="label">Estimated</label>
                 <select
                   className="input"
                   value={estimatedDuration || ''}
                   onChange={(e) => setEstimatedDuration(e.target.value ? Number(e.target.value) : undefined)}
-                  style={{ fontSize: '12px', padding: '7px 8px' }}
                 >
                   <option value="">No estimate</option>
                   {DURATION_PRESETS.map((d) => (
@@ -502,74 +541,74 @@ export default function TaskModal({
                   ))}
                 </select>
               </div>
-
               <div>
-                <label className="label" style={{ fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-                  Recurrence
-                </label>
+                <label className="label">Actual (mins)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={1440}
+                  className="input"
+                  value={actualDuration}
+                  onChange={(e) => setActualDuration(Math.max(0, Number(e.target.value) || 0))}
+                />
+              </div>
+              <div>
+                <label className="label">Recurrence</label>
                 <select
                   className="input"
                   value={recurrence}
                   onChange={(e) => setRecurrence(e.target.value as TaskRecurrence)}
-                  style={{ fontSize: '12px', padding: '7px 8px' }}
                 >
-                  <option value="none">Does not repeat</option>
+                  <option value="none">None</option>
                   <option value="daily">Daily</option>
-                  <option value="weekdays">Weekdays (Mon-Fri)</option>
+                  <option value="weekdays">Weekdays</option>
                   <option value="weekly">Weekly</option>
                   <option value="monthly">Monthly</option>
                   <option value="yearly">Yearly</option>
-                  <option value="custom">Custom Interval</option>
+                  <option value="custom">Custom</option>
                 </select>
               </div>
             </div>
 
-            {/* Custom Recurrence Interval Subrow */}
             {recurrence === 'custom' && (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  padding: '8px 12px',
-                  borderRadius: '8px',
-                  background: 'var(--bg-elevated)',
-                  border: '1px solid var(--border-default)',
-                  fontSize: '12px',
-                }}
-              >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px' }}>
                 <span>Repeat every</span>
                 <input
                   type="number"
-                  min="1"
-                  max="365"
+                  min={1}
+                  max={365}
+                  className="input"
                   value={recurrenceInterval}
                   onChange={(e) => setRecurrenceInterval(Math.max(1, Number(e.target.value)))}
-                  style={{
-                    width: '60px',
-                    padding: '4px 8px',
-                    borderRadius: '6px',
-                    background: 'var(--bg-surface)',
-                    border: '1px solid var(--border-default)',
-                    color: 'var(--text-primary)',
-                    fontSize: '12px',
-                  }}
+                  style={{ width: '70px' }}
                 />
                 <span>days</span>
               </div>
             )}
 
-            {/* Multi-Domain Links: Connected Goal */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+            {/* Cross-Module Associations: Project, Goal, Academic Course */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '10px' }}>
               <div>
-                <label className="label" style={{ fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-                  Connected Goal
-                </label>
+                <label className="label">Project Association</label>
+                <select
+                  className="input"
+                  value={careerProjectId}
+                  onChange={(e) => setCareerProjectId(e.target.value)}
+                >
+                  <option value="">No Project</option>
+                  {careerProjects.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="label">Goal Association</label>
                 <select
                   className="input"
                   value={goalId}
                   onChange={(e) => setGoalId(e.target.value)}
-                  style={{ fontSize: '12px', padding: '7px 8px' }}
                 >
                   <option value="">No Goal</option>
                   {goals.map((g) => (
@@ -579,16 +618,12 @@ export default function TaskModal({
                   ))}
                 </select>
               </div>
-
               <div>
-                <label className="label" style={{ fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-                  Academic Course
-                </label>
+                <label className="label">Academic Course</label>
                 <select
                   className="input"
                   value={academicSubjectId}
                   onChange={(e) => setAcademicSubjectId(e.target.value)}
-                  style={{ fontSize: '12px', padding: '7px 8px' }}
                 >
                   <option value="">No Course</option>
                   {academicSubjects.map((s) => (
@@ -600,16 +635,14 @@ export default function TaskModal({
               </div>
             </div>
 
-            {/* Tags Input */}
+            {/* Tags */}
             <div>
-              <label className="label" style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-                Tags ({tags.length})
-              </label>
-              <div style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
+              <label className="label">Tags ({tags.length})</label>
+              <div style={{ display: 'flex', gap: '8px', marginBottom: '6px' }}>
                 <input
                   type="text"
                   className="input"
-                  placeholder="Type tag and press Enter (e.g. backend, deepwork)..."
+                  placeholder="Type tag and press Enter..."
                   value={tagInput}
                   onChange={(e) => setTagInput(e.target.value)}
                   onKeyDown={(e) => {
@@ -618,47 +651,20 @@ export default function TaskModal({
                       handleAddTag();
                     }
                   }}
-                  style={{ fontSize: '12.5px', padding: '6px 10px' }}
                 />
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={handleAddTag}
-                  disabled={!tagInput.trim()}
-                >
+                <button type="button" className="btn btn-secondary btn-sm" onClick={handleAddTag} disabled={!tagInput.trim()}>
                   <Plus size={14} /> Add Tag
                 </button>
               </div>
               {tags.length > 0 && (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {tags.map((t) => (
-                    <span
-                      key={t}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                        background: 'var(--bg-secondary)',
-                        border: '1px solid var(--border-default)',
-                        padding: '2px 8px',
-                        borderRadius: '12px',
-                        fontSize: '11px',
-                        color: 'var(--text-secondary)',
-                      }}
-                    >
-                      <Tag size={10} />
-                      #{t}
+                    <span key={t} className="badge badge-silver" style={{ gap: '4px' }}>
+                      <Tag size={10} /> #{t}
                       <button
                         type="button"
-                        onClick={() => handleRemoveTag(t)}
-                        style={{
-                          background: 'none',
-                          border: 'none',
-                          cursor: 'pointer',
-                          color: 'var(--text-muted)',
-                          padding: 0,
-                          fontSize: '13px',
-                        }}
+                        onClick={() => setTags(tags.filter((x) => x !== t))}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 0 }}
                       >
                         ×
                       </button>
@@ -668,39 +674,26 @@ export default function TaskModal({
               )}
             </div>
 
-            {/* Subtasks Checklist */}
+            {/* Subtasks + AI Breakdown */}
             <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <label className="label" style={{ fontSize: '12px', fontWeight: 600, margin: 0 }}>
-                  Subtasks Checklist ({completedSubtasksCount}/{subtasks.length})
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px', gap: '8px', flexWrap: 'wrap' }}>
+                <label className="label" style={{ margin: 0 }}>
+                  Subtasks ({completedSubtasksCount}/{subtasks.length}) {subtasks.length > 0 ? `· ${subtasksPercent}%` : ''}
                 </label>
-                {subtasks.length > 0 && (
-                  <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--palette-brick)' }}>
-                    {subtasksPercent}% done
-                  </span>
-                )}
+                <button
+                  type="button"
+                  onClick={handleAiBreakdown}
+                  disabled={!title.trim() || isBreakingDown}
+                  className="btn btn-secondary btn-sm"
+                  style={{ fontSize: '11.5px', color: 'var(--accent-light)' }}
+                >
+                  <Sparkles size={12} /> {isBreakingDown ? 'Breaking down...' : 'AI Task Breakdown'}
+                </button>
               </div>
 
-              {/* Subtasks progress bar */}
-              {subtasks.length > 0 && (
-                <div
-                  style={{
-                    width: '100%',
-                    height: '4px',
-                    background: 'var(--bg-elevated)',
-                    borderRadius: '2px',
-                    overflow: 'hidden',
-                    marginBottom: '10px',
-                  }}
-                >
-                  <div
-                    style={{
-                      width: `${subtasksPercent}%`,
-                      height: '100%',
-                      background: 'var(--palette-brick)',
-                      transition: 'width 0.2s ease',
-                    }}
-                  />
+              {breakdownSourceNote && (
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '6px' }}>
+                  {breakdownSourceNote}
                 </div>
               )}
 
@@ -708,7 +701,7 @@ export default function TaskModal({
                 <input
                   type="text"
                   className="input"
-                  placeholder="Add a step (e.g. Finalize API schema, Write unit tests)..."
+                  placeholder="Add subtask step..."
                   value={newSubtaskTitle}
                   onChange={(e) => setNewSubtaskTitle(e.target.value)}
                   onKeyDown={(e) => {
@@ -717,29 +710,14 @@ export default function TaskModal({
                       handleAddSubtask();
                     }
                   }}
-                  style={{ fontSize: '12.5px', padding: '6px 10px' }}
                 />
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={handleAddSubtask}
-                  disabled={!newSubtaskTitle.trim()}
-                >
+                <button type="button" className="btn btn-secondary btn-sm" onClick={handleAddSubtask} disabled={!newSubtaskTitle.trim()}>
                   <Plus size={14} /> Add
                 </button>
               </div>
 
               {subtasks.length > 0 && (
-                <div
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '6px',
-                    maxHeight: '160px',
-                    overflowY: 'auto',
-                    padding: '4px 0',
-                  }}
-                >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '150px', overflowY: 'auto' }}>
                   {subtasks.map((st) => (
                     <div
                       key={st.id}
@@ -758,29 +736,26 @@ export default function TaskModal({
                         <input
                           type="checkbox"
                           checked={st.isCompleted}
-                          onChange={() => handleToggleSubtask(st.id)}
-                          style={{ cursor: 'pointer', accentColor: 'var(--palette-brick)' }}
+                          onChange={() =>
+                            setSubtasks(subtasks.map((x) => (x.id === st.id ? { ...x, isCompleted: !x.isCompleted } : x)))
+                          }
+                          style={{ accentColor: 'var(--accent-primary)' }}
                         />
                         {editingSubtaskId === st.id ? (
                           <input
                             type="text"
+                            className="input"
                             value={editingSubtaskTitle}
                             onChange={(e) => setEditingSubtaskTitle(e.target.value)}
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') handleSaveSubtaskEdit(st.id);
-                              if (e.key === 'Escape') setEditingSubtaskId(null);
+                            onBlur={() => {
+                              setSubtasks(
+                                editingSubtaskTitle.trim()
+                                  ? subtasks.map((x) => (x.id === st.id ? { ...x, title: editingSubtaskTitle.trim() } : x))
+                                  : subtasks.filter((x) => x.id !== st.id)
+                              );
+                              setEditingSubtaskId(null);
                             }}
-                            onBlur={() => handleSaveSubtaskEdit(st.id)}
                             autoFocus
-                            style={{
-                              flex: 1,
-                              background: 'var(--bg-surface)',
-                              border: '1px solid var(--border-default)',
-                              borderRadius: '4px',
-                              padding: '2px 6px',
-                              fontSize: '12px',
-                              color: 'var(--text-primary)',
-                            }}
                           />
                         ) : (
                           <span
@@ -798,13 +773,11 @@ export default function TaskModal({
                           </span>
                         )}
                       </div>
-
                       <button
                         type="button"
-                        className="btn btn-ghost"
-                        style={{ padding: '2px 4px', color: 'var(--text-muted)' }}
-                        onClick={() => handleRemoveSubtask(st.id)}
-                        title="Delete subtask"
+                        className="btn btn-ghost btn-icon"
+                        onClick={() => setSubtasks(subtasks.filter((x) => x.id !== st.id))}
+                        aria-label="Remove subtask"
                       >
                         <Trash2 size={12} />
                       </button>
@@ -814,15 +787,72 @@ export default function TaskModal({
               )}
             </div>
 
-            {/* Task Dependencies */}
+            {/* Attachments (Links & Knowledge Notes) */}
+            <div>
+              <label className="label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Paperclip size={12} /> Attachments ({attachments.length})
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '6px', marginBottom: '6px' }}>
+                <input
+                  type="text"
+                  className="input"
+                  placeholder="Reference URL (https://...)"
+                  value={attachUrl}
+                  onChange={(e) => setAttachUrl(e.target.value)}
+                />
+                <input
+                  type="text"
+                  className="input"
+                  placeholder="Label (optional)"
+                  value={attachName}
+                  onChange={(e) => setAttachName(e.target.value)}
+                />
+                <button type="button" onClick={handleAddUrlAttachment} disabled={!attachUrl.trim()} className="btn btn-secondary btn-sm">
+                  Attach Link
+                </button>
+              </div>
+              {obsidianNotes.length > 0 && (
+                <div style={{ display: 'flex', gap: '6px', marginBottom: '6px' }}>
+                  <select
+                    className="input"
+                    value={attachNoteId}
+                    onChange={(e) => handleAttachNote(e.target.value)}
+                  >
+                    <option value="">Link a Knowledge Note...</option>
+                    {obsidianNotes.map((n) => (
+                      <option key={n.id} value={n.id}>
+                        {n.title} ({n.folder})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {attachments.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  {attachments.map((att) => (
+                    <span key={att.id} className="badge badge-silver" style={{ gap: '5px' }}>
+                      {att.type === 'note' ? <FileText size={10} /> : <ExternalLink size={10} />}
+                      <span>{att.name}</span>
+                      <button
+                        type="button"
+                        onClick={() => setAttachments(attachments.filter((a) => a.id !== att.id))}
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', padding: 0 }}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Dependencies */}
             {candidateDependencies.length > 0 && (
               <div>
-                <label className="label" style={{ fontSize: '12px', fontWeight: 600, marginBottom: '6px' }}>
-                  Task Dependencies (Blocked By)
-                </label>
+                <label className="label">Blocked By (Dependencies)</label>
                 <div
                   style={{
-                    maxHeight: '120px',
+                    maxHeight: '110px',
                     overflowY: 'auto',
                     border: '1px solid var(--border-default)',
                     borderRadius: '8px',
@@ -836,60 +866,49 @@ export default function TaskModal({
                   {candidateDependencies.map((cand) => {
                     const isSelected = dependsOnTaskIds.includes(cand.id);
                     return (
-                      <div
+                      <label
                         key={cand.id}
-                        onClick={() => toggleDependency(cand.id)}
                         style={{
                           display: 'flex',
                           alignItems: 'center',
                           gap: '8px',
-                          padding: '5px 8px',
+                          padding: '4px 8px',
                           borderRadius: '6px',
-                          background: isSelected ? 'var(--palette-brick-subtle)' : 'transparent',
-                          border: isSelected ? '1px solid var(--palette-brick-border)' : '1px solid transparent',
+                          background: isSelected ? 'var(--accent-subtle)' : 'transparent',
                           cursor: 'pointer',
-                          fontSize: '11.5px',
+                          fontSize: '12px',
                         }}
                       >
                         <input
                           type="checkbox"
                           checked={isSelected}
                           onChange={() => toggleDependency(cand.id)}
-                          onClick={(e) => e.stopPropagation()}
-                          style={{ cursor: 'pointer', accentColor: 'var(--palette-brick)' }}
+                          style={{ accentColor: 'var(--accent-primary)' }}
                         />
-                        <span style={{ fontWeight: isSelected ? 600 : 400, color: 'var(--text-primary)' }}>
-                          {cand.title}
-                        </span>
-                        {cand.isCompleted && (
-                          <span style={{ fontSize: '10px', color: 'var(--status-success)', marginLeft: 'auto' }}>
-                            ✓ Done
-                          </span>
-                        )}
-                      </div>
+                        <span style={{ flex: 1 }}>{cand.title}</span>
+                        {cand.isCompleted && <span className="badge badge-success">Done</span>}
+                      </label>
                     );
                   })}
                 </div>
               </div>
             )}
 
-            {/* Notes / Description */}
+            {/* Notes */}
             <div>
-              <label className="label" style={{ fontSize: '12px', fontWeight: 600, marginBottom: '4px' }}>
-                Notes & Context
-              </label>
+              <label className="label">Execution Notes</label>
               <textarea
                 className="input"
                 rows={2}
-                placeholder="Reference links, architectural constraints, meeting takeaways..."
+                placeholder="Additional technical notes, constraints, or context..."
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                style={{ fontSize: '12.5px', resize: 'vertical' }}
+                style={{ resize: 'vertical' }}
               />
             </div>
           </div>
 
-          {/* Footer Controls */}
+          {/* Footer */}
           <div
             className="modal-footer"
             style={{
@@ -897,8 +916,8 @@ export default function TaskModal({
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: '10px',
-              padding: '14px 22px',
-              borderTop: '1px solid var(--border)',
+              padding: '12px 22px',
+              borderTop: '1px solid var(--border-default)',
               background: 'var(--bg-elevated)',
             }}
           >
@@ -906,28 +925,34 @@ export default function TaskModal({
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <button
                   type="button"
-                  onClick={handleDuplicate}
+                  onClick={async () => {
+                    await duplicateTask(targetTask.id);
+                    onClose();
+                  }}
                   className="btn btn-secondary btn-sm"
-                  title="Duplicate task"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11.5px' }}
                 >
                   <Copy size={13} /> Duplicate
                 </button>
                 <button
                   type="button"
-                  onClick={handleArchive}
+                  onClick={async () => {
+                    if (targetTask.isArchived) await unarchiveTask(targetTask.id);
+                    else await archiveTask(targetTask.id);
+                    onClose();
+                  }}
                   className="btn btn-secondary btn-sm"
-                  title={targetTask.isArchived ? 'Restore task' : 'Archive task'}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11.5px' }}
                 >
                   <Archive size={13} /> {targetTask.isArchived ? 'Unarchive' : 'Archive'}
                 </button>
                 <button
                   type="button"
-                  onClick={handleDelete}
+                  onClick={async () => {
+                    if (window.confirm(`Permanently delete task "${targetTask.title}"?`)) {
+                      await deleteTask(targetTask.id);
+                      onClose();
+                    }
+                  }}
                   className="btn btn-danger btn-sm"
-                  title="Delete task"
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11.5px' }}
                 >
                   <Trash2 size={13} /> Delete
                 </button>
@@ -940,12 +965,7 @@ export default function TaskModal({
               <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={!title.trim()}
-                className="btn btn-primary btn-sm"
-                style={{ padding: '7px 18px', fontWeight: 600 }}
-              >
+              <button type="submit" disabled={!title.trim()} className="btn btn-primary btn-sm">
                 {targetTask ? 'Save Changes' : 'Create Task'}
               </button>
             </div>

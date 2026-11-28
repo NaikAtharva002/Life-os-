@@ -148,6 +148,14 @@ export interface SubTask {
   isCompleted: boolean;
 }
 
+export interface TaskAttachment {
+  id: string;
+  name: string;
+  type: 'link' | 'note' | 'file';
+  urlOrRef: string;
+  addedAt: string;
+}
+
 export interface Task {
   id: string;
   title: string;
@@ -156,6 +164,7 @@ export interface Task {
   priority: Priority;
   category: string;
   status: TaskStatus;
+  startDate?: string; // YYYY-MM-DD
   dueDate?: string; // YYYY-MM-DD
   dueTime?: string; // HH:mm
   isCompleted: boolean;
@@ -165,6 +174,7 @@ export interface Task {
   recurrenceConfig?: TaskRecurrenceConfig;
   parentRecurringTaskId?: string;
   subtasks: SubTask[];
+  attachments?: TaskAttachment[];
   tags?: string[];
   estimatedDuration?: number; // duration in minutes
   actualDuration?: number; // logged minutes

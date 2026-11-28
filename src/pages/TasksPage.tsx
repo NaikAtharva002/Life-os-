@@ -1,19 +1,24 @@
-﻿import React, { useState, useMemo, useEffect } from 'react';
+﻿import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Plus,
-  CheckSquare,
   Search,
   ArrowUpDown,
   LayoutList,
   Kanban,
   CalendarDays,
-  Filter,
+  GanttChart,
   RotateCcw,
   Clock,
   AlertTriangle,
-  Repeat,
-  Tag,
-  Target,
+  Sparkles,
+  FolderGit2,
+  CheckCircle2,
+  Trash2,
+  CheckSquare,
+  Inbox,
+  Sun,
+  CalendarRange,
+  Layers,
 } from 'lucide-react';
 import useStore from '../store/useStore';
 import TaskItem from '../components/TaskItem';
@@ -21,10 +26,23 @@ import TaskModal from '../components/TaskModal';
 import QuickTaskBar from '../components/QuickTaskBar';
 import TaskKanbanBoard from '../components/TaskKanbanBoard';
 import TaskCalendarView from '../components/TaskCalendarView';
-import { EmptyState } from '../components/ui';
+import TaskTimelineView from '../components/TaskTimelineView';
+import TaskIntelligencePanel from '../components/TaskIntelligencePanel';
+import { DomainPageLayout, SegmentedTabs } from '../components/layout';
+import { EmptyState, Skeleton } from '../components/ui';
 import ContextualTipBanner from '../components/ContextualTipBanner';
 import type { Task, Priority, TaskStatus } from '../types';
 import { todayLocal } from '../lib/dates';
+import {
+  computeSmartPriority,
+  loadPriorityWeights,
+  savePriorityWeights,
+  type PriorityWeightsConfig,
+  type SmartPriorityResult,
+} from '../services/taskIntelligenceService';
+
+type TaskSectionTab = 'inbox' | 'today' | 'upcoming' | 'all' | 'projects' | 'completed';
+type TaskViewMode = 'list' | 'kanban' | 'calendar' | 'timeline';
 
 const PRIORITY_ORDER: Record<Priority, number> = {
   critical: 0,
@@ -34,152 +52,204 @@ const PRIORITY_ORDER: Record<Priority, number> = {
 };
 
 export default function TasksPage() {
+  const isLoaded = useStore((s) => s.isLoaded);
   const tasks = useStore((s) => s.tasks);
-  const addTask = useStore((s) => s.addTask);
-  const deleteTask = useStore((s) => s.deleteTask);
   const goals = useStore((s) => s.goals);
+  const careerProjects = useStore((s) => s.careerProjects);
+  const academicSubjects = useStore((s) => s.academicSubjects);
+  const timetableSlots = useStore((s) => s.timetableSlots);
+  const eveningReviews = useStore((s) => s.eveningReviews);
+  const obsidianNotes = useStore((s) => s.obsidianNotes);
+  const settings = useStore((s) => s.settings);
 
-  // View mode: List vs Kanban vs Calendar (persisted to localStorage)
-  const [viewMode, setViewMode] = useState<'list' | 'kanban' | 'calendar'>(() => {
+  const deleteTask = useStore((s) => s.deleteTask);
+  const reorderTasks = useStore((s) => s.reorderTasks);
+  const bulkCompleteTasks = useStore((s) => s.bulkCompleteTasks);
+  const bulkUpdateTasks = useStore((s) => s.bulkUpdateTasks);
+  const bulkDeleteTasks = useStore((s) => s.bulkDeleteTasks);
+  const addCareerProject = useStore((s) => s.addCareerProject);
+  const setActiveView = useStore((s) => s.setActiveView);
+  const addToast = useStore((s) => s.addToast);
+
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  const [viewMode, setViewMode] = useState<TaskViewMode>(() => {
     try {
-      return (localStorage.getItem('lifeos_tasks_view_mode') as any) || 'list';
+      return (localStorage.getItem('lifeos_tasks_view_mode') as TaskViewMode) || 'list';
     } catch {
       return 'list';
     }
   });
 
-  const handleSetViewMode = (mode: 'list' | 'kanban' | 'calendar') => {
+  const handleSetViewMode = (mode: TaskViewMode) => {
     setViewMode(mode);
     try {
       localStorage.setItem('lifeos_tasks_view_mode', mode);
     } catch {}
   };
 
-  // Active view tab: My Day, Upcoming, Inbox, Overdue, Completed, All Tasks
-  const [activeTab, setActiveTab] = useState<'today' | 'upcoming' | 'inbox' | 'overdue' | 'completed' | 'all'>('today');
+  const [activeTab, setActiveTab] = useState<TaskSectionTab>('today');
+  const [showIntelligence, setShowIntelligence] = useState(false);
+  const [weights, setWeights] = useState<PriorityWeightsConfig>(() => loadPriorityWeights());
 
-  // Filters state
+  // Persistent Filters across all 4 view modes
   const [priorityFilter, setPriorityFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+  const [projectFilter, setProjectFilter] = useState<string>('all');
   const [goalFilter, setGoalFilter] = useState<string>('all');
   const [tagFilter, setTagFilter] = useState<string>('all');
   const [durationFilter, setDurationFilter] = useState<string>('all');
   const [recurringFilter, setRecurringFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState<'priority' | 'date' | 'created' | 'duration' | 'title'>('priority');
+  const [sortBy, setSortBy] = useState<'smart' | 'manual' | 'priority' | 'date' | 'duration' | 'title' | 'created'>('smart');
 
-  // Modal State
+  // Bulk selection & drag state
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
+
+  // Modal & Quick Project creation state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<Task | undefined>(undefined);
   const [modalInitialValues, setModalInitialValues] = useState<{
     title?: string;
     priority?: Priority;
+    status?: TaskStatus;
     dueDate?: string;
     category?: string;
     estimatedDuration?: number;
+    careerProjectId?: string;
+    goalId?: string;
   } | undefined>(undefined);
+  const [newProjectTitle, setNewProjectTitle] = useState('');
 
-  const todayStr = todayLocal();
+  const todayStr = todayLocal(settings.dayStartHour);
 
-  // Dynamic filter lists
+  const handleWeightsChange = (next: PriorityWeightsConfig) => {
+    setWeights(next);
+    savePriorityWeights(next);
+  };
+
+  // Smart Priority Map across all active tasks
+  const smartPriorityMap = useMemo(() => {
+    const map = new Map<string, SmartPriorityResult>();
+    const ctx = {
+      tasks,
+      goals,
+      careerProjects,
+      academicSubjects,
+      timetableSlots,
+      eveningReviews,
+      obsidianNotes,
+    };
+    for (const t of tasks) {
+      map.set(t.id, computeSmartPriority(t, ctx, todayStr, weights));
+    }
+    return map;
+  }, [tasks, goals, careerProjects, academicSubjects, timetableSlots, eveningReviews, obsidianNotes, todayStr, weights]);
+
+  // Keyboard shortcuts scoped to Tasks view
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = document.activeElement;
+      const typing =
+        el instanceof HTMLInputElement ||
+        el instanceof HTMLTextAreaElement ||
+        el instanceof HTMLSelectElement ||
+        (el as HTMLElement)?.isContentEditable;
+      if (typing) return;
+
+      if (e.key === '1') handleSetViewMode('list');
+      else if (e.key === '2') handleSetViewMode('kanban');
+      else if (e.key === '3') handleSetViewMode('calendar');
+      else if (e.key === '4') handleSetViewMode('timeline');
+      else if (e.key.toLowerCase() === 'i') setShowIntelligence((p) => !p);
+      else if (e.key === '/') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key === 'Escape' && selectedIds.length > 0) {
+        setSelectedIds([]);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [selectedIds.length]);
+
   const categories = useMemo(() => {
     const set = new Set<string>();
-    tasks.forEach((t) => {
-      if (t.category) set.add(t.category);
-    });
+    tasks.forEach((t) => t.category && set.add(t.category));
     return Array.from(set);
   }, [tasks]);
 
   const allTags = useMemo(() => {
     const set = new Set<string>();
-    tasks.forEach((t) => {
-      if (t.tags) t.tags.forEach((tag) => set.add(tag));
-    });
+    tasks.forEach((t) => t.tags?.forEach((tg) => set.add(tg)));
     return Array.from(set);
   }, [tasks]);
 
-  // Overall counts and stats
   const stats = useMemo(() => {
     const active = tasks.filter((t) => !t.isArchived);
     return {
-      today: active.filter((t) => !t.isCompleted && (t.dueDate === todayStr || (!t.dueDate && !t.isOverdue))).length,
-      upcoming: active.filter((t) => !t.isCompleted && t.dueDate && t.dueDate > todayStr).length,
       inbox: active.filter((t) => !t.isCompleted && (!t.dueDate || t.status === 'backlog')).length,
-      overdue: active.filter((t) => !t.isCompleted && t.isOverdue).length,
-      completed: active.filter((t) => t.isCompleted).length,
-      completedToday: active.filter((t) => t.isCompleted && t.completedAt?.startsWith(todayStr)).length,
+      today: active.filter((t) => !t.isCompleted && (t.dueDate === todayStr || t.isOverdue || (t.dueDate && t.dueDate < todayStr))).length,
+      upcoming: active.filter((t) => !t.isCompleted && t.dueDate && t.dueDate > todayStr).length,
       allActive: active.filter((t) => !t.isCompleted).length,
+      projects: careerProjects.length,
+      completed: active.filter((t) => t.isCompleted).length,
+      overdue: active.filter((t) => !t.isCompleted && (t.isOverdue || (t.dueDate && t.dueDate < todayStr))).length,
     };
-  }, [tasks, todayStr]);
+  }, [tasks, careerProjects.length, todayStr]);
 
-  // Check if any filter is active
-  const isFiltered = useMemo(() => {
-    return (
+  const isFiltered = useMemo(
+    () =>
       searchQuery.trim() !== '' ||
       priorityFilter !== 'all' ||
       statusFilter !== 'all' ||
       categoryFilter !== 'all' ||
+      projectFilter !== 'all' ||
       goalFilter !== 'all' ||
       tagFilter !== 'all' ||
       durationFilter !== 'all' ||
-      recurringFilter !== 'all'
-    );
-  }, [
-    searchQuery,
-    priorityFilter,
-    statusFilter,
-    categoryFilter,
-    goalFilter,
-    tagFilter,
-    durationFilter,
-    recurringFilter,
-  ]);
+      recurringFilter !== 'all',
+    [searchQuery, priorityFilter, statusFilter, categoryFilter, projectFilter, goalFilter, tagFilter, durationFilter, recurringFilter]
+  );
 
   const clearAllFilters = () => {
     setSearchQuery('');
     setPriorityFilter('all');
     setStatusFilter('all');
     setCategoryFilter('all');
+    setProjectFilter('all');
     setGoalFilter('all');
     setTagFilter('all');
     setDurationFilter('all');
     setRecurringFilter('all');
   };
 
-  // Filter tasks for List view
+  // Unified filtered tasks shared across List, Kanban, Calendar, and Timeline
   const filteredTasks = useMemo(() => {
     return tasks
       .filter((t) => {
-        // Tab routing
+        if (activeTab === 'inbox') {
+          return !t.isCompleted && (!t.dueDate || t.status === 'backlog');
+        }
         if (activeTab === 'today') {
-          return !t.isCompleted && (t.dueDate === todayStr || (!t.dueDate && !t.isOverdue));
+          return !t.isCompleted && (t.dueDate === todayStr || t.isOverdue || (t.dueDate && t.dueDate < todayStr) || (!t.dueDate && t.status === 'in_progress'));
         }
         if (activeTab === 'upcoming') {
           return !t.isCompleted && t.dueDate && t.dueDate > todayStr;
         }
-        if (activeTab === 'inbox') {
-          return !t.isCompleted && (!t.dueDate || t.status === 'backlog');
-        }
-        if (activeTab === 'overdue') {
-          return !t.isCompleted && t.isOverdue;
+        if (activeTab === 'projects') {
+          return Boolean(t.careerProjectId || t.goalId);
         }
         if (activeTab === 'completed') {
           return t.isCompleted;
         }
-        if (activeTab === 'all') {
-          return !t.isCompleted;
-        }
-        return true;
+        return !t.isCompleted;
       })
       .filter((t) => {
-        // Exclude archived unless explicitly filtering status='archived'
         if (statusFilter !== 'archived' && t.isArchived) return false;
-
-        // Priority filter
         if (priorityFilter !== 'all' && t.priority !== priorityFilter) return false;
-
-        // Status filter
         if (statusFilter !== 'all') {
           if (statusFilter === 'in_progress') {
             if (t.status !== 'in_progress' && t.status !== 'in-progress') return false;
@@ -189,43 +259,33 @@ export default function TasksPage() {
             return false;
           }
         }
-
-        // Category filter
         if (categoryFilter !== 'all' && t.category !== categoryFilter) return false;
-
-        // Goal filter
+        if (projectFilter !== 'all' && t.careerProjectId !== projectFilter) return false;
         if (goalFilter !== 'all' && t.goalId !== goalFilter) return false;
-
-        // Tag filter
         if (tagFilter !== 'all' && (!t.tags || !t.tags.includes(tagFilter))) return false;
+        if (durationFilter === 'quick_wins' && (!t.estimatedDuration || t.estimatedDuration > 25)) return false;
+        if (durationFilter === 'deep_work' && (!t.estimatedDuration || t.estimatedDuration < 45)) return false;
+        if (recurringFilter === 'recurring' && (!t.recurrence || t.recurrence === 'none')) return false;
+        if (recurringFilter === 'one_time' && t.recurrence && t.recurrence !== 'none') return false;
 
-        // Duration filter
-        if (durationFilter === 'quick_wins') {
-          if (!t.estimatedDuration || t.estimatedDuration > 25) return false;
-        } else if (durationFilter === 'deep_work') {
-          if (!t.estimatedDuration || t.estimatedDuration < 45) return false;
-        }
-
-        // Recurring filter
-        if (recurringFilter === 'recurring') {
-          if (!t.recurrence || t.recurrence === 'none') return false;
-        } else if (recurringFilter === 'one_time') {
-          if (t.recurrence && t.recurrence !== 'none') return false;
-        }
-
-        // Search Query
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase();
-          const matchTitle = t.title.toLowerCase().includes(q);
-          const matchDesc = t.description?.toLowerCase().includes(q);
-          const matchNotes = t.notes?.toLowerCase().includes(q);
-          const matchTag = t.tags?.some((tg) => tg.toLowerCase().includes(q));
-          if (!matchTitle && !matchDesc && !matchNotes && !matchTag) return false;
+          const hit =
+            t.title.toLowerCase().includes(q) ||
+            t.description?.toLowerCase().includes(q) ||
+            t.notes?.toLowerCase().includes(q) ||
+            t.tags?.some((tg) => tg.toLowerCase().includes(q));
+          if (!hit) return false;
         }
-
         return true;
       })
       .sort((a, b) => {
+        if (sortBy === 'smart') {
+          return (smartPriorityMap.get(b.id)?.score || 0) - (smartPriorityMap.get(a.id)?.score || 0);
+        }
+        if (sortBy === 'manual') {
+          return (a.order ?? 99999) - (b.order ?? 99999);
+        }
         if (sortBy === 'priority') {
           return PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority];
         }
@@ -248,6 +308,7 @@ export default function TasksPage() {
     priorityFilter,
     statusFilter,
     categoryFilter,
+    projectFilter,
     goalFilter,
     tagFilter,
     durationFilter,
@@ -255,6 +316,7 @@ export default function TasksPage() {
     searchQuery,
     sortBy,
     todayStr,
+    smartPriorityMap,
   ]);
 
   const handleEdit = (t: Task) => {
@@ -263,646 +325,568 @@ export default function TasksPage() {
     setIsModalOpen(true);
   };
 
-  const handleExpandQuickTask = (initial?: {
-    title: string;
-    priority: Priority;
-    dueDate?: string;
-    category?: string;
-    estimatedDuration?: number;
-  }) => {
+  const handleOpenNew = (initial?: typeof modalInitialValues) => {
     setEditingTask(undefined);
     setModalInitialValues(initial);
     setIsModalOpen(true);
   };
 
-  const handleDelete = (id: string) => {
-    deleteTask(id);
+  const handleDropReorder = async (targetTaskId: string) => {
+    if (!draggedTaskId || draggedTaskId === targetTaskId) return;
+    const ids = filteredTasks.map((t) => t.id);
+    const fromIdx = ids.indexOf(draggedTaskId);
+    const toIdx = ids.indexOf(targetTaskId);
+    if (fromIdx === -1 || toIdx === -1) return;
+    ids.splice(fromIdx, 1);
+    ids.splice(toIdx, 0, draggedTaskId);
+    setDraggedTaskId(null);
+    setSortBy('manual');
+    await reorderTasks(ids);
   };
 
-  return (
-    <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Page Header */}
-      <div className="page-header" style={{ margin: 0 }}>
-        <div>
-          <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <CheckSquare size={26} color="var(--accent-primary)" />
-            Task Management & Priorities 2.0
-          </h1>
-          <p style={{ margin: '4px 0 0', color: 'var(--text-secondary)', fontSize: '14px' }}>
-            Multi-view priority execution, subtask checklists, recurring intervals, and focus session orchestration.
-          </p>
-        </div>
+  const toggleSelectId = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          {/* View Mode Switcher */}
+  const handleCreateQuickProject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newProjectTitle.trim()) return;
+    await addCareerProject({
+      title: newProjectTitle.trim(),
+      description: 'Task execution project',
+      techStack: [],
+      status: 'in-progress',
+      featured: false,
+    });
+    setNewProjectTitle('');
+    addToast({ type: 'success', title: 'Project Created', message: 'Linked and ready for task assignment.' });
+  };
+
+  if (!isLoaded && tasks.length === 0) {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <Skeleton height="64px" borderRadius="12px" />
+        <Skeleton height="44px" borderRadius="10px" />
+        <Skeleton height="280px" borderRadius="14px" />
+      </div>
+    );
+  }
+
+  return (
+    <DomainPageLayout<TaskSectionTab>
+      domain="life"
+      title="Tasks & Projects"
+      subtitle="Smart prioritization, multi-view execution, dependency tracking, and cross-module project alignment."
+      badge={`${stats.allActive} open · ${stats.overdue} overdue`}
+      actions={
+        <>
           <div
             style={{
-              display: 'flex',
-              background: 'var(--bg-secondary)',
+              display: 'inline-flex',
+              background: 'var(--bg-subtle)',
               borderRadius: '8px',
               padding: '3px',
-              border: '1px solid var(--border)',
+              border: '1px solid var(--border-default)',
             }}
           >
-            <button
-              onClick={() => handleSetViewMode('list')}
-              className="btn btn-sm"
-              style={{
-                background: viewMode === 'list' ? 'var(--bg-card)' : 'transparent',
-                color: viewMode === 'list' ? 'var(--text-primary)' : 'var(--text-secondary)',
-                border: 'none',
-                boxShadow: viewMode === 'list' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '5px 12px',
-                fontSize: '12px',
-                fontWeight: viewMode === 'list' ? 700 : 500,
-              }}
-            >
-              <LayoutList size={14} />
-              List
-            </button>
-            <button
-              onClick={() => handleSetViewMode('kanban')}
-              className="btn btn-sm"
-              style={{
-                background: viewMode === 'kanban' ? 'var(--bg-card)' : 'transparent',
-                color: viewMode === 'kanban' ? 'var(--text-primary)' : 'var(--text-secondary)',
-                border: 'none',
-                boxShadow: viewMode === 'kanban' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '5px 12px',
-                fontSize: '12px',
-                fontWeight: viewMode === 'kanban' ? 700 : 500,
-              }}
-            >
-              <Kanban size={14} />
-              Kanban
-            </button>
-            <button
-              onClick={() => handleSetViewMode('calendar')}
-              className="btn btn-sm"
-              style={{
-                background: viewMode === 'calendar' ? 'var(--bg-card)' : 'transparent',
-                color: viewMode === 'calendar' ? 'var(--text-primary)' : 'var(--text-secondary)',
-                border: 'none',
-                boxShadow: viewMode === 'calendar' ? '0 1px 3px rgba(0,0,0,0.1)' : 'none',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '5px 12px',
-                fontSize: '12px',
-                fontWeight: viewMode === 'calendar' ? 700 : 500,
-              }}
-            >
-              <CalendarDays size={14} />
-              Calendar
-            </button>
+            {[
+              { id: 'list' as const, label: 'List', icon: LayoutList },
+              { id: 'kanban' as const, label: 'Kanban', icon: Kanban },
+              { id: 'calendar' as const, label: 'Calendar', icon: CalendarDays },
+              { id: 'timeline' as const, label: 'Timeline', icon: GanttChart },
+            ].map((vm) => {
+              const Icon = vm.icon;
+              const active = viewMode === vm.id;
+              return (
+                <button
+                  key={vm.id}
+                  type="button"
+                  onClick={() => handleSetViewMode(vm.id)}
+                  className="btn btn-sm"
+                  style={{
+                    background: active ? 'var(--bg-surface)' : 'transparent',
+                    color: active ? 'var(--text-primary)' : 'var(--text-muted)',
+                    border: 'none',
+                    padding: '4px 10px',
+                    fontSize: '12px',
+                    fontWeight: active ? 600 : 500,
+                  }}
+                >
+                  <Icon size={13} /> {vm.label}
+                </button>
+              );
+            })}
           </div>
 
           <button
-            className="btn btn-primary"
-            onClick={() => {
-              setEditingTask(undefined);
-              setModalInitialValues(undefined);
-              setIsModalOpen(true);
-            }}
+            type="button"
+            onClick={() => setShowIntelligence((p) => !p)}
+            className={`btn btn-sm ${showIntelligence ? 'btn-primary' : 'btn-secondary'}`}
           >
-            <Plus size={16} /> New Task
+            <Sparkles size={13} /> Intelligence
           </button>
-        </div>
-      </div>
 
-      {/* Contextual Progressive Guidance Tip */}
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => handleOpenNew()}>
+            <Plus size={14} /> New Task
+          </button>
+        </>
+      }
+      tabs={[
+        { id: 'inbox', label: 'Inbox', icon: Inbox, badge: stats.inbox },
+        { id: 'today', label: 'My Day', icon: Sun, badge: stats.today },
+        { id: 'upcoming', label: 'Upcoming', icon: CalendarRange, badge: stats.upcoming },
+        { id: 'all', label: 'All Tasks', icon: Layers, badge: stats.allActive },
+        { id: 'projects', label: 'Projects', icon: FolderGit2, badge: stats.projects },
+        { id: 'completed', label: 'Completed', icon: CheckCircle2, badge: stats.completed },
+      ]}
+      activeTab={activeTab}
+      onTabChange={(t) => {
+        setActiveTab(t);
+        setSelectedIds([]);
+      }}
+    >
       <ContextualTipBanner
         tipId="tasks_intro"
-        title="Rule of 3 Focus Triage"
-        description="Anchor your morning by pinning your 3 most critical daily objectives. Use Quick Add bar below for 2-second capture or launch a focus timer on any task."
-        actionText="Create Priority Task"
-        onAction={() => {
-          setEditingTask(undefined);
-          setModalInitialValues(undefined);
-          setIsModalOpen(true);
-        }}
-        style={{ marginBottom: '14px' }}
+        title="Unified Task Execution"
+        description="Switch seamlessly between List, Kanban, Calendar, and Timeline without losing filters. Drag rows to reprioritize or open Intelligence for Smart Scheduling & Risk Analysis."
+        actionText="New Task"
+        onAction={() => handleOpenNew()}
       />
 
-      {/* Stats Summary Strip */}
+      <QuickTaskBar onExpandDetails={(vals) => handleOpenNew(vals)} />
+
+      {showIntelligence && (
+        <TaskIntelligencePanel
+          weights={weights}
+          onChangeWeights={handleWeightsChange}
+          smartPriorityMap={smartPriorityMap}
+        />
+      )}
+
+      {/* Persistent Filter, Search & Sort Toolbar (applies across all 4 view modes) */}
       <div
         style={{
           display: 'flex',
-          alignItems: 'center',
-          gap: '16px',
-          padding: '10px 16px',
-          background: 'var(--bg-card)',
-          borderRadius: '10px',
-          border: '1px solid var(--border)',
-          boxShadow: 'var(--panel-shadow)',
-          fontSize: '12px',
-          color: 'var(--text-secondary)',
           flexWrap: 'wrap',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '8px',
+          padding: '8px 12px',
+          background: 'var(--bg-subtle)',
+          borderRadius: '10px',
+          border: '1px solid var(--border-default)',
+          fontSize: '11.5px',
         }}
       >
-        <span
-          onClick={() => {
-            handleSetViewMode('list');
-            setActiveTab('today');
-          }}
-          style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-        >
-          <span style={{ color: 'var(--accent-primary)', fontWeight: 600 }}>Due Today:</span>
-          <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
-            {stats.today}
-          </span>
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', flex: 1 }}>
+          <div style={{ position: 'relative' }}>
+            <input
+              ref={searchInputRef}
+              type="text"
+              placeholder="Search tasks... (/)"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="input"
+              style={{ padding: '4px 8px 4px 26px', fontSize: '12px', width: '180px', height: '28px' }}
+            />
+            <Search size={12} style={{ position: 'absolute', left: '8px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+          </div>
 
-        <span style={{ color: 'var(--border)' }}>·</span>
+          <select
+            value={priorityFilter}
+            onChange={(e) => setPriorityFilter(e.target.value)}
+            aria-label="Filter by priority"
+            className="input"
+            style={{ width: 'auto', padding: '3px 8px', fontSize: '11.5px', height: '28px' }}
+          >
+            <option value="all">All Priorities</option>
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
 
-        <span
-          onClick={() => {
-            handleSetViewMode('list');
-            setActiveTab('overdue');
-          }}
-          style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-        >
-          <span style={{ color: 'var(--danger, #EF4444)', fontWeight: 600 }}>Overdue:</span>
-          <span style={{ fontWeight: 700, color: 'var(--danger, #EF4444)', fontVariantNumeric: 'tabular-nums' }}>
-            {stats.overdue}
-          </span>
-        </span>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="Filter by status"
+            className="input"
+            style={{ width: 'auto', padding: '3px 8px', fontSize: '11.5px', height: '28px' }}
+          >
+            <option value="all">All Statuses</option>
+            <option value="backlog">Backlog</option>
+            <option value="todo">To Do</option>
+            <option value="in_progress">In Progress</option>
+            <option value="completed">Completed</option>
+            <option value="archived">Archived</option>
+          </select>
 
-        <span style={{ color: 'var(--border)' }}>·</span>
+          {categories.length > 0 && (
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              aria-label="Filter by category"
+              className="input"
+              style={{ width: 'auto', padding: '3px 8px', fontSize: '11.5px', height: '28px' }}
+            >
+              <option value="all">All Categories</option>
+              {categories.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          )}
 
-        <span
-          onClick={() => {
-            handleSetViewMode('list');
-            setActiveTab('upcoming');
-          }}
-          style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-        >
-          <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Upcoming:</span>
-          <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
-            {stats.upcoming}
-          </span>
-        </span>
+          {careerProjects.length > 0 && (
+            <select
+              value={projectFilter}
+              onChange={(e) => setProjectFilter(e.target.value)}
+              aria-label="Filter by project"
+              className="input"
+              style={{ width: 'auto', padding: '3px 8px', fontSize: '11.5px', height: '28px', maxWidth: '170px' }}
+            >
+              <option value="all">All Projects</option>
+              {careerProjects.map((p) => (
+                <option key={p.id} value={p.id}>{p.title}</option>
+              ))}
+            </select>
+          )}
 
-        <span style={{ color: 'var(--border)' }}>·</span>
+          {goals.length > 0 && (
+            <select
+              value={goalFilter}
+              onChange={(e) => setGoalFilter(e.target.value)}
+              aria-label="Filter by goal"
+              className="input"
+              style={{ width: 'auto', padding: '3px 8px', fontSize: '11.5px', height: '28px', maxWidth: '170px' }}
+            >
+              <option value="all">All Goals</option>
+              {goals.map((g) => (
+                <option key={g.id} value={g.id}>{g.title}</option>
+              ))}
+            </select>
+          )}
 
-        <span
-          onClick={() => {
-            handleSetViewMode('list');
-            setActiveTab('inbox');
-          }}
-          style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-        >
-          <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Inbox:</span>
-          <span style={{ fontWeight: 700, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
-            {stats.inbox}
-          </span>
-        </span>
+          {allTags.length > 0 && (
+            <select
+              value={tagFilter}
+              onChange={(e) => setTagFilter(e.target.value)}
+              aria-label="Filter by tag"
+              className="input"
+              style={{ width: 'auto', padding: '3px 8px', fontSize: '11.5px', height: '28px' }}
+            >
+              <option value="all">All Tags</option>
+              {allTags.map((tg) => (
+                <option key={tg} value={tg}>#{tg}</option>
+              ))}
+            </select>
+          )}
 
-        <span style={{ color: 'var(--border)' }}>·</span>
+          <select
+            value={durationFilter}
+            onChange={(e) => setDurationFilter(e.target.value)}
+            aria-label="Filter by duration"
+            className="input"
+            style={{ width: 'auto', padding: '3px 8px', fontSize: '11.5px', height: '28px' }}
+          >
+            <option value="all">Any Effort</option>
+            <option value="quick_wins">Quick Wins (≤25m)</option>
+            <option value="deep_work">Deep Work (≥45m)</option>
+          </select>
 
-        <span
-          onClick={() => {
-            handleSetViewMode('list');
-            setActiveTab('completed');
-          }}
-          style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
-        >
-          <span style={{ color: 'var(--status-success, #22C55E)', fontWeight: 600 }}>Completed Today:</span>
-          <span style={{ fontWeight: 700, color: 'var(--status-success, #22C55E)', fontVariantNumeric: 'tabular-nums' }}>
-            {stats.completedToday}
-          </span>
-        </span>
+          <select
+            value={recurringFilter}
+            onChange={(e) => setRecurringFilter(e.target.value)}
+            aria-label="Filter by recurrence"
+            className="input"
+            style={{ width: 'auto', padding: '3px 8px', fontSize: '11.5px', height: '28px' }}
+          >
+            <option value="all">All Cadences</option>
+            <option value="recurring">Recurring</option>
+            <option value="one_time">One-Time</option>
+          </select>
+
+          {isFiltered && (
+            <button type="button" onClick={clearAllFilters} className="btn btn-ghost btn-sm">
+              <RotateCcw size={11} /> Clear
+            </button>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <ArrowUpDown size={12} color="var(--text-muted)" />
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as any)}
+            aria-label="Sort tasks"
+            className="input"
+            style={{ width: 'auto', padding: '3px 8px', fontSize: '11.5px', height: '28px' }}
+          >
+            <option value="smart">Smart Priority</option>
+            <option value="manual">Manual Order</option>
+            <option value="priority">Priority Level</option>
+            <option value="date">Due Date</option>
+            <option value="duration">Estimated Time</option>
+            <option value="title">Title (A–Z)</option>
+            <option value="created">Created</option>
+          </select>
+        </div>
       </div>
 
-      {/* Quick Task Capture Bar (with chrono-node NLP parsing) */}
-      <QuickTaskBar onExpandDetails={handleExpandQuickTask} />
+      {/* Bulk Operations Bar */}
+      {selectedIds.length > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '8px',
+            padding: '8px 14px',
+            borderRadius: '10px',
+            background: 'var(--accent-subtle)',
+            border: '1px solid var(--accent-border)',
+          }}
+        >
+          <span style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text-primary)' }}>
+            {selectedIds.length} task{selectedIds.length > 1 ? 's' : ''} selected
+          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={async () => {
+                await bulkCompleteTasks(selectedIds);
+                setSelectedIds([]);
+              }}
+              className="btn btn-primary btn-sm"
+            >
+              <CheckSquare size={12} /> Complete
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                await bulkUpdateTasks(selectedIds, { dueDate: todayStr, isOverdue: false });
+                setSelectedIds([]);
+              }}
+              className="btn btn-secondary btn-sm"
+            >
+              <Clock size={12} /> Move to Today
+            </button>
+            <select
+              defaultValue=""
+              onChange={async (e) => {
+                const p = e.target.value as Priority;
+                if (!p) return;
+                await bulkUpdateTasks(selectedIds, { priority: p });
+                setSelectedIds([]);
+              }}
+              aria-label="Bulk set priority"
+              className="input"
+              style={{ width: 'auto', padding: '3px 8px', fontSize: '11.5px', height: '28px' }}
+            >
+              <option value="" disabled>Set Priority...</option>
+              <option value="critical">Critical</option>
+              <option value="high">High</option>
+              <option value="medium">Medium</option>
+              <option value="low">Low</option>
+            </select>
+            <button
+              type="button"
+              onClick={async () => {
+                if (window.confirm(`Delete ${selectedIds.length} selected task(s)?`)) {
+                  await bulkDeleteTasks(selectedIds);
+                  setSelectedIds([]);
+                }
+              }}
+              className="btn btn-danger btn-sm"
+            >
+              <Trash2 size={12} /> Delete
+            </button>
+            <button type="button" onClick={() => setSelectedIds([])} className="btn btn-ghost btn-sm">
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
-      {/* =========================================================================
-          VIEW MODE 1: LIST VIEW
-      ========================================================================= */}
-      {viewMode === 'list' && (
+      {/* Projects Summary View when Projects tab is active */}
+      {activeTab === 'projects' && viewMode === 'list' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          {/* Views Navigation Tabs & Search */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '12px',
-              borderBottom: '1px solid var(--border)',
-              paddingBottom: '8px',
-              flexWrap: 'wrap',
-            }}
-          >
-            <div style={{ display: 'flex', gap: '4px', overflowX: 'auto' }}>
-              {[
-                { id: 'today', label: 'My Day', count: stats.today },
-                { id: 'upcoming', label: 'Upcoming', count: stats.upcoming },
-                { id: 'inbox', label: 'Inbox', count: stats.inbox },
-                { id: 'overdue', label: 'Overdue', count: stats.overdue, danger: stats.overdue > 0 },
-                { id: 'all', label: 'All Tasks', count: stats.allActive },
-                { id: 'completed', label: 'Completed', count: stats.completed },
-              ].map((tab) => {
-                const isActive = activeTab === tab.id;
+          <form onSubmit={handleCreateQuickProject} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <input
+              type="text"
+              className="input"
+              value={newProjectTitle}
+              onChange={(e) => setNewProjectTitle(e.target.value)}
+              placeholder="New project name (syncs with Career & Projects)..."
+              style={{ flex: '1 1 240px' }}
+            />
+            <button type="submit" className="btn btn-secondary btn-sm" disabled={!newProjectTitle.trim()}>
+              <Plus size={13} /> Add Project
+            </button>
+          </form>
+
+          {careerProjects.length === 0 ? (
+            <EmptyState
+              illustration="goals"
+              badge="Projects"
+              title="No projects configured yet."
+              description="Create a project above to group tasks, track execution percentage, and sync with Career."
+            />
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '12px' }}>
+              {careerProjects.map((proj) => {
+                const projTasks = tasks.filter((t) => !t.isArchived && t.careerProjectId === proj.id);
+                const doneCount = projTasks.filter((t) => t.isCompleted).length;
+                const pct = projTasks.length > 0 ? Math.round((doneCount / projTasks.length) * 100) : 0;
+
                 return (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id as any)}
-                    className="btn btn-sm"
-                    style={{
-                      background: isActive ? 'var(--bg-hover)' : 'transparent',
-                      color: isActive
-                        ? 'var(--text-primary)'
-                        : tab.danger
-                        ? 'var(--danger)'
-                        : 'var(--text-secondary)',
-                      border: isActive ? '1px solid var(--border)' : '1px solid transparent',
-                      borderRadius: 'var(--radius-sm)',
-                      padding: '4px 10px',
-                      fontSize: '12px',
-                      fontWeight: isActive ? 700 : 500,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                    }}
-                  >
-                    <span>{tab.label}</span>
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        fontVariantNumeric: 'tabular-nums',
-                        color: tab.danger ? 'var(--danger)' : 'var(--text-muted)',
-                        fontWeight: 600,
-                      }}
-                    >
-                      {tab.count}
-                    </span>
-                  </button>
+                  <div key={proj.id} className="card card-sm" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                      <button
+                        type="button"
+                        onClick={() => setProjectFilter(projectFilter === proj.id ? 'all' : proj.id)}
+                        style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontWeight: 700, fontSize: '14px', color: 'var(--text-primary)', textAlign: 'left' }}
+                      >
+                        {proj.title}
+                      </button>
+                      <span className="badge badge-silver font-tabular">{doneCount}/{projTasks.length} tasks</span>
+                    </div>
+                    <div className="progress-track">
+                      <div className="progress-fill" style={{ width: `${pct}%` }} />
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                      <span className="font-tabular">{pct}% complete · {proj.status}</span>
+                      <div style={{ display: 'flex', gap: '6px' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenNew({ careerProjectId: proj.id, category: 'Projects' })}
+                          className="btn btn-secondary btn-sm"
+                          style={{ fontSize: '11px', padding: '2px 8px' }}
+                        >
+                          <Plus size={11} /> Add Task
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveView('career')}
+                          className="btn btn-ghost btn-sm"
+                          style={{ fontSize: '11px', padding: '2px 6px' }}
+                        >
+                          Open
+                        </button>
+                      </div>
+                    </div>
+                  </div>
                 );
               })}
-            </div>
-
-            {/* Inline Search */}
-            <div style={{ position: 'relative' }}>
-              <input
-                type="text"
-                placeholder="Search tasks..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="input"
-                style={{
-                  padding: '4px 8px 4px 26px',
-                  fontSize: '12px',
-                  width: '200px',
-                  height: '28px',
-                  borderRadius: 'var(--radius-sm)',
-                }}
-              />
-              <Search
-                size={12}
-                style={{
-                  position: 'absolute',
-                  left: '8px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  color: 'var(--text-muted)',
-                }}
-              />
-            </div>
-          </div>
-
-          {/* Granular Filters & Sorting Bar */}
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: '10px',
-              padding: '8px 12px',
-              background: 'var(--bg-secondary)',
-              borderRadius: '8px',
-              border: '1px solid var(--border)',
-              fontSize: '11.5px',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              {/* Priority Filter */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Priority:</span>
-                <select
-                  value={priorityFilter}
-                  onChange={(e) => setPriorityFilter(e.target.value)}
-                  style={{
-                    background: 'var(--bg-card)',
-                    border: '1px solid var(--border-default)',
-                    borderRadius: '4px',
-                    padding: '2px 6px',
-                    fontSize: '11px',
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  <option value="all">All Priorities</option>
-                  <option value="critical">Critical</option>
-                  <option value="high">High</option>
-                  <option value="medium">Medium</option>
-                  <option value="low">Low</option>
-                </select>
-              </div>
-
-              {/* Status Filter */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Status:</span>
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  style={{
-                    background: 'var(--bg-card)',
-                    border: '1px solid var(--border-default)',
-                    borderRadius: '4px',
-                    padding: '2px 6px',
-                    fontSize: '11px',
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  <option value="all">All Statuses</option>
-                  <option value="backlog">Backlog</option>
-                  <option value="todo">To Do</option>
-                  <option value="in_progress">In Progress</option>
-                  <option value="completed">Completed</option>
-                  <option value="archived">Archived</option>
-                </select>
-              </div>
-
-              {/* Category Filter */}
-              {categories.length > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Category:</span>
-                  <select
-                    value={categoryFilter}
-                    onChange={(e) => setCategoryFilter(e.target.value)}
-                    style={{
-                      background: 'var(--bg-card)',
-                      border: '1px solid var(--border-default)',
-                      borderRadius: '4px',
-                      padding: '2px 6px',
-                      fontSize: '11px',
-                      color: 'var(--text-primary)',
-                    }}
-                  >
-                    <option value="all">All Categories</option>
-                    {categories.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {/* Goal Filter */}
-              {goals.length > 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Goal:</span>
-                  <select
-                    value={goalFilter}
-                    onChange={(e) => setGoalFilter(e.target.value)}
-                    style={{
-                      background: 'var(--bg-card)',
-                      border: '1px solid var(--border-default)',
-                      borderRadius: '4px',
-                      padding: '2px 8px',
-                      fontSize: '11px',
-                      color: 'var(--text-primary)',
-                      maxWidth: '220px',
-                    }}
-                  >
-                    <option value="all">All Goals</option>
-                    {goals.map((g) => (
-                      <option key={g.id} value={g.id} title={g.title}>
-                        {g.title.length > 36 ? `${g.title.slice(0, 35)}…` : g.title}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              {/* Duration Filter */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <Clock size={11} color="var(--text-muted)" />
-                <select
-                  value={durationFilter}
-                  onChange={(e) => setDurationFilter(e.target.value)}
-                  style={{
-                    background: 'var(--bg-card)',
-                    border: '1px solid var(--border-default)',
-                    borderRadius: '4px',
-                    padding: '2px 6px',
-                    fontSize: '11px',
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  <option value="all">Any Duration</option>
-                  <option value="quick_wins">Quick Wins (≤25m)</option>
-                  <option value="deep_work">Deep Work (≥45m)</option>
-                </select>
-              </div>
-
-              {/* Clear All Filters button */}
-              {isFiltered && (
-                <button
-                  type="button"
-                  onClick={clearAllFilters}
-                  className="btn btn-secondary btn-sm"
-                  style={{
-                    fontSize: '11px',
-                    padding: '2px 8px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    color: 'var(--accent-primary)',
-                  }}
-                >
-                  <RotateCcw size={11} /> Clear filters
-                </button>
-              )}
-            </div>
-
-            {/* Sort Dropdown */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <ArrowUpDown size={12} color="var(--text-muted)" />
-              <select
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as any)}
-                style={{
-                  background: 'var(--bg-card)',
-                  border: '1px solid var(--border-default)',
-                  borderRadius: '4px',
-                  padding: '2px 6px',
-                  fontSize: '11px',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                <option value="priority">Priority</option>
-                <option value="date">Due Date</option>
-                <option value="duration">Estimated Time</option>
-                <option value="title">Title (A-Z)</option>
-                <option value="created">Created</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Task Items List */}
-          {filteredTasks.length === 0 ? (
-            <div className="card" style={{ padding: '36px 20px' }}>
-              {tasks.length === 0 ? (
-                <EmptyState
-                  illustration="tasks"
-                  badge="Clean Slate"
-                  title="Your day is open."
-                  description="Organize your day with clear priorities. Set due dates, subtasks, and Eisenhower ratings."
-                  action={
-                    <button
-                      className="btn btn-primary"
-                      onClick={() => {
-                        clearAllFilters();
-                        setEditingTask(undefined);
-                        setModalInitialValues(undefined);
-                        setIsModalOpen(true);
-                      }}
-                    >
-                      <Plus size={15} /> Create your first task
-                    </button>
-                  }
-                />
-              ) : isFiltered ? (
-                <EmptyState
-                  illustration="tasks"
-                  badge="Filtered Results"
-                  title="No matching tasks found"
-                  description="No tasks match your active search term or category filters."
-                  action={
-                    <button
-                      className="btn btn-primary"
-                      onClick={clearAllFilters}
-                    >
-                      Clear all filters
-                    </button>
-                  }
-                  secondaryAction={
-                    <button
-                      className="btn btn-secondary"
-                      onClick={() => {
-                        setEditingTask(undefined);
-                        setModalInitialValues(undefined);
-                        setIsModalOpen(true);
-                      }}
-                    >
-                      <Plus size={15} /> New Task
-                    </button>
-                  }
-                />
-              ) : activeTab === 'today' ? (
-                <EmptyState
-                  illustration="tasks"
-                  badge="Today All Clear"
-                  title="All clear for today!"
-                  description="No pending tasks are scheduled for today. Enjoy your evening or schedule an item."
-                  action={
-                    <button
-                      className="btn btn-primary"
-                      onClick={() => {
-                        setEditingTask(undefined);
-                        setModalInitialValues(undefined);
-                        setIsModalOpen(true);
-                      }}
-                    >
-                      <Plus size={15} /> Schedule a task
-                    </button>
-                  }
-                />
-              ) : (
-                <EmptyState
-                  illustration="tasks"
-                  title="No tasks in this view"
-                  description="All tasks in this section are complete or archived."
-                  action={
-                    <button
-                      className="btn btn-primary"
-                      onClick={() => {
-                        setEditingTask(undefined);
-                        setModalInitialValues(undefined);
-                        setIsModalOpen(true);
-                      }}
-                    >
-                      <Plus size={15} /> Add Task
-                    </button>
-                  }
-                />
-              )}
-            </div>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {filteredTasks.map((t) => (
-                <TaskItem
-                  key={t.id}
-                  task={t}
-                  onEdit={() => handleEdit(t)}
-                  onDelete={() => handleDelete(t.id)}
-                />
-              ))}
             </div>
           )}
         </div>
       )}
 
-      {/* =========================================================================
-          VIEW MODE 2: KANBAN BOARD
-      ========================================================================= */}
+      {/* VIEW MODE 1: LIST */}
+      {viewMode === 'list' && (
+        filteredTasks.length === 0 ? (
+          <div className="card" style={{ padding: '32px 20px' }}>
+            <EmptyState
+              illustration="tasks"
+              badge={isFiltered ? 'Filtered' : activeTab === 'today' ? 'Clear Slate' : 'Empty View'}
+              title={isFiltered ? 'No matching tasks found' : 'No tasks in this view'}
+              description={
+                isFiltered
+                  ? 'Adjust or clear your active filters to see matching tasks.'
+                  : 'Create a task above or switch tabs to review other horizons.'
+              }
+              action={
+                isFiltered ? (
+                  <button type="button" className="btn btn-primary btn-sm" onClick={clearAllFilters}>
+                    Clear Filters
+                  </button>
+                ) : (
+                  <button type="button" className="btn btn-primary btn-sm" onClick={() => handleOpenNew()}>
+                    <Plus size={14} /> Create Task
+                  </button>
+                )
+              }
+            />
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11.5px', color: 'var(--text-muted)', padding: '0 4px' }}>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={filteredTasks.length > 0 && filteredTasks.every((t) => selectedIds.includes(t.id))}
+                  onChange={(e) =>
+                    setSelectedIds(e.target.checked ? filteredTasks.map((t) => t.id) : [])
+                  }
+                  style={{ accentColor: 'var(--accent-primary)' }}
+                />
+                <span>Select all ({filteredTasks.length})</span>
+              </label>
+              <span>Drag handle to manually reprioritize · Shortcuts: 1–4 views, / search, I intelligence</span>
+            </div>
+
+            {filteredTasks.map((t) => (
+              <TaskItem
+                key={t.id}
+                task={t}
+                smartPriority={smartPriorityMap.get(t.id)}
+                selected={selectedIds.includes(t.id)}
+                onToggleSelect={toggleSelectId}
+                draggable
+                onDragStart={(id) => setDraggedTaskId(id)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={handleDropReorder}
+                onEdit={() => handleEdit(t)}
+                onDelete={() => deleteTask(t.id)}
+              />
+            ))}
+          </div>
+        )
+      )}
+
+      {/* VIEW MODE 2: KANBAN (respects filteredTasks & pre-populates column status on +) */}
       {viewMode === 'kanban' && (
         <TaskKanbanBoard
-          tasks={tasks}
+          tasks={filteredTasks}
+          smartPriorityMap={smartPriorityMap}
           onEditTask={handleEdit}
-          onAddTaskToStatus={(colStatus) => {
-            setEditingTask(undefined);
-            setModalInitialValues(undefined);
-            setIsModalOpen(true);
-          }}
+          onAddTaskToStatus={(colStatus) => handleOpenNew({ status: colStatus })}
         />
       )}
 
-      {/* =========================================================================
-          VIEW MODE 3: CALENDAR VIEW
-      ========================================================================= */}
+      {/* VIEW MODE 3: CALENDAR (respects filteredTasks) */}
       {viewMode === 'calendar' && (
         <TaskCalendarView
-          tasks={tasks}
+          tasks={filteredTasks}
           onEditTask={handleEdit}
-          onAddTaskForDate={(dateStr) => {
-            setEditingTask(undefined);
-            setModalInitialValues({ dueDate: dateStr });
-            setIsModalOpen(true);
-          }}
+          onAddTaskForDate={(dateStr) => handleOpenNew({ dueDate: dateStr })}
         />
       )}
 
-      {/* Task Creation & Editing Modal */}
-      <TaskModal
-        isOpen={isModalOpen}
-        task={editingTask}
-        initialValues={modalInitialValues}
-        onClose={() => {
-          setIsModalOpen(false);
-          setEditingTask(undefined);
-          setModalInitialValues(undefined);
-        }}
-      />
-    </div>
+      {/* VIEW MODE 4: TIMELINE (respects filteredTasks) */}
+      {viewMode === 'timeline' && (
+        <TaskTimelineView
+          tasks={filteredTasks}
+          onEditTask={handleEdit}
+          onAddTaskForDate={(dateStr) => handleOpenNew({ dueDate: dateStr })}
+        />
+      )}
+
+      {isModalOpen && (
+        <TaskModal
+          isOpen={isModalOpen}
+          task={editingTask}
+          initialValues={modalInitialValues}
+          onClose={() => {
+            setIsModalOpen(false);
+            setEditingTask(undefined);
+            setModalInitialValues(undefined);
+          }}
+        />
+      )}
+    </DomainPageLayout>
   );
 }

@@ -14,12 +14,15 @@ import {
   ChevronDown,
   ChevronRight,
   Plus,
-  Tag,
   Link as LinkIcon,
   Repeat,
-  Check,
+  GripVertical,
+  FolderGit2,
+  Paperclip,
+  Sparkles,
 } from 'lucide-react';
 import type { Task, Priority, TaskStatus } from '../types';
+import type { SmartPriorityResult } from '../services/taskIntelligenceService';
 import useStore from '../store/useStore';
 import { todayLocal, tomorrowLocal } from '../lib/dates';
 
@@ -28,50 +31,38 @@ interface TaskItemProps {
   onEdit?: (task: Task) => void;
   onDelete?: (id: string) => void;
   showGoal?: boolean;
+  smartPriority?: SmartPriorityResult;
+  selected?: boolean;
+  onToggleSelect?: (taskId: string) => void;
+  draggable?: boolean;
+  onDragStart?: (taskId: string) => void;
+  onDragOver?: (e: React.DragEvent, taskId: string) => void;
+  onDrop?: (targetTaskId: string) => void;
 }
 
 const PRIORITY_THEME: Record<
   Priority,
-  { label: string; color: string; bg: string; icon: string }
+  { label: string; color: string; bg: string }
 > = {
-  critical: {
-    label: 'Critical',
-    color: 'var(--priority-critical)',
-    bg: 'var(--palette-brick-subtle)',
-    icon: '🔥',
-  },
-  high: {
-    label: 'High',
-    color: 'var(--priority-high, #D97706)',
-    bg: 'rgba(217, 119, 6, 0.12)',
-    icon: '⚡',
-  },
-  medium: {
-    label: 'Medium',
-    color: 'var(--priority-medium, #2563EB)',
-    bg: 'rgba(37, 99, 235, 0.12)',
-    icon: '📌',
-  },
-  low: {
-    label: 'Low',
-    color: 'var(--priority-low, #6B7280)',
-    bg: 'rgba(107, 114, 128, 0.12)',
-    icon: '🌱',
-  },
+  critical: { label: 'Critical', color: 'var(--status-danger)', bg: 'var(--status-danger-bg)' },
+  high: { label: 'High', color: 'var(--status-warning)', bg: 'var(--status-warning-bg)' },
+  medium: { label: 'Medium', color: 'var(--accent-primary)', bg: 'var(--accent-subtle)' },
+  low: { label: 'Low', color: 'var(--text-muted)', bg: 'var(--bg-subtle)' },
 };
 
-const STATUS_LABELS: Record<TaskStatus, { label: string; color: string }> = {
-  backlog: { label: 'Backlog', color: 'var(--text-muted)' },
-  todo: { label: 'To Do', color: 'var(--text-secondary)' },
-  'in-progress': { label: 'In Progress', color: 'var(--accent-primary)' },
-  in_progress: { label: 'In Progress', color: 'var(--accent-primary)' },
-  completed: { label: 'Completed', color: 'var(--status-success, #22C55E)' },
-  done: { label: 'Completed', color: 'var(--status-success, #22C55E)' },
-  archived: { label: 'Archived', color: 'var(--text-muted)' },
-  blocked: { label: 'Blocked', color: 'var(--danger, #EF4444)' },
-};
-
-export default function TaskItem({ task, onEdit, onDelete, showGoal = true }: TaskItemProps) {
+export default function TaskItem({
+  task,
+  onEdit,
+  onDelete,
+  showGoal = true,
+  smartPriority,
+  selected = false,
+  onToggleSelect,
+  draggable = false,
+  onDragStart,
+  onDragOver,
+  onDrop,
+}: TaskItemProps) {
   const completeTask = useStore((s) => s.completeTask);
   const reopenTask = useStore((s) => s.reopenTask);
   const updateTask = useStore((s) => s.updateTask);
@@ -85,36 +76,37 @@ export default function TaskItem({ task, onEdit, onDelete, showGoal = true }: Ta
   const addSubtask = useStore((s) => s.addSubtask);
   const deleteSubtask = useStore((s) => s.deleteSubtask);
   const startTaskFocusSession = useStore((s) => s.startTaskFocusSession);
+  const setActiveView = useStore((s) => s.setActiveView);
   const goals = useStore((s) => s.goals);
+  const careerProjects = useStore((s) => s.careerProjects);
   const tasks = useStore((s) => s.tasks);
 
-  // Local UI state
   const [isRescheduling, setIsRescheduling] = useState(false);
   const [newDate, setNewDate] = useState(task.dueDate || '');
   const [showSubtasks, setShowSubtasks] = useState(false);
+  const [showSmartDetails, setShowSmartDetails] = useState(false);
   const [newSubtaskInput, setNewSubtaskInput] = useState('');
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [inlineTitle, setInlineTitle] = useState(task.title);
 
   const priorityCfg = PRIORITY_THEME[task.priority] || PRIORITY_THEME.medium;
-  const statusCfg = STATUS_LABELS[task.status] || STATUS_LABELS.todo;
   const linkedGoal = task.goalId ? goals.find((g) => g.id === task.goalId) : null;
+  const linkedProject = task.careerProjectId
+    ? careerProjects.find((p) => p.id === task.careerProjectId)
+    : null;
 
-  // Check blockers
   const blockers = (task.dependsOnTaskIds || [])
     .map((depId) => tasks.find((t) => t.id === depId))
     .filter(Boolean) as Task[];
   const activeBlockers = blockers.filter((b) => !b.isCompleted);
   const isBlocked = activeBlockers.length > 0;
 
-  // Check if this task blocks other tasks
   const blockedTasksCount = tasks.filter(
     (t) => !t.isCompleted && t.dependsOnTaskIds?.includes(task.id)
   ).length;
 
   const todayStr = todayLocal();
   const tomorrowStr = tomorrowLocal();
-
   const isDueToday = task.dueDate === todayStr;
   const isDueTomorrow = task.dueDate === tomorrowStr;
 
@@ -124,11 +116,7 @@ export default function TaskItem({ task, onEdit, onDelete, showGoal = true }: Ta
     } else {
       if (isBlocked) {
         const blockerNames = activeBlockers.map((b) => `• ${b.title}`).join('\n');
-        if (
-          !window.confirm(
-            `⚠️ This task has ${activeBlockers.length} unmet dependencies:\n${blockerNames}\n\nMark completed anyway?`
-          )
-        ) {
+        if (!window.confirm(`This task has ${activeBlockers.length} unmet dependencies:\n${blockerNames}\n\nMark completed anyway?`)) {
           return;
         }
       }
@@ -145,74 +133,82 @@ export default function TaskItem({ task, onEdit, onDelete, showGoal = true }: Ta
     setIsEditingTitle(false);
   };
 
-  const handleQuickReschedule = (targetDate: string) => {
-    rescheduleTask(task.id, targetDate);
-    setIsRescheduling(false);
-  };
-
-  const handleAddInlineSubtask = () => {
-    if (!newSubtaskInput.trim()) return;
-    addSubtask(task.id, newSubtaskInput.trim());
-    setNewSubtaskInput('');
-  };
-
   const subtasks = task.subtasks || [];
   const completedSubtasks = subtasks.filter((st) => st.isCompleted).length;
 
   return (
     <div
+      draggable={draggable}
+      onDragStart={() => onDragStart?.(task.id)}
+      onDragOver={(e) => onDragOver?.(e, task.id)}
+      onDrop={() => onDrop?.(task.id)}
       style={{
         display: 'flex',
         flexDirection: 'column',
         borderRadius: '10px',
-        border: '1px solid var(--border-default)',
-        borderLeft: `4px solid ${priorityCfg.color}`,
-        background: task.isCompleted ? 'var(--bg-secondary)' : 'var(--bg-card)',
-        boxShadow: 'var(--panel-shadow)',
-        opacity: task.isCompleted ? 0.65 : 1,
-        transition: 'all 0.12s ease',
+        border: selected ? '1px solid var(--accent-primary)' : '1px solid var(--border-default)',
+        borderLeft: `3px solid ${priorityCfg.color}`,
+        background: task.isCompleted ? 'var(--bg-subtle)' : 'var(--bg-card)',
+        opacity: task.isCompleted ? 0.68 : 1,
+        transition: 'border-color 0.12s ease, background 0.12s ease',
         overflow: 'hidden',
       }}
     >
-      {/* Main Row */}
       <div
         style={{
           display: 'flex',
           alignItems: 'flex-start',
           justifyContent: 'space-between',
           gap: '10px',
-          padding: '11px 14px',
+          padding: '10px 12px',
         }}
       >
-        {/* Left: Complete checkbox + Title + Meta */}
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', flex: 1, minWidth: 0 }}>
-          {/* Checkbox */}
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', flex: 1, minWidth: 0 }}>
+          {draggable && (
+            <span
+              style={{ color: 'var(--text-muted)', cursor: 'grab', paddingTop: '2px', flexShrink: 0 }}
+              title="Drag to reprioritize"
+            >
+              <GripVertical size={14} />
+            </span>
+          )}
+
+          {onToggleSelect && (
+            <input
+              type="checkbox"
+              checked={selected}
+              onChange={() => onToggleSelect(task.id)}
+              aria-label={`Select ${task.title}`}
+              style={{ marginTop: '4px', accentColor: 'var(--accent-primary)', cursor: 'pointer', flexShrink: 0 }}
+            />
+          )}
+
           <button
+            type="button"
             onClick={handleToggleComplete}
             style={{
               background: 'none',
               border: 'none',
               cursor: 'pointer',
               padding: '2px 0 0 0',
-              color: task.isCompleted ? 'var(--status-success, #22C55E)' : 'var(--text-muted)',
               display: 'flex',
               alignItems: 'center',
+              flexShrink: 0,
             }}
-            title={task.isCompleted ? 'Reopen task' : isBlocked ? 'Blocked by other tasks' : 'Mark completed'}
+            aria-label={task.isCompleted ? `Reopen ${task.title}` : `Complete ${task.title}`}
           >
             {task.isCompleted ? (
-              <CheckCircle2 size={18} color="var(--status-success, #22C55E)" />
+              <CheckCircle2 size={17} color="var(--status-success)" />
             ) : (
-              <Circle size={18} color={isBlocked ? 'var(--danger, #EF4444)' : 'var(--border-focus)'} />
+              <Circle size={17} color={isBlocked ? 'var(--status-danger)' : priorityCfg.color} />
             )}
           </button>
 
-          {/* Title & Metadata */}
           <div style={{ flex: 1, minWidth: 0 }}>
-            {/* Title / Inline edit */}
             {isEditingTitle ? (
               <input
                 type="text"
+                className="input"
                 value={inlineTitle}
                 onChange={(e) => setInlineTitle(e.target.value)}
                 onBlur={handleInlineTitleSave}
@@ -224,16 +220,7 @@ export default function TaskItem({ task, onEdit, onDelete, showGoal = true }: Ta
                   }
                 }}
                 autoFocus
-                style={{
-                  width: '100%',
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--border-focus)',
-                  borderRadius: '4px',
-                  padding: '2px 6px',
-                  fontSize: '13px',
-                  color: 'var(--text-primary)',
-                  fontWeight: 600,
-                }}
+                style={{ padding: '2px 6px', fontSize: '13px', fontWeight: 600 }}
               />
             ) : (
               <div
@@ -253,14 +240,12 @@ export default function TaskItem({ task, onEdit, onDelete, showGoal = true }: Ta
               </div>
             )}
 
-            {/* Description or notes preview */}
             {(task.description || task.notes) && !task.isCompleted && (
               <div
                 style={{
                   fontSize: '11.5px',
                   color: 'var(--text-secondary)',
                   marginTop: '2px',
-                  lineHeight: 1.35,
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
                   whiteSpace: 'nowrap',
@@ -270,29 +255,28 @@ export default function TaskItem({ task, onEdit, onDelete, showGoal = true }: Ta
               </div>
             )}
 
-            {/* Badges & Meta Chips */}
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: '8px',
+                gap: '6px',
                 flexWrap: 'wrap',
                 marginTop: '6px',
                 fontSize: '11px',
               }}
             >
-              {/* Status Selector Dropdown */}
               <select
                 value={task.status || (task.isCompleted ? 'completed' : 'todo')}
                 onChange={(e) => setTaskStatus(task.id, e.target.value as TaskStatus)}
+                aria-label={`Status for ${task.title}`}
                 style={{
                   fontSize: '10.5px',
                   fontWeight: 600,
-                  background: 'var(--bg-secondary)',
-                  color: statusCfg.color,
+                  background: 'var(--bg-subtle)',
+                  color: 'var(--text-secondary)',
                   border: '1px solid var(--border-default)',
                   borderRadius: '4px',
-                  padding: '1px 4px',
+                  padding: '1px 5px',
                   cursor: 'pointer',
                 }}
               >
@@ -303,7 +287,6 @@ export default function TaskItem({ task, onEdit, onDelete, showGoal = true }: Ta
                 <option value="archived">Archived</option>
               </select>
 
-              {/* Priority Badge */}
               <span
                 style={{
                   fontSize: '10.5px',
@@ -312,287 +295,250 @@ export default function TaskItem({ task, onEdit, onDelete, showGoal = true }: Ta
                   color: priorityCfg.color,
                   padding: '1px 6px',
                   borderRadius: '4px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '3px',
                 }}
               >
-                <span>{priorityCfg.icon}</span>
-                <span>{priorityCfg.label}</span>
+                {priorityCfg.label}
               </span>
 
-              {/* Due Date Indicator */}
-              {task.dueDate && (
+              {smartPriority && !task.isCompleted && (
+                <button
+                  type="button"
+                  onClick={() => setShowSmartDetails((p) => !p)}
+                  className="font-tabular"
+                  style={{
+                    fontSize: '10.5px',
+                    fontWeight: 700,
+                    background: 'var(--accent-subtle)',
+                    color: 'var(--accent-light)',
+                    border: '1px solid var(--accent-border)',
+                    padding: '1px 6px',
+                    borderRadius: '4px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '3px',
+                    cursor: 'pointer',
+                  }}
+                  title={smartPriority.explanation}
+                >
+                  <Sparkles size={10} /> {smartPriority.score}
+                </button>
+              )}
+
+              {(task.startDate || task.dueDate) && (
                 <span
+                  className="font-tabular"
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',
                     gap: '4px',
-                    color: task.isOverdue && !task.isCompleted ? 'var(--danger, #EF4444)' : 'var(--text-muted)',
+                    color: task.isOverdue && !task.isCompleted ? 'var(--status-danger)' : 'var(--text-muted)',
                     fontWeight: task.isOverdue || isDueToday ? 600 : 400,
                   }}
-                  className="tabular"
                 >
                   <Calendar size={11} />
-                  <span>
-                    {isDueToday ? 'Today' : isDueTomorrow ? 'Tomorrow' : task.dueDate}
-                  </span>
-                  {task.dueTime && (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', marginLeft: '2px' }}>
-                      <Clock size={10} />
-                      {task.dueTime}
-                    </span>
-                  )}
+                  {task.startDate && task.dueDate && task.startDate !== task.dueDate ? `${task.startDate} → ` : ''}
+                  {task.dueDate
+                    ? isDueToday
+                      ? 'Today'
+                      : isDueTomorrow
+                      ? 'Tomorrow'
+                      : task.dueDate
+                    : `Start ${task.startDate}`}
+                  {task.dueTime ? ` · ${task.dueTime}` : ''}
                 </span>
               )}
 
-              {/* Overdue Alert */}
               {task.isOverdue && !task.isCompleted && (
-                <span
-                  style={{
-                    color: 'var(--danger, #EF4444)',
-                    fontSize: '10.5px',
-                    fontWeight: 700,
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '2px',
-                  }}
-                >
+                <span style={{ color: 'var(--status-danger)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
                   <AlertTriangle size={11} /> Overdue
                 </span>
               )}
 
-              {/* Estimated Duration */}
-              {task.estimatedDuration && (
-                <span
-                  style={{
-                    fontSize: '10.5px',
-                    color: 'var(--text-secondary)',
-                    background: 'var(--bg-secondary)',
-                    border: '1px solid var(--border-default)',
-                    padding: '1px 6px',
-                    borderRadius: '4px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '3px',
-                  }}
-                >
+              {(task.estimatedDuration || (task.actualDuration ?? 0) > 0) && (
+                <span className="badge badge-silver font-tabular" style={{ fontSize: '10px', padding: '1px 5px' }}>
                   <Clock size={10} />
-                  {task.estimatedDuration}m
+                  {(task.actualDuration ?? 0) > 0 && task.estimatedDuration
+                    ? `${task.actualDuration}/${task.estimatedDuration}m`
+                    : `${task.estimatedDuration || task.actualDuration}m`}
                 </span>
               )}
 
-              {/* Recurring Badge */}
               {task.recurrence && task.recurrence !== 'none' && (
-                <span
-                  style={{
-                    fontSize: '10px',
-                    color: 'var(--accent-primary)',
-                    background: 'var(--palette-brick-subtle)',
-                    padding: '1px 5px',
-                    borderRadius: '4px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '2px',
-                    fontWeight: 600,
-                  }}
-                  title={`Repeats ${task.recurrence}`}
-                >
-                  <Repeat size={10} />
-                  {task.recurrence}
+                <span className="badge badge-brick" style={{ fontSize: '10px', padding: '1px 5px' }}>
+                  <Repeat size={10} /> {task.recurrence}
                 </span>
               )}
 
-              {/* Subtasks Count Pill */}
               {subtasks.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setShowSubtasks(!showSubtasks)}
-                  style={{
-                    background: 'var(--bg-secondary)',
-                    border: '1px solid var(--border-default)',
-                    borderRadius: '4px',
-                    padding: '1px 6px',
-                    fontSize: '10.5px',
-                    color: completedSubtasks === subtasks.length ? 'var(--status-success, #22C55E)' : 'var(--text-secondary)',
-                    cursor: 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    fontWeight: 600,
-                  }}
-                  title="Toggle subtask checklist"
+                  className="badge badge-silver"
+                  style={{ cursor: 'pointer', fontSize: '10px', padding: '1px 6px' }}
                 >
-                  {showSubtasks ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
-                  <span>
-                    {completedSubtasks}/{subtasks.length} subtasks
-                  </span>
+                  {showSubtasks ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
+                  {completedSubtasks}/{subtasks.length} subtasks
                 </button>
               )}
 
-              {/* Dependency Warning */}
               {isBlocked && !task.isCompleted && (
-                <span
-                  style={{
-                    fontSize: '10.5px',
-                    color: 'var(--danger, #EF4444)',
-                    background: 'rgba(239, 68, 68, 0.1)',
-                    border: '1px solid rgba(239, 68, 68, 0.25)',
-                    padding: '1px 6px',
-                    borderRadius: '4px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '3px',
-                    fontWeight: 600,
-                  }}
-                  title={`Blocked by: ${activeBlockers.map((b) => b.title).join(', ')}`}
-                >
-                  <AlertTriangle size={10} />
+                <span className="badge badge-danger" style={{ fontSize: '10px', padding: '1px 5px' }}>
                   Blocked ({activeBlockers.length})
                 </span>
               )}
 
-              {/* Blocking Count */}
               {blockedTasksCount > 0 && (
-                <span
-                  style={{
-                    fontSize: '10px',
-                    color: 'var(--text-muted)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '2px',
-                  }}
-                  title={`Blocks ${blockedTasksCount} task(s)`}
-                >
-                  <LinkIcon size={10} />
-                  Blocks {blockedTasksCount}
+                <span style={{ fontSize: '10px', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
+                  <LinkIcon size={10} /> Unblocks {blockedTasksCount}
                 </span>
               )}
 
-              {/* Connected Goal */}
+              {linkedProject && (
+                <button
+                  type="button"
+                  onClick={() => setActiveView('career')}
+                  className="badge badge-silver"
+                  style={{ fontSize: '10px', padding: '1px 6px', cursor: 'pointer' }}
+                  title={`Project: ${linkedProject.title}`}
+                >
+                  <FolderGit2 size={10} /> {linkedProject.title.slice(0, 18)}
+                </button>
+              )}
+
               {showGoal && linkedGoal && (
-                <span
-                  style={{
-                    fontSize: '10.5px',
-                    color: 'var(--text-secondary)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '3px',
-                    background: 'var(--bg-secondary)',
-                    padding: '1px 6px',
-                    borderRadius: '4px',
-                    border: '1px solid var(--border-default)',
-                  }}
+                <button
+                  type="button"
+                  onClick={() => setActiveView('goals')}
+                  className="badge badge-silver"
+                  style={{ fontSize: '10px', padding: '1px 6px', cursor: 'pointer' }}
+                  title={`Goal: ${linkedGoal.title}`}
                 >
-                  <Target size={10} color="var(--palette-brick)" />
-                  {linkedGoal.title.substring(0, 18)}
+                  <Target size={10} color="var(--accent-primary)" /> {linkedGoal.title.slice(0, 18)}
+                </button>
+              )}
+
+              {(task.attachments?.length || 0) > 0 && (
+                <span className="badge badge-silver" style={{ fontSize: '10px', padding: '1px 5px' }}>
+                  <Paperclip size={10} /> {task.attachments!.length}
                 </span>
               )}
 
-              {/* Tags */}
-              {task.tags &&
-                task.tags.map((t) => (
-                  <span
-                    key={t}
-                    style={{
-                      fontSize: '10px',
-                      color: 'var(--text-muted)',
-                      background: 'var(--bg-secondary)',
-                      padding: '1px 5px',
-                      borderRadius: '8px',
-                    }}
-                  >
-                    #{t}
-                  </span>
-                ))}
+              {task.tags?.map((t) => (
+                <span key={t} style={{ fontSize: '10px', color: 'var(--text-muted)', background: 'var(--bg-subtle)', padding: '1px 5px', borderRadius: '6px' }}>
+                  #{t}
+                </span>
+              ))}
             </div>
           </div>
         </div>
 
-        {/* Right Action Controls */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-          {/* Focus Button */}
+        {/* Action Controls */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '2px', flexShrink: 0 }}>
           {!task.isCompleted && (
             <button
+              type="button"
               onClick={() => startTaskFocusSession(task.id)}
               className="btn btn-secondary btn-sm"
-              style={{
-                fontSize: '11px',
-                padding: '3px 8px',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '4px',
-                fontWeight: 600,
-                color: 'var(--accent-primary)',
-                borderColor: 'var(--palette-brick-border)',
-              }}
-              title="Start focused work sprint with LIFE OS timer"
+              style={{ fontSize: '11px', padding: '3px 8px', color: 'var(--accent-light)' }}
+              title="Start focus session"
             >
-              <Play size={10} fill="currentColor" />
-              <span>Focus</span>
+              <Play size={10} fill="currentColor" /> Focus
             </button>
           )}
-
-          {/* Quick Reschedule */}
           <button
+            type="button"
             onClick={() => setIsRescheduling(!isRescheduling)}
-            className="btn btn-ghost btn-sm"
-            style={{ padding: '4px 6px', color: 'var(--text-muted)' }}
-            title="Reschedule task"
+            className="btn btn-ghost btn-icon"
+            title="Reschedule"
+            aria-label="Reschedule task"
           >
             <Clock size={13} />
           </button>
-
-          {/* Edit */}
           {onEdit && (
             <button
+              type="button"
               onClick={() => onEdit(task)}
-              className="btn btn-ghost btn-sm"
-              style={{ padding: '4px 6px', color: 'var(--text-muted)' }}
-              title="Edit full task details"
+              className="btn btn-ghost btn-icon"
+              title="Edit task"
+              aria-label={`Edit ${task.title}`}
             >
               <Edit2 size={13} />
             </button>
           )}
-
-          {/* Duplicate */}
           <button
+            type="button"
             onClick={() => duplicateTask(task.id)}
-            className="btn btn-ghost btn-sm"
-            style={{ padding: '4px 6px', color: 'var(--text-muted)' }}
-            title="Duplicate task"
+            className="btn btn-ghost btn-icon"
+            title="Duplicate"
+            aria-label="Duplicate task"
           >
             <Copy size={13} />
           </button>
-
-          {/* Archive / Unarchive */}
           <button
+            type="button"
             onClick={() => (task.isArchived ? unarchiveTask(task.id) : archiveTask(task.id))}
-            className="btn btn-ghost btn-sm"
-            style={{ padding: '4px 6px', color: 'var(--text-muted)' }}
-            title={task.isArchived ? 'Unarchive task' : 'Archive task'}
+            className="btn btn-ghost btn-icon"
+            title={task.isArchived ? 'Unarchive' : 'Archive'}
+            aria-label={task.isArchived ? 'Unarchive task' : 'Archive task'}
           >
             <Archive size={13} />
           </button>
-
-          {/* Delete */}
           <button
+            type="button"
             onClick={() => {
               if (window.confirm(`Delete task "${task.title}"?`)) {
                 if (onDelete) onDelete(task.id);
                 else deleteTask(task.id);
               }
             }}
-            className="btn btn-ghost btn-sm"
-            style={{ padding: '4px 6px', color: 'var(--text-muted)' }}
-            title="Delete task"
+            className="btn btn-ghost btn-icon"
+            title="Delete"
+            aria-label={`Delete ${task.title}`}
           >
             <Trash2 size={13} />
           </button>
         </div>
       </div>
 
-      {/* Reschedule Inline Tray */}
+      {/* Smart Priority Explanation Drawer */}
+      {showSmartDetails && smartPriority && (
+        <div
+          style={{
+            padding: '8px 14px',
+            background: 'var(--bg-elevated)',
+            borderTop: '1px solid var(--border-subtle)',
+            fontSize: '11.5px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+              Smart Priority Score: {smartPriority.score}/100 ({smartPriority.explanation})
+            </span>
+            {smartPriority.recommendedPriority !== task.priority && (
+              <button
+                type="button"
+                onClick={() => updateTask(task.id, { priority: smartPriority.recommendedPriority })}
+                className="btn btn-secondary btn-sm"
+                style={{ fontSize: '11px', padding: '2px 8px' }}
+              >
+                Apply recommended: {smartPriority.recommendedPriority}
+              </button>
+            )}
+          </div>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            {smartPriority.factors.map((f) => (
+              <span key={f.key} className="badge badge-silver font-tabular" style={{ fontSize: '10.5px' }}>
+                {f.label}: +{Math.round(f.weightedPoints)} ({f.reason})
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Reschedule Tray */}
       {isRescheduling && (
         <div
           style={{
@@ -609,53 +555,50 @@ export default function TaskItem({ task, onEdit, onDelete, showGoal = true }: Ta
           <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>Move to:</span>
           <button
             type="button"
-            onClick={() => handleQuickReschedule(todayStr)}
+            onClick={() => {
+              rescheduleTask(task.id, todayStr);
+              setIsRescheduling(false);
+            }}
             className="btn btn-secondary btn-sm"
-            style={{ padding: '2px 8px', fontSize: '11px' }}
           >
             Today
           </button>
           <button
             type="button"
-            onClick={() => handleQuickReschedule(tomorrowStr)}
+            onClick={() => {
+              rescheduleTask(task.id, tomorrowStr);
+              setIsRescheduling(false);
+            }}
             className="btn btn-secondary btn-sm"
-            style={{ padding: '2px 8px', fontSize: '11px' }}
           >
             Tomorrow
           </button>
           <input
             type="date"
+            className="input"
             value={newDate}
             onChange={(e) => setNewDate(e.target.value)}
-            style={{
-              padding: '2px 6px',
-              fontSize: '11px',
-              borderRadius: '4px',
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-default)',
-              color: 'var(--text-primary)',
-            }}
+            style={{ width: 'auto', padding: '2px 6px', fontSize: '11px' }}
           />
           <button
             type="button"
-            onClick={() => newDate && handleQuickReschedule(newDate)}
+            onClick={() => {
+              if (newDate) {
+                rescheduleTask(task.id, newDate);
+                setIsRescheduling(false);
+              }
+            }}
             className="btn btn-primary btn-sm"
-            style={{ padding: '2px 8px', fontSize: '11px' }}
           >
             Apply
           </button>
-          <button
-            type="button"
-            onClick={() => setIsRescheduling(false)}
-            className="btn btn-ghost btn-sm"
-            style={{ padding: '2px 6px', fontSize: '11px' }}
-          >
+          <button type="button" onClick={() => setIsRescheduling(false)} className="btn btn-ghost btn-sm">
             Cancel
           </button>
         </div>
       )}
 
-      {/* Interactive Subtasks Tray */}
+      {/* Subtasks Tray */}
       {showSubtasks && (
         <div
           style={{
@@ -686,58 +629,43 @@ export default function TaskItem({ task, onEdit, onDelete, showGoal = true }: Ta
                   type="checkbox"
                   checked={st.isCompleted}
                   onChange={() => toggleSubtask(task.id, st.id)}
-                  style={{ accentColor: 'var(--palette-brick)' }}
+                  style={{ accentColor: 'var(--accent-primary)' }}
                 />
-                <span
-                  style={{
-                    color: st.isCompleted ? 'var(--text-muted)' : 'var(--text-primary)',
-                    textDecoration: st.isCompleted ? 'line-through' : 'none',
-                  }}
-                >
+                <span style={{ color: st.isCompleted ? 'var(--text-muted)' : 'var(--text-primary)', textDecoration: st.isCompleted ? 'line-through' : 'none' }}>
                   {st.title}
                 </span>
               </label>
-              <button
-                type="button"
-                onClick={() => deleteSubtask(task.id, st.id)}
-                className="btn btn-ghost"
-                style={{ padding: '2px', color: 'var(--text-muted)' }}
-                title="Delete subtask"
-              >
+              <button type="button" onClick={() => deleteSubtask(task.id, st.id)} className="btn btn-ghost btn-icon">
                 <Trash2 size={11} />
               </button>
             </div>
           ))}
-
-          {/* Add Subtask Inline Input */}
           <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
             <input
               type="text"
+              className="input"
               placeholder="Add step... (Enter)"
               value={newSubtaskInput}
               onChange={(e) => setNewSubtaskInput(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') {
+                if (e.key === 'Enter' && newSubtaskInput.trim()) {
                   e.preventDefault();
-                  handleAddInlineSubtask();
+                  addSubtask(task.id, newSubtaskInput.trim());
+                  setNewSubtaskInput('');
                 }
               }}
-              style={{
-                flex: 1,
-                padding: '4px 8px',
-                fontSize: '11.5px',
-                borderRadius: '4px',
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--border-default)',
-                color: 'var(--text-primary)',
-              }}
+              style={{ fontSize: '11.5px', padding: '4px 8px' }}
             />
             <button
               type="button"
-              onClick={handleAddInlineSubtask}
+              onClick={() => {
+                if (newSubtaskInput.trim()) {
+                  addSubtask(task.id, newSubtaskInput.trim());
+                  setNewSubtaskInput('');
+                }
+              }}
               disabled={!newSubtaskInput.trim()}
               className="btn btn-secondary btn-sm"
-              style={{ padding: '3px 8px', fontSize: '11px' }}
             >
               <Plus size={12} /> Add
             </button>

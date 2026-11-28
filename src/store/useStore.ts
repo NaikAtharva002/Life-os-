@@ -106,6 +106,10 @@ interface StoreState {
   startTaskFocusSession: (taskId: string) => void;
   recordTaskFocusDuration: (taskId: string, minutes: number) => Promise<void>;
   markOverdueTasks: () => Promise<void>;
+  reorderTasks: (orderedIds: string[]) => Promise<void>;
+  bulkCompleteTasks: (ids: string[]) => Promise<void>;
+  bulkUpdateTasks: (ids: string[], updates: Partial<Task>) => Promise<void>;
+  bulkDeleteTasks: (ids: string[]) => Promise<void>;
 
   // 3. Habits (Advanced Habit Tracking 2.0)
   habits: Habit[];
@@ -1335,9 +1339,11 @@ export const useStore = create<StoreState>((set, get) => ({
       priority: taskData.priority,
       category: taskData.category || 'General',
       status: taskData.status || 'todo',
+      startDate: taskData.startDate,
       dueDate: taskData.dueDate,
       dueTime: taskData.dueTime,
       goalId: taskData.goalId,
+      milestoneId: taskData.milestoneId,
       academicSubjectId: taskData.academicSubjectId,
       careerProjectId: taskData.careerProjectId,
       recurrence: taskData.recurrence || 'none',
@@ -1347,6 +1353,8 @@ export const useStore = create<StoreState>((set, get) => ({
       estimatedDuration: taskData.estimatedDuration,
       actualDuration: taskData.actualDuration || 0,
       dependsOnTaskIds: taskData.dependsOnTaskIds || [],
+      attachments: taskData.attachments || [],
+      order: taskData.order,
       isArchived: taskData.isArchived ?? false,
       id: uuidv4(),
       isCompleted: taskData.isCompleted ?? false,
@@ -1402,14 +1410,33 @@ export const useStore = create<StoreState>((set, get) => ({
   },
 
   deleteTask: async (id) => {
-    const prevTask = get().tasks.find((t) => t.id === id);
+    const prevTasks = get().tasks;
+    const prevTask = prevTasks.find((t) => t.id === id);
     if (!prevTask) return;
 
-    set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }));
+    const now = new Date().toISOString();
+    const affectedDependents: Task[] = [];
+    const nextTasks = prevTasks
+      .filter((t) => t.id !== id)
+      .map((t) => {
+        if (t.dependsOnTaskIds?.includes(id)) {
+          const cleaned = {
+            ...t,
+            dependsOnTaskIds: t.dependsOnTaskIds.filter((dep) => dep !== id),
+            updatedAt: now,
+          };
+          affectedDependents.push(cleaned);
+          return cleaned;
+        }
+        return t;
+      });
+
+    set({ tasks: nextTasks });
     try {
       await LifeOSRepository.deleteTask(id);
+      await Promise.all(affectedDependents.map((dep) => LifeOSRepository.saveTask(dep)));
     } catch (err) {
-      set((s) => ({ tasks: [prevTask, ...s.tasks] }));
+      set({ tasks: prevTasks });
       get().addToast({
         type: 'error',
         title: 'Task Deletion Failed',
@@ -1517,6 +1544,22 @@ export const useStore = create<StoreState>((set, get) => ({
           await get().updateGoal(goal.id, { progress: newProgress, status: newStatus });
         }
       }
+
+      if (updatedTask.careerProjectId) {
+        const proj = get().careerProjects.find((p) => p.id === updatedTask!.careerProjectId);
+        if (proj) {
+          const projTasks = get().tasks.filter((t) => t.careerProjectId === proj.id && !t.isArchived);
+          const allDone = projTasks.length > 0 && projTasks.every((t) => t.isCompleted);
+          const nextProjStatus = allDone ? 'completed' : 'in-progress';
+          if (proj.status !== nextProjStatus) {
+            const updatedProj = { ...proj, status: nextProjStatus as typeof proj.status, updatedAt: now };
+            set((s) => ({
+              careerProjects: s.careerProjects.map((p) => (p.id === proj.id ? updatedProj : p)),
+            }));
+            await LifeOSRepository.saveCareerProject(updatedProj);
+          }
+        }
+      }
     }
   },
 
@@ -1554,6 +1597,22 @@ export const useStore = create<StoreState>((set, get) => ({
           const newProgress = goalTasks.length > 0 ? Math.round((completedCount / goalTasks.length) * 100) : goal.progress;
           const newStatus = computeGoalStatus(goal, newProgress);
           await get().updateGoal(goal.id, { progress: newProgress, status: newStatus });
+        }
+      }
+
+      if (updatedTask.careerProjectId) {
+        const proj = get().careerProjects.find((p) => p.id === updatedTask!.careerProjectId);
+        if (proj) {
+          const projTasks = get().tasks.filter((t) => t.careerProjectId === proj.id && !t.isArchived);
+          const allDone = projTasks.length > 0 && projTasks.every((t) => t.isCompleted);
+          const nextProjStatus = allDone ? 'completed' : 'in-progress';
+          if (proj.status !== nextProjStatus) {
+            const updatedProj = { ...proj, status: nextProjStatus as typeof proj.status, updatedAt: now };
+            set((s) => ({
+              careerProjects: s.careerProjects.map((p) => (p.id === proj.id ? updatedProj : p)),
+            }));
+            await LifeOSRepository.saveCareerProject(updatedProj);
+          }
         }
       }
     }
@@ -1716,6 +1775,73 @@ export const useStore = create<StoreState>((set, get) => ({
     if (!task) return;
     const currentActual = task.actualDuration || 0;
     await get().updateTask(taskId, { actualDuration: currentActual + minutes });
+  },
+
+  reorderTasks: async (orderedIds: string[]) => {
+    const now = new Date().toISOString();
+    const orderMap = new Map(orderedIds.map((id, idx) => [id, idx]));
+    const prevTasks = get().tasks;
+    const updatedTasks: Task[] = [];
+    const nextTasks = prevTasks.map((t) => {
+      if (orderMap.has(t.id)) {
+        const next = { ...t, order: orderMap.get(t.id)!, updatedAt: now };
+        updatedTasks.push(next);
+        return next;
+      }
+      return t;
+    });
+    set({ tasks: nextTasks });
+    try {
+      await Promise.all(updatedTasks.map((t) => LifeOSRepository.saveTask(t)));
+    } catch (err) {
+      set({ tasks: prevTasks });
+      get().addToast({
+        type: 'error',
+        title: 'Reorder Failed',
+        message: 'Could not persist task priority order.',
+      });
+      throw err;
+    }
+  },
+
+  bulkCompleteTasks: async (ids: string[]) => {
+    for (const id of ids) {
+      const task = get().tasks.find((t) => t.id === id);
+      if (task && !task.isCompleted) {
+        await get().completeTask(id);
+      }
+    }
+  },
+
+  bulkUpdateTasks: async (ids: string[], updates: Partial<Task>) => {
+    const idSet = new Set(ids);
+    const now = new Date().toISOString();
+    const prevTasks = get().tasks;
+    const changed: Task[] = [];
+    const nextTasks = prevTasks.map((t) => {
+      if (!idSet.has(t.id)) return t;
+      const updated = { ...t, ...updates, updatedAt: now };
+      changed.push(updated);
+      return updated;
+    });
+    set({ tasks: nextTasks });
+    try {
+      await Promise.all(changed.map((t) => LifeOSRepository.saveTask(t)));
+    } catch (err) {
+      set({ tasks: prevTasks });
+      get().addToast({
+        type: 'error',
+        title: 'Bulk Update Failed',
+        message: 'Could not save bulk task updates. Changes rolled back.',
+      });
+      throw err;
+    }
+  },
+
+  bulkDeleteTasks: async (ids: string[]) => {
+    for (const id of ids) {
+      await get().deleteTask(id);
+    }
   },
 
   markOverdueTasks: async () => {

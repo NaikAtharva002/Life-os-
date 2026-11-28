@@ -1,0 +1,309 @@
+import React from 'react';
+import { describe, it, expect, beforeEach } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import TasksPage from '../src/pages/TasksPage';
+import useStore from '../src/store/useStore';
+import { LifeOSRepository } from '../src/db/repository';
+import { db } from '../src/db';
+import { todayLocal } from '../src/lib/dates';
+import {
+  computeSmartPriority,
+  detectDeadlineRisks,
+  generateSmartScheduleSlots,
+  analyzeWorkload,
+  analyzeOverdueTasks,
+  generateTaskRecommendations,
+  generateTaskBreakdown,
+} from '../src/services/taskIntelligenceService';
+import { buildUnifiedCalendarEvents } from '../src/services/calendarService';
+
+describe('Tasks Module Redesign — CRUD, Persistence, Views, Intelligence & Integrations', () => {
+  const todayStr = todayLocal();
+
+  beforeEach(async () => {
+    await db.delete();
+    await db.open();
+    await useStore.getState().initializeFromDB();
+
+    useStore.setState({
+      isLoaded: true,
+      tasks: [],
+      goals: [
+        {
+          id: 'g-proj',
+          title: 'Launch Life OS 4.0',
+          description: 'Ship unified tasks module',
+          priority: 'critical',
+          type: 'short-term',
+          category: 'Projects',
+          measurementType: 'completion',
+          progress: 0,
+          milestones: [],
+          createdAt: '2026-11-01T00:00:00.000Z',
+          updatedAt: '2026-11-01T00:00:00.000Z',
+          isArchived: false,
+        },
+      ],
+      careerProjects: [
+        {
+          id: 'proj-1',
+          title: 'Life OS Core',
+          description: 'Personal Operating System',
+          techStack: ['React', 'TypeScript'],
+          status: 'in-progress',
+          featured: true,
+        },
+      ],
+      academicSubjects: [
+        {
+          id: 'sub-1',
+          semesterId: 'sem-1',
+          name: 'Operating Systems',
+          code: 'CS301',
+          credits: 4,
+          color: '#38BDF8',
+          targetAttendancePercentage: 75,
+          totalClasses: 20,
+          attendedClasses: 12,
+        },
+      ],
+      timetableSlots: [],
+      eveningReviews: [],
+      obsidianNotes: [
+        {
+          id: 'note-1',
+          title: 'Task Architecture Spec',
+          folder: 'Projects',
+          content: 'Define schema; Build smart engine; Verify IndexedDB persistence.',
+          tags: ['tasks', 'architecture'],
+          createdAt: '2026-11-20T00:00:00.000Z',
+          updatedAt: '2026-11-20T00:00:00.000Z',
+        },
+      ],
+    });
+    await LifeOSRepository.saveGoal(useStore.getState().goals[0]);
+    await LifeOSRepository.saveCareerProject(useStore.getState().careerProjects[0]);
+  });
+
+  it('supports full Task CRUD with startDate, attachments, project/goal linkage, and IndexedDB persistence on reload', async () => {
+    await useStore.getState().addTask({
+      title: 'Implement Task Timeline',
+      description: 'Render Gantt bars across 14 days',
+      priority: 'high',
+      category: 'Projects',
+      status: 'todo',
+      startDate: todayStr,
+      dueDate: todayStr,
+      estimatedDuration: 60,
+      goalId: 'g-proj',
+      careerProjectId: 'proj-1',
+      tags: ['timeline'],
+      subtasks: [{ id: 'st-1', title: 'Build day grid', isCompleted: false }],
+      attachments: [
+        {
+          id: 'att-1',
+          name: 'Task Architecture Spec',
+          type: 'note',
+          urlOrRef: 'note-1',
+          addedAt: new Date().toISOString(),
+        },
+      ],
+      isCompleted: false,
+      isOverdue: false,
+    });
+
+    const created = useStore.getState().tasks[0];
+    expect(created.title).toBe('Implement Task Timeline');
+    expect(created.startDate).toBe(todayStr);
+    expect(created.attachments).toHaveLength(1);
+
+    await useStore.getState().updateTask(created.id, { title: 'Implement Task Timeline v2', actualDuration: 30 });
+    await useStore.getState().completeTask(created.id);
+
+    // Goal & Project integration on completion
+    expect(useStore.getState().goals.find((g) => g.id === 'g-proj')?.progress).toBe(100);
+    expect(useStore.getState().careerProjects.find((p) => p.id === 'proj-1')?.status).toBe('completed');
+
+    // Calendar integration
+    const calEvents = buildUnifiedCalendarEvents(useStore.getState());
+    expect(calEvents.some((e) => e.kind === 'task' && e.title === 'Implement Task Timeline v2')).toBe(true);
+
+    // Simulate page refresh from IndexedDB
+    const hydrated = await LifeOSRepository.initialize();
+    const persistedTask = hydrated.tasks.find((t) => t.id === created.id);
+    expect(persistedTask?.title).toBe('Implement Task Timeline v2');
+    expect(persistedTask?.actualDuration).toBe(30);
+    expect(persistedTask?.isCompleted).toBe(true);
+    expect(hydrated.careerProjects.find((p) => p.id === 'proj-1')?.status).toBe('completed');
+  });
+
+  it('cleans dependent task links when deleting a blocker task and supports bulk + reorder operations', async () => {
+    await useStore.getState().addTask({
+      title: 'Blocker Task',
+      priority: 'high',
+      category: 'Work',
+      status: 'todo',
+      dueDate: todayStr,
+      subtasks: [],
+      isCompleted: false,
+      isOverdue: false,
+    });
+    const blockerId = useStore.getState().tasks[0].id;
+
+    await useStore.getState().addTask({
+      title: 'Downstream Task',
+      priority: 'medium',
+      category: 'Work',
+      status: 'todo',
+      dueDate: todayStr,
+      dependsOnTaskIds: [blockerId],
+      subtasks: [],
+      isCompleted: false,
+      isOverdue: false,
+    });
+    const downstreamId = useStore.getState().tasks[0].id;
+
+    await useStore.getState().reorderTasks([downstreamId, blockerId]);
+    expect(useStore.getState().tasks.find((t) => t.id === downstreamId)?.order).toBe(0);
+
+    await useStore.getState().deleteTask(blockerId);
+    expect(useStore.getState().tasks.find((t) => t.id === downstreamId)?.dependsOnTaskIds).toEqual([]);
+
+    await useStore.getState().bulkUpdateTasks([downstreamId], { priority: 'critical' });
+    expect(useStore.getState().tasks.find((t) => t.id === downstreamId)?.priority).toBe('critical');
+
+    await useStore.getState().bulkCompleteTasks([downstreamId]);
+    expect(useStore.getState().tasks.find((t) => t.id === downstreamId)?.isCompleted).toBe(true);
+
+    await useStore.getState().bulkDeleteTasks([downstreamId]);
+    expect(useStore.getState().tasks).toHaveLength(0);
+  });
+
+  it('computes configurable Smart Priority scores, risks, workload, smart schedules, recommendations, and structural AI breakdown', async () => {
+    await useStore.getState().addTask({
+      title: 'Critical Overdue Blocker',
+      priority: 'critical',
+      category: 'Projects',
+      status: 'todo',
+      dueDate: '2026-11-20',
+      estimatedDuration: 90,
+      goalId: 'g-proj',
+      careerProjectId: 'proj-1',
+      subtasks: [],
+      isCompleted: false,
+      isOverdue: true,
+    });
+    await useStore.getState().addTask({
+      title: 'Undated Inbox Item',
+      priority: 'low',
+      category: 'General',
+      status: 'backlog',
+      estimatedDuration: 20,
+      subtasks: [],
+      isCompleted: false,
+      isOverdue: false,
+    });
+
+    const state = useStore.getState();
+    const ctx = {
+      tasks: state.tasks,
+      goals: state.goals,
+      careerProjects: state.careerProjects,
+      academicSubjects: state.academicSubjects,
+      timetableSlots: state.timetableSlots,
+      eveningReviews: state.eveningReviews,
+      obsidianNotes: state.obsidianNotes,
+    };
+
+    const overdueTask = state.tasks.find((t) => t.title === 'Critical Overdue Blocker')!;
+    const inboxTask = state.tasks.find((t) => t.title === 'Undated Inbox Item')!;
+
+    const overdueScore = computeSmartPriority(overdueTask, ctx, todayStr);
+    const inboxScore = computeSmartPriority(inboxTask, ctx, todayStr);
+    expect(overdueScore.score).toBeGreaterThan(inboxScore.score);
+    expect(overdueScore.explanation.length).toBeGreaterThan(0);
+
+    const risks = detectDeadlineRisks(state.tasks, todayStr);
+    expect(risks.some((r) => r.kind === 'overdue')).toBe(true);
+
+    const overdueSummary = analyzeOverdueTasks(state.tasks, todayStr);
+    expect(overdueSummary.count).toBe(1);
+
+    const workload = analyzeWorkload(state.tasks, state.timetableSlots, todayStr);
+    expect(workload).toHaveLength(7);
+
+    const suggestions = generateSmartScheduleSlots(ctx, todayStr);
+    expect(suggestions.length).toBeGreaterThan(0);
+
+    const recs = generateTaskRecommendations(ctx, todayStr);
+    expect(recs.some((r) => r.sourceModule === 'academics')).toBe(true);
+
+    const breakdown = await generateTaskBreakdown(
+      { title: 'Task Architecture Spec', description: 'Define schema; Build smart engine; Verify IndexedDB persistence.' },
+      ctx
+    );
+    expect(breakdown.source).toBe('local-engine');
+    expect(breakdown.steps.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('renders all 6 IA tabs, preserves search/filters across List, Kanban, Calendar, and Timeline views, and opens Intelligence panel', async () => {
+    await useStore.getState().addTask({
+      title: 'Alpha Sprint Task',
+      priority: 'high',
+      category: 'Projects',
+      status: 'todo',
+      startDate: todayStr,
+      dueDate: todayStr,
+      careerProjectId: 'proj-1',
+      subtasks: [],
+      isCompleted: false,
+      isOverdue: false,
+    });
+    await useStore.getState().addTask({
+      title: 'Beta Inbox Task',
+      priority: 'low',
+      category: 'General',
+      status: 'backlog',
+      subtasks: [],
+      isCompleted: false,
+      isOverdue: false,
+    });
+
+    render(<TasksPage />);
+
+    expect(screen.getByRole('tab', { name: /Inbox/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /My Day/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Upcoming/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /All Tasks/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Projects/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Completed/i })).toBeInTheDocument();
+
+    // Switch to All Tasks and filter by "Alpha"
+    fireEvent.click(screen.getByRole('tab', { name: /All Tasks/i }));
+    const searchInput = screen.getByPlaceholderText(/Search tasks/i);
+    fireEvent.change(searchInput, { target: { value: 'Alpha' } });
+
+    expect(screen.getByText('Alpha Sprint Task')).toBeInTheDocument();
+    expect(screen.queryByText('Beta Inbox Task')).not.toBeInTheDocument();
+
+    // Switch to Kanban — filter context preserved
+    fireEvent.click(screen.getByRole('button', { name: /^Kanban$/i }));
+    expect(screen.getByText('Alpha Sprint Task')).toBeInTheDocument();
+    expect(screen.queryByText('Beta Inbox Task')).not.toBeInTheDocument();
+
+    // Switch to Timeline — filter context preserved
+    fireEvent.click(screen.getByRole('button', { name: /^Timeline$/i }));
+    expect(screen.getAllByText('Alpha Sprint Task').length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText('Beta Inbox Task')).not.toBeInTheDocument();
+
+    // Switch to Calendar — filter context preserved
+    fireEvent.click(screen.getByRole('button', { name: /^Calendar$/i }));
+    expect(screen.getByText('Alpha Sprint Task')).toBeInTheDocument();
+
+    // Toggle Intelligence panel
+    fireEvent.click(screen.getByRole('button', { name: /Intelligence/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Task Intelligence & Prioritization Engine/i)).toBeInTheDocument();
+    });
+  });
+});

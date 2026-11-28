@@ -25,6 +25,8 @@ export default function CareerPage() {
   const careerProjects = useStore((s) => s.careerProjects);
   const careerApplications = useStore((s) => s.careerApplications);
   const careerDocuments = useStore((s) => s.careerDocuments);
+  const tasks = useStore((s) => s.tasks);
+  const setActiveView = useStore((s) => s.setActiveView);
 
   const addCareerGoal = useStore((s) => s.addCareerGoal);
   const toggleCareerMilestone = useStore((s) => s.toggleCareerMilestone);
@@ -465,7 +467,7 @@ export default function CareerPage() {
                 </p>
 
                 {/* Tech stack pills */}
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '16px' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '12px' }}>
                   {proj.techStack?.map((tag, tIdx) => (
                     <span
                       key={tIdx}
@@ -482,6 +484,32 @@ export default function CareerPage() {
                     </span>
                   ))}
                 </div>
+
+                {/* Linked Tasks Progress */}
+                {(() => {
+                  const projTasks = tasks.filter((t) => !t.isArchived && t.careerProjectId === proj.id);
+                  const doneTasks = projTasks.filter((t) => t.isCompleted).length;
+                  const pct = projTasks.length > 0 ? Math.round((doneTasks / projTasks.length) * 100) : 0;
+                  return (
+                    <div style={{ marginBottom: '14px', padding: '8px 10px', borderRadius: '8px', background: 'var(--bg-secondary)', border: '1px solid var(--border-default)' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11.5px', marginBottom: '6px' }}>
+                        <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>
+                          Linked Tasks: {doneTasks}/{projTasks.length}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setActiveView('tasks')}
+                          style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', color: 'var(--accent-primary)', fontSize: '11px', fontWeight: 600 }}
+                        >
+                          {pct}% · Open Tasks
+                        </button>
+                      </div>
+                      <div className="progress-track">
+                        <div className="progress-fill" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               {/* Action Links */}
