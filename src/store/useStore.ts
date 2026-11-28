@@ -49,6 +49,7 @@ import type {
   GraphPreferences,
   LifestyleItem,
   RitMemoryItem,
+  RitActionLogEntry,
 } from '../types';
 
 export const DEFAULT_GRAPH_PREFERENCES: GraphPreferences = {
@@ -223,6 +224,9 @@ interface StoreState {
   addAssistantMessage: (msg: Omit<AssistantMessage, 'id' | 'timestamp'>) => string;
   updateAssistantMessage: (id: string, updates: Partial<AssistantMessage>) => void;
   clearAssistantChat: () => void;
+  ritActionLogs: RitActionLogEntry[];
+  logRitAction: (entry: Omit<RitActionLogEntry, 'id' | 'timestamp'>) => RitActionLogEntry;
+  clearRitActionLogs: () => void;
 
   // 10b. Lifestyle & RIT Personal Memory
   lifestyleItems: LifestyleItem[];
@@ -234,6 +238,7 @@ interface StoreState {
   saveRitMemory: (
     memory: Omit<RitMemoryItem, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
   ) => Promise<RitMemoryItem>;
+  updateRitMemory: (id: string, updates: Partial<RitMemoryItem>) => Promise<void>;
   togglePinRitMemory: (id: string) => Promise<void>;
   deleteRitMemory: (id: string) => Promise<void>;
 
@@ -706,6 +711,7 @@ export const useStore = create<StoreState>((set, get) => ({
   graphEdges: [],
   lifestyleItems: [],
   ritMemories: [],
+  ritActionLogs: [],
   assistantMessages: [
     {
       id: 'msg-init',
@@ -735,6 +741,9 @@ export const useStore = create<StoreState>((set, get) => ({
     userName: '',
     currencySymbol: '₹',
     dayStartHour: 4,
+    workStartHour: 8,
+    workEndHour: 22,
+    memoryEnabled: true,
     reminder: {
       enabled: false,
       time: '21:30',
@@ -803,12 +812,19 @@ export const useStore = create<StoreState>((set, get) => ({
             ];
         const activeWorkspaceId = data.settings?.activeWorkspaceId || 'workspace-default';
 
-        const { assistantMessages: loadedAssistantMessages, ...restData } = data;
+        const {
+          assistantMessages: loadedAssistantMessages,
+          ritActionLogs: loadedActionLogs,
+          ...restData
+        } = data;
         set({
           ...restData,
           habits: habitsWithEntries,
           ...(Array.isArray(loadedAssistantMessages) && loadedAssistantMessages.length > 0
             ? { assistantMessages: loadedAssistantMessages }
+            : {}),
+          ...(Array.isArray(loadedActionLogs)
+            ? { ritActionLogs: loadedActionLogs }
             : {}),
           workspaces: loadedWorkspaces,
           activeWorkspaceId,
@@ -2876,6 +2892,23 @@ export const useStore = create<StoreState>((set, get) => ({
     void LifeOSRepository.saveAssistantMessages(resetMessages);
   },
 
+  logRitAction: (entryData) => {
+    const entry: RitActionLogEntry = {
+      ...entryData,
+      id: `act-${uuidv4()}`,
+      timestamp: new Date().toISOString(),
+    };
+    const nextLogs = [entry, ...get().ritActionLogs].slice(0, 100);
+    set({ ritActionLogs: nextLogs });
+    void LifeOSRepository.saveRitActionLogs(nextLogs);
+    return entry;
+  },
+
+  clearRitActionLogs: () => {
+    set({ ritActionLogs: [] });
+    void LifeOSRepository.saveRitActionLogs([]);
+  },
+
   // ----------------------------------------------------
   // LIFESTYLE & RIT PERSONAL MEMORY
   // ----------------------------------------------------
@@ -2906,6 +2939,9 @@ export const useStore = create<StoreState>((set, get) => ({
   },
 
   saveRitMemory: async (memoryData) => {
+    if (get().settings.memoryEnabled === false) {
+      throw new Error('Life OS Personal Memory is currently disabled in Settings.');
+    }
     const now = new Date().toISOString();
     const existing = memoryData.id
       ? get().ritMemories.find((m) => m.id === memoryData.id)
@@ -2922,6 +2958,20 @@ export const useStore = create<StoreState>((set, get) => ({
       ritMemories: [memory, ...s.ritMemories.filter((m) => m.id !== memory.id)],
     }));
     return memory;
+  },
+
+  updateRitMemory: async (id, updates) => {
+    const existing = get().ritMemories.find((m) => m.id === id);
+    if (!existing) return;
+    const updated: RitMemoryItem = {
+      ...existing,
+      ...updates,
+      updatedAt: new Date().toISOString(),
+    };
+    await LifeOSRepository.saveRitMemory(updated);
+    set((s) => ({
+      ritMemories: s.ritMemories.map((m) => (m.id === id ? updated : m)),
+    }));
   },
 
   togglePinRitMemory: async (id) => {
@@ -3145,6 +3195,7 @@ export const useStore = create<StoreState>((set, get) => ({
       graphEdges: [],
       lifestyleItems: [],
       ritMemories: [],
+      ritActionLogs: [],
       assistantMessages: defaultMessages,
       settings: nextSettings,
       activeFocusTaskId: undefined,

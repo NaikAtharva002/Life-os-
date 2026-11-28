@@ -54,6 +54,9 @@ export default function SettingsPage() {
   const [userName, setUserName] = useState(settings.userName || '');
   const [currencySymbol, setCurrencySymbol] = useState(settings.currencySymbol || '₹');
   const [geminiApiKey, setGeminiApiKey] = useState(settings.geminiApiKey || '');
+  const [workStartHour, setWorkStartHour] = useState<number>(settings.workStartHour ?? 8);
+  const [workEndHour, setWorkEndHour] = useState<number>(settings.workEndHour ?? 22);
+  const [memoryEnabled, setMemoryEnabled] = useState<boolean>(settings.memoryEnabled !== false);
   const [newWorkspaceName, setNewWorkspaceName] = useState('');
 
   const [reminderEnabled, setReminderEnabled] = useState(settings.reminder.enabled);
@@ -72,14 +75,22 @@ export default function SettingsPage() {
     setUserName(settings.userName || '');
     setCurrencySymbol(settings.currencySymbol || '₹');
     setGeminiApiKey(settings.geminiApiKey || '');
+    setWorkStartHour(settings.workStartHour ?? 8);
+    setWorkEndHour(settings.workEndHour ?? 22);
+    setMemoryEnabled(settings.memoryEnabled !== false);
   }, [settings]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanStart = Math.max(4, Math.min(20, Number(workStartHour) || 8));
+    const cleanEnd = Math.max(cleanStart + 2, Math.min(23, Number(workEndHour) || 22));
     await updateSettings({
       userName: userName.trim(),
       currencySymbol: currencySymbol.trim() || '₹',
       geminiApiKey: geminiApiKey.trim() || undefined,
+      workStartHour: cleanStart,
+      workEndHour: cleanEnd,
+      memoryEnabled,
     });
     setStatusMessage('Profile and AI preferences saved successfully!');
     setTimeout(() => setStatusMessage(null), 3000);
@@ -363,9 +374,56 @@ export default function SettingsPage() {
               placeholder="Paste Google AI Studio Gemini API Key (Optional)..."
             />
             <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-              Optional. RIT calls Gemini 2.5 Flash directly from your browser when set, and automatically runs 100% locally offline without an API key.
+              Optional. Without a backend proxy, client-provided keys call Gemini 2.5 Flash directly from your browser and are stripped from backup exports; leave blank to run 100% locally.
             </div>
           </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+            <div>
+              <label className="label">Workday Start Hour (for AI Daily Planner)</label>
+              <input
+                type="number"
+                min={4}
+                max={20}
+                className="input"
+                value={workStartHour}
+                onChange={(e) => setWorkStartHour(Number(e.target.value))}
+              />
+            </div>
+            <div>
+              <label className="label">Workday End Hour</label>
+              <input
+                type="number"
+                min={8}
+                max={23}
+                className="input"
+                value={workEndHour}
+                onChange={(e) => setWorkEndHour(Number(e.target.value))}
+              />
+            </div>
+          </div>
+
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              padding: '8px 12px',
+              borderRadius: '8px',
+              background: 'var(--bg-subtle)',
+              border: '1px solid var(--border-default)',
+              fontSize: '12px',
+              cursor: 'pointer',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={memoryEnabled}
+              onChange={(e) => setMemoryEnabled(e.target.checked)}
+              style={{ accentColor: 'var(--accent-primary)', width: '15px', height: '15px' }}
+            />
+            <span>Enable Life OS Personal Memory (stores user-approved planning preferences locally)</span>
+          </label>
 
           <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
             <button type="submit" className="btn btn-primary" style={{ fontSize: '12px', height: '32px' }}>

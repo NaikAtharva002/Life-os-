@@ -13,6 +13,7 @@ import {
   ExternalLink,
   Save,
   Check,
+  Sparkles,
 } from 'lucide-react';
 import type { ObsidianNote } from '../types';
 import { EmptyState } from '../components/ui';
@@ -45,6 +46,7 @@ export default function ObsidianPage() {
   const rawAcademicSubjects = useStore((s) => s.academicSubjects);
   const saveNote = useStore((s) => s.saveNote);
   const deleteNote = useStore((s) => s.deleteNote);
+  const setActiveView = useStore((s) => s.setActiveView);
 
   const notes = useMemo(() => filterVisible(rawNotes, isDemoMode), [rawNotes, isDemoMode]);
   const goals = useMemo(() => filterVisible(rawGoals, isDemoMode), [rawGoals, isDemoMode]);
@@ -474,6 +476,22 @@ Room: ${sub.roomOrLink || 'Lecture Hall'}
               </div>
 
               <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    try {
+                      sessionStorage.setItem('lifeos_rit_note_id', activeNote.id);
+                    } catch {
+                      // ignore storage error
+                    }
+                    setActiveView('assistant');
+                  }}
+                  className="btn btn-secondary"
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', padding: '6px 10px' }}
+                  title="Summarize and extract tasks with RIT"
+                >
+                  <Sparkles size={13} /> Extract Tasks
+                </button>
                 <button
                   onClick={handleSave}
                   className="btn btn-primary"

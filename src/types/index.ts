@@ -557,10 +557,23 @@ export interface CareerDocument {
 // ==========================================
 export type RitActionType =
   | 'create_task'
+  | 'update_task'
   | 'complete_task'
+  | 'delete_task'
+  | 'create_subtasks'
+  | 'reschedule_tasks'
   | 'reschedule_overdue'
+  | 'create_timetable_slot'
+  | 'update_timetable_slot'
+  | 'delete_timetable_slot'
   | 'create_goal'
+  | 'update_goal'
+  | 'decompose_goal'
+  | 'project_plan'
   | 'create_habit'
+  | 'update_habit'
+  | 'apply_daily_plan'
+  | 'apply_weekly_review'
   | 'log_expense'
   | 'save_note'
   | 'save_memory'
@@ -568,15 +581,185 @@ export type RitActionType =
   | 'start_focus'
   | 'navigate';
 
+export type RitActionImpact = 'read' | 'write' | 'bulk' | 'destructive';
+
 export interface RitActionProposal {
   id: string;
   type: RitActionType;
   label: string;
   description: string;
   payload: Record<string, any>;
+  impact?: RitActionImpact;
+  requiresConfirmation?: boolean;
+  previewItems?: string[];
   status: 'proposed' | 'executed' | 'dismissed' | 'failed';
   executedAt?: string;
   errorMessage?: string;
+}
+
+export interface DailyPlanBlock {
+  id: string;
+  kind: 'commitment' | 'suggested' | 'break';
+  title: string;
+  startTime: string; // HH:mm
+  endTime: string; // HH:mm
+  durationMinutes: number;
+  priority?: Priority;
+  sourceDomain?: 'timetable' | 'task' | 'habit' | 'lifestyle' | 'break';
+  taskId?: string;
+  category?: string;
+  dueDate?: string;
+  estimated?: boolean;
+  selected?: boolean;
+}
+
+export interface DailyPlanStructured {
+  type: 'daily_plan';
+  date: string;
+  availableMinutes: number;
+  plannedMinutes: number;
+  overloadMinutes: number;
+  conflicts: Array<{ description: string; slotA: string; slotB: string }>;
+  commitments: DailyPlanBlock[];
+  suggestedBlocks: DailyPlanBlock[];
+  postponeCandidates: Array<{ taskId: string; title: string; priority: Priority; reason: string }>;
+  summaryNote: string;
+}
+
+export interface ScheduleFreeSlot {
+  date: string;
+  dayLabel: string;
+  startTime: string;
+  endTime: string;
+  durationMinutes: number;
+}
+
+export interface ScheduleAnalysisStructured {
+  type: 'schedule_analysis';
+  requestedMinutes: number;
+  conflicts: Array<{ date: string; description: string }>;
+  freeSlots: ScheduleFreeSlot[];
+  recommendedBlocks: Array<{
+    id: string;
+    title: string;
+    date: string;
+    dayOfWeek: number;
+    startTime: string;
+    endTime: string;
+    subjectId?: string;
+    selected?: boolean;
+  }>;
+}
+
+export interface GoalDecompositionStructured {
+  type: 'goal_decomposition' | 'project_plan';
+  title: string;
+  description: string;
+  category: string;
+  priority: Priority;
+  timeframeDays: number;
+  targetDate: string;
+  overview?: string;
+  risks?: string[];
+  resources?: string[];
+  milestones: Array<{
+    id: string;
+    title: string;
+    description: string;
+    dueDate: string;
+    weekNumber: number;
+    selected?: boolean;
+  }>;
+  tasks: Array<{
+    id: string;
+    title: string;
+    priority: Priority;
+    dueDate: string;
+    estimatedDuration: number;
+    milestoneWeek: number;
+    dependsOnTitle?: string;
+    selected?: boolean;
+  }>;
+  suggestedHabit?: {
+    enabled: boolean;
+    name: string;
+    frequency: 'daily' | 'weekly';
+    targetMinutes: number;
+  };
+  disclaimer: string;
+}
+
+export interface HabitAnalysisStructured {
+  type: 'habit_analysis';
+  periodDays: number;
+  habitsAnalyzed: number;
+  insufficientData: boolean;
+  observations: Array<{
+    habitId: string;
+    name: string;
+    adherencePct: number;
+    loggedCount: number;
+    streak: number;
+    weakestDay?: string;
+    recommendation: string;
+    suggestedTargetValue?: number;
+  }>;
+  summary: string;
+}
+
+export interface WeeklyReviewStructured {
+  type: 'weekly_review';
+  startDate: string;
+  endDate: string;
+  completedTasksCount: number;
+  openTasksCount: number;
+  overdueTasksCount: number;
+  habitCompletionsCount: number;
+  habitTargetOpportunities: number;
+  habitConsistencyPct: number;
+  workoutsCount: number;
+  focusMinutes: number;
+  accomplishments: string[];
+  bottlenecks: string[];
+  carryoverTasks: Array<{ id: string; title: string; dueDate?: string; priority: Priority; selected?: boolean }>;
+}
+
+export interface NoteIntelligenceStructured {
+  type: 'note_intelligence';
+  sourceNoteId?: string;
+  sourceNoteTitle: string;
+  summaryPoints: string[];
+  decisions: string[];
+  deadlines: Array<{ label: string; date: string }>;
+  extractedTasks: Array<{
+    id: string;
+    title: string;
+    priority: Priority;
+    dueDate?: string;
+    category: string;
+    selected?: boolean;
+  }>;
+  suggestedTags: string[];
+}
+
+export type StructuredAgentPlan =
+  | DailyPlanStructured
+  | ScheduleAnalysisStructured
+  | GoalDecompositionStructured
+  | HabitAnalysisStructured
+  | WeeklyReviewStructured
+  | NoteIntelligenceStructured;
+
+export interface RitActionLogEntry {
+  id: string;
+  toolName: string;
+  actionType: RitActionType | string;
+  label: string;
+  impact: RitActionImpact;
+  status: 'executed' | 'rejected' | 'failed';
+  message: string;
+  affectedIds?: string[];
+  timestamp: string;
 }
 
 export interface AssistantMessage {
@@ -585,6 +768,7 @@ export interface AssistantMessage {
   content: string;
   timestamp: string;
   provider?: 'gemini' | 'local';
+  structuredPlan?: StructuredAgentPlan;
   actionCard?: {
     type:
       | 'plan_day'
@@ -668,6 +852,9 @@ export interface AppSettings {
   userGreeting?: string;
   currencySymbol: string;
   dayStartHour?: number;
+  workStartHour?: number;
+  workEndHour?: number;
+  memoryEnabled?: boolean;
   geminiApiKey?: string;
   reminder: ReminderSettings;
   onboardingCompleted?: boolean;

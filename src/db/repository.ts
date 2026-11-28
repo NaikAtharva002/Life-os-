@@ -30,6 +30,7 @@ import type {
   CustomGraphEdge,
   LifestyleItem,
   RitMemoryItem,
+  RitActionLogEntry,
   AssistantMessage,
   AppSettings,
 } from '../types';
@@ -67,6 +68,7 @@ export class LifeOSRepository {
     lifestyleItems: LifestyleItem[];
     ritMemories: RitMemoryItem[];
     assistantMessages?: AssistantMessage[];
+    ritActionLogs?: RitActionLogEntry[];
     settings: AppSettings;
   }> {
     const isInitialized = await db.appMeta.get('initialized');
@@ -76,6 +78,9 @@ export class LifeOSRepository {
       userName: '',
       currencySymbol: '₹',
       dayStartHour: 4,
+      workStartHour: 8,
+      workEndHour: 22,
+      memoryEnabled: true,
       reminder: {
         enabled: false,
         time: '21:30',
@@ -167,6 +172,7 @@ export class LifeOSRepository {
       ritMemories,
       savedSettings,
       savedAssistantMessages,
+      savedActionLogs,
     ] = await Promise.all([
       db.goals.toArray(),
       db.tasks.toArray(),
@@ -197,6 +203,7 @@ export class LifeOSRepository {
       db.ritMemories.toArray(),
       db.appMeta.get('settings'),
       db.appMeta.get('ritMessages'),
+      db.appMeta.get('ritActionLogs'),
     ]);
 
     const active = <T extends { deletedAt?: string | null }>(items: T[]): T[] =>
@@ -247,6 +254,9 @@ export class LifeOSRepository {
       ritMemories: active(ritMemories),
       ...(Array.isArray(savedAssistantMessages?.value) && savedAssistantMessages.value.length > 0
         ? { assistantMessages: savedAssistantMessages.value as AssistantMessage[] }
+        : {}),
+      ...(Array.isArray(savedActionLogs?.value)
+        ? { ritActionLogs: savedActionLogs.value as RitActionLogEntry[] }
         : {}),
       settings: mergedSettings,
     };
@@ -466,6 +476,9 @@ export class LifeOSRepository {
   }
   static async saveAssistantMessages(messages: AssistantMessage[]) {
     await db.appMeta.put({ key: 'ritMessages', value: messages });
+  }
+  static async saveRitActionLogs(logs: RitActionLogEntry[]) {
+    await db.appMeta.put({ key: 'ritActionLogs', value: logs.slice(0, 100) });
   }
 
   // --- BACKUP & RESTORE ---
@@ -707,6 +720,7 @@ export class LifeOSRepository {
         await db.lifestyleItems.clear();
         await db.ritMemories.clear();
         await db.appMeta.delete('ritMessages');
+        await db.appMeta.delete('ritActionLogs');
       }
     );
   }

@@ -29,6 +29,7 @@ import { Checkbox, EmptyState } from '../components/ui';
 import QuickTaskBar from '../components/QuickTaskBar';
 import TaskModal from '../components/TaskModal';
 import { LiquidGlassSurface } from '../components/LiquidGlassSurface';
+import DailyBriefingCard from '../components/DailyBriefingCard';
 import { buildDashboardViewModel } from '../lib/dashboardSelectors';
 
 export default function Dashboard() {
@@ -358,6 +359,8 @@ export default function Dashboard() {
           </div>
         </LiquidGlassSurface>
       </section>
+
+      {!isBrandNewUser && <DailyBriefingCard onLaunchRit={launchRitPrompt} />}
 
       {isBrandNewUser && (
         <section
