@@ -22,10 +22,12 @@ import {
   Moon,
   Sun,
   Monitor,
+  LogOut,
   type LucideIcon,
 } from 'lucide-react';
 import useStore from '../store/useStore';
 import { todayLocal } from '../lib/dates';
+import { useOptionalAuth } from '../contexts/AuthContext';
 
 interface SidebarProps {
   collapsed: boolean;
@@ -64,6 +66,7 @@ export default function Sidebar({
   const academicSubjects = useStore((s) => s.academicSubjects);
   const settings = useStore((s) => s.settings);
   const setTheme = useStore((s) => s.setTheme);
+  const auth = useOptionalAuth();
 
   const todayStr = todayLocal(settings.dayStartHour);
   const overdueCount = useMemo(
@@ -406,14 +409,29 @@ export default function Sidebar({
               style={{
                 display: 'flex',
                 alignItems: 'center',
+                justifyContent: 'space-between',
                 gap: '6px',
                 padding: '2px 6px',
                 fontSize: '11px',
                 color: 'var(--text-muted)',
               }}
             >
-              <Monitor size={12} />
-              <span>Local-First · IndexedDB</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <Monitor size={12} />
+                <span>Local-First · IndexedDB</span>
+              </span>
+              {auth?.user && (
+                <button
+                  type="button"
+                  onClick={() => void auth.signOut()}
+                  className="btn btn-ghost btn-icon"
+                  title="Sign out to landing"
+                  aria-label="Sign out"
+                  style={{ width: '24px', height: '24px' }}
+                >
+                  <LogOut size={12} />
+                </button>
+              )}
             </div>
           )}
         </div>

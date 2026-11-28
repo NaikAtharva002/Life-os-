@@ -19,6 +19,7 @@ import HabitModal from './components/HabitModal';
 import ClassModal from './components/ClassModal';
 import { Skeleton, ToastContainer } from './components/ui';
 import { scheduleEveningReminder, showNotification } from './utils/notifications';
+import { AuthProvider, useAuth } from './contexts/AuthContext';
 
 // Primary daily loop views loaded eagerly for zero-flash navigation
 import Dashboard from './pages/Dashboard';
@@ -40,6 +41,29 @@ const DesignSystemPage = React.lazy(() => import('./pages/DesignSystemPage'));
 const CadencePage = React.lazy(() => import('./pages/CadencePage'));
 const CalendarPage = React.lazy(() => import('./pages/CalendarPage'));
 const InsightsPage = React.lazy(() => import('./pages/InsightsPage'));
+const LandingPage = React.lazy(() => import('./pages/LandingPage'));
+
+function MidnightBootFallback() {
+  return (
+    <div
+      style={{
+        minHeight: '100dvh',
+        width: '100%',
+        background: '#0B1420',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        color: '#42DCC0',
+        fontFamily: 'var(--font-sans)',
+        fontSize: '13px',
+        letterSpacing: '0.18em',
+        textTransform: 'uppercase',
+      }}
+    >
+      LIFE OS
+    </div>
+  );
+}
 
 function PageSkeletonFallback() {
   return (
@@ -56,6 +80,17 @@ function PageSkeletonFallback() {
 }
 
 export default function App() {
+  return (
+    <AuthProvider>
+      <AppShell />
+    </AuthProvider>
+  );
+}
+
+function AppShell() {
+  const { user, loading: authLoading, isFirebaseConfigured } = useAuth();
+  const [sessionIntroDone, setSessionIntroDone] = useState(false);
+
   const initError = useStore((s) => s.initError);
   const activeView = useStore((s) => s.activeView);
   const setActiveView = useStore((s) => s.setActiveView);
@@ -258,6 +293,45 @@ export default function App() {
         <DatabaseRecoveryScreen />
         <ToastContainer />
       </>
+    );
+  }
+
+  // Wait for auth state before deciding landing vs authenticated app shell
+  if (authLoading) {
+    return <MidnightBootFallback />;
+  }
+
+  // Unauthenticated visitors see the cinematic Landing Page + Auth entry on root
+  // (and on all routes when Firebase Auth is configured)
+  const isEntryRoute =
+    location.pathname === '/' ||
+    location.pathname === '/welcome' ||
+    location.pathname === '/today';
+
+  if (!user && (isEntryRoute || isFirebaseConfigured)) {
+    return (
+      <Suspense fallback={<MidnightBootFallback />}>
+        <LandingPage mode="visitor" onContinueToApp={() => setSessionIntroDone(true)} />
+        <ToastContainer />
+      </Suspense>
+    );
+  }
+
+  // Returning authenticated users on root entry see concise logo reveal, then auto-enter Dashboard
+  if ((location.pathname === '/' || location.pathname === '/welcome') && !sessionIntroDone) {
+    return (
+      <Suspense fallback={<MidnightBootFallback />}>
+        <LandingPage
+          mode="returning"
+          onContinueToApp={() => {
+            setSessionIntroDone(true);
+            if (location.pathname === '/welcome') {
+              navigate('/', { replace: true });
+            }
+          }}
+        />
+        <ToastContainer />
+      </Suspense>
     );
   }
 

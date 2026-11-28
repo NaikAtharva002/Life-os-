@@ -53,6 +53,7 @@
     "d3-force": "^3.0.1",
     "date-fns": "^4.4.0",
     "dexie": "^4.4.7",
+    "firebase": "^13.4.0",
     "jszip": "^3.10.2",
     "lucide-react": "^1.76.0",
     "react": "^19.3.1",
