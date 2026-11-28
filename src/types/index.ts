@@ -210,6 +210,23 @@ export interface Task {
   isDemo?: boolean;
 }
 
+export interface TaskTimeSession {
+  id: string;
+  taskId: string;
+  userId: string;
+  sessionStart: string; // ISO 8601 timestamp
+  sessionEnd: string; // ISO 8601 timestamp
+  durationMinutes: number;
+  timezone: string;
+  localDate: string; // YYYY-MM-DD in local timezone
+  source: 'inline_timer' | 'focus_timer' | 'manual';
+  note?: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
+  isDemo?: boolean;
+}
+
 // ==========================================
 // 3. HABIT TRACKER
 // ==========================================

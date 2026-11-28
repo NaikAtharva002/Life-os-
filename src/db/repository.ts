@@ -28,6 +28,7 @@ import type {
   ObsidianNote,
   CustomGraphNode,
   CustomGraphEdge,
+  TaskTimeSession,
   AppSettings,
 } from '../types';
 
@@ -61,6 +62,7 @@ export class LifeOSRepository {
     obsidianNotes: ObsidianNote[];
     graphNodes: CustomGraphNode[];
     graphEdges: CustomGraphEdge[];
+    taskTimeSessions: TaskTimeSession[];
     settings: AppSettings;
   }> {
     const isInitialized = await db.appMeta.get('initialized');
@@ -124,6 +126,7 @@ export class LifeOSRepository {
         obsidianNotes: [],
         graphNodes: [],
         graphEdges: [],
+        taskTimeSessions: [],
         settings: defaultSettings,
       };
     }
@@ -155,6 +158,7 @@ export class LifeOSRepository {
       obsidianNotes,
       graphNodes,
       graphEdges,
+      taskTimeSessions,
       savedSettings,
     ] = await Promise.all([
       db.goals.toArray(),
@@ -182,6 +186,7 @@ export class LifeOSRepository {
       db.obsidianNotes.toArray(),
       db.graphNodes.toArray(),
       db.graphEdges.toArray(),
+      db.taskTimeSessions.toArray(),
       db.appMeta.get('settings'),
     ]);
 
@@ -229,6 +234,7 @@ export class LifeOSRepository {
       obsidianNotes: active(obsidianNotes),
       graphNodes: active(graphNodes),
       graphEdges: active(graphEdges),
+      taskTimeSessions: active(taskTimeSessions),
       settings: mergedSettings,
     };
   }
@@ -253,10 +259,18 @@ export class LifeOSRepository {
   }
   static async deleteTask(id: string) {
     await db.tasks.delete(id);
+    await db.taskTimeSessions.where('taskId').equals(id).delete();
   }
   static async softDeleteTask(id: string) {
     const now = new Date().toISOString();
     await db.tasks.update(id, { deletedAt: now, updatedAt: now });
+  }
+  static async saveTaskTimeSession(session: TaskTimeSession) {
+    session.updatedAt = session.updatedAt || new Date().toISOString();
+    await db.taskTimeSessions.put(session);
+  }
+  static async deleteTaskTimeSession(id: string) {
+    await db.taskTimeSessions.delete(id);
   }
 
   // --- HABIT ACTIONS ---
@@ -439,6 +453,7 @@ export class LifeOSRepository {
       appVersion: '3.0.0',
       goals: await db.goals.toArray(),
       tasks: await db.tasks.toArray(),
+      taskTimeSessions: await db.taskTimeSessions.toArray(),
       habits: await db.habits.toArray(),
       habitEntries: await db.habitEntries.toArray(),
       financeTransactions: await db.financeTransactions.toArray(),
@@ -491,6 +506,7 @@ export class LifeOSRepository {
         [
           db.goals,
           db.tasks,
+          db.taskTimeSessions,
           db.habits,
           db.habitEntries,
           db.financeTransactions,
@@ -519,6 +535,7 @@ export class LifeOSRepository {
         async () => {
           await db.goals.clear();
           await db.tasks.clear();
+          await db.taskTimeSessions.clear();
           await db.habits.clear();
           await db.habitEntries.clear();
           await db.financeTransactions.clear();
@@ -545,6 +562,8 @@ export class LifeOSRepository {
 
           if (data.goals.length) await db.goals.bulkAdd(sanitizeRecords(data.goals));
           if (data.tasks.length) await db.tasks.bulkAdd(sanitizeRecords(data.tasks));
+          if (data.taskTimeSessions?.length)
+            await db.taskTimeSessions.bulkAdd(sanitizeRecords(data.taskTimeSessions));
           if (data.habits.length) await db.habits.bulkAdd(sanitizeRecords(data.habits));
           if (data.habitEntries.length) await db.habitEntries.bulkAdd(sanitizeRecords(data.habitEntries));
           if (data.financeTransactions.length)
@@ -594,6 +613,7 @@ export class LifeOSRepository {
       [
         db.goals,
         db.tasks,
+        db.taskTimeSessions,
         db.habits,
         db.habitEntries,
         db.financeTransactions,
@@ -621,6 +641,7 @@ export class LifeOSRepository {
       async () => {
         await db.goals.clear();
         await db.tasks.clear();
+        await db.taskTimeSessions.clear();
         await db.habits.clear();
         await db.habitEntries.clear();
         await db.financeTransactions.clear();
@@ -670,6 +691,7 @@ export class LifeOSRepository {
       [
         db.goals,
         db.tasks,
+        db.taskTimeSessions,
         db.habits,
         db.habitEntries,
         db.financeTransactions,
@@ -708,6 +730,7 @@ export class LifeOSRepository {
 
         await purgeTable(db.goals, seedGoalIds);
         await purgeTable(db.tasks, seedTaskIds);
+        await purgeTable(db.taskTimeSessions);
         await purgeTable(db.habits, seedHabitIds);
 
         const allEntries = await db.habitEntries.toArray();

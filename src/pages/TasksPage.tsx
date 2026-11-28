@@ -20,6 +20,7 @@ import {
   CalendarRange,
   Layers,
   X,
+  BarChart3,
 } from 'lucide-react';
 import useStore from '../store/useStore';
 import TaskItem from '../components/TaskItem';
@@ -31,6 +32,7 @@ import TaskTimelineView from '../components/TaskTimelineView';
 import TaskIntelligencePanel from '../components/TaskIntelligencePanel';
 import SmartPrioritySection from '../components/SmartPrioritySection';
 import TaskBreakdownModal from '../components/TaskBreakdownModal';
+import TaskAnalyticsDashboard from '../components/TaskAnalyticsDashboard';
 import { DomainPageLayout } from '../components/layout';
 import { EmptyState, Skeleton } from '../components/ui';
 import ContextualTipBanner from '../components/ContextualTipBanner';
@@ -44,7 +46,7 @@ import {
   type TaskIntelligenceContext,
 } from '../services/taskIntelligenceService';
 
-type TaskSectionTab = 'inbox' | 'today' | 'upcoming' | 'all' | 'projects' | 'completed';
+type TaskSectionTab = 'inbox' | 'today' | 'upcoming' | 'all' | 'projects' | 'completed' | 'analytics';
 type TaskViewMode = 'list' | 'kanban' | 'calendar' | 'timeline';
 
 const PRIORITY_ORDER: Record<Priority, number> = {
@@ -421,7 +423,7 @@ export default function TasksPage() {
                   onClick={() => handleSetViewMode(vm.id)}
                   className="btn btn-sm"
                   style={{
-                    background: active ? 'var(--bg-surface)' : 'transparent',
+                    backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
                     color: active ? 'var(--text-primary)' : 'var(--text-muted)',
                     border: 'none',
                     padding: '4px 10px',
@@ -463,6 +465,7 @@ export default function TasksPage() {
         { id: 'all', label: 'All Tasks', icon: Layers, badge: stats.allActive },
         { id: 'projects', label: 'Projects', icon: FolderGit2, badge: stats.projects },
         { id: 'completed', label: 'Completed', icon: CheckCircle2, badge: stats.completed },
+        { id: 'analytics', label: 'Analytics', icon: BarChart3 },
       ]}
       activeTab={activeTab}
       onTabChange={(t) => {
@@ -470,6 +473,10 @@ export default function TasksPage() {
         setSelectedIds([]);
       }}
     >
+      {activeTab === 'analytics' ? (
+        <TaskAnalyticsDashboard />
+      ) : (
+        <>
       <ContextualTipBanner
         tipId="tasks_intro"
         title="Unified Task Execution"
@@ -913,6 +920,8 @@ export default function TasksPage() {
         />
       )}
       </section>
+        </>
+      )}
 
       {isModalOpen && (
         <TaskModal

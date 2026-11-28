@@ -55,6 +55,7 @@ import type {
   CustomGraphNode,
   CustomGraphEdge,
   GraphPreferences,
+  TaskTimeSession,
 } from '../types';
 
 export const DEFAULT_GRAPH_PREFERENCES: GraphPreferences = {
@@ -95,7 +96,19 @@ interface StoreState {
 
   // 2. Tasks
   tasks: Task[];
+  taskTimeSessions: TaskTimeSession[];
+  activeTaskTimer: { taskId: string; startedAt: string } | null;
   activeFocusTaskId?: string;
+  startTaskTimer: (taskId: string) => Promise<void>;
+  stopTaskTimer: (note?: string) => Promise<TaskTimeSession | null>;
+  logTaskTimeSession: (params: {
+    taskId: string;
+    sessionStart: string;
+    sessionEnd: string;
+    durationMinutes?: number;
+    source?: 'inline_timer' | 'focus_timer' | 'manual';
+    note?: string;
+  }) => Promise<TaskTimeSession | null>;
   addTask: (task: Omit<Task, 'id' | 'createdAt' | 'updatedAt' | 'isCompleted' | 'isOverdue'> & Partial<Pick<Task, 'category' | 'status' | 'isCompleted' | 'isOverdue' | 'subtasks'>>) => Promise<void>;
   updateTask: (id: string, updates: Partial<Task>) => Promise<void>;
   deleteTask: (id: string) => Promise<void>;
@@ -678,6 +691,15 @@ export const useStore = create<StoreState>((set, get) => ({
 
   goals: [],
   tasks: [],
+  taskTimeSessions: [],
+  activeTaskTimer: (() => {
+    try {
+      const saved = localStorage.getItem('lifeos_active_task_timer');
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  })(),
   habits: [],
   habitEntries: [],
   habitRoutines: (() => {
@@ -1389,6 +1411,7 @@ export const useStore = create<StoreState>((set, get) => ({
       isArchived: taskData.isArchived ?? false,
       id: uuidv4(),
       isCompleted: taskData.isCompleted ?? false,
+      completedAt: taskData.completedAt ?? (taskData.isCompleted ? now : undefined),
       isOverdue: false,
       isPriorityOverridden: taskData.isPriorityOverridden,
       priorityOverride: taskData.priorityOverride,
@@ -1480,6 +1503,8 @@ export const useStore = create<StoreState>((set, get) => ({
     const prevTasks = get().tasks;
     const prevTask = prevTasks.find((t) => t.id === id);
     if (!prevTask) return;
+    const prevSessions = get().taskTimeSessions;
+    const nextTimer = get().activeTaskTimer?.taskId === id ? null : get().activeTaskTimer;
 
     const now = new Date().toISOString();
     const affectedDependents: Task[] = [];
@@ -1508,7 +1533,16 @@ export const useStore = create<StoreState>((set, get) => ({
         return updated;
       });
 
-    set({ tasks: nextTasks });
+    set({
+      tasks: nextTasks,
+      taskTimeSessions: prevSessions.filter((s) => s.taskId !== id),
+      activeTaskTimer: nextTimer,
+    });
+    if (!nextTimer) {
+      try {
+        localStorage.removeItem('lifeos_active_task_timer');
+      } catch {}
+    }
     try {
       await LifeOSRepository.deleteTask(id);
       await Promise.all(affectedDependents.map((dep) => LifeOSRepository.saveTask(dep)));
@@ -1517,7 +1551,7 @@ export const useStore = create<StoreState>((set, get) => ({
       }
       await get().recalculateTaskPriorities();
     } catch (err) {
-      set({ tasks: prevTasks });
+      set({ tasks: prevTasks, taskTimeSessions: prevSessions });
       get().addToast({
         type: 'error',
         title: 'Task Deletion Failed',
@@ -1881,11 +1915,111 @@ export const useStore = create<StoreState>((set, get) => ({
     set({ activeFocusTaskId: taskId, activeView: 'focus' });
   },
 
-  recordTaskFocusDuration: async (taskId: string, minutes: number) => {
+  startTaskTimer: async (taskId: string) => {
+    const existing = get().activeTaskTimer;
+    if (existing && existing.taskId !== taskId) {
+      await get().stopTaskTimer('Switched to another task');
+    }
+    if (existing && existing.taskId === taskId) return;
+
+    const timer = { taskId, startedAt: new Date().toISOString() };
+    set({ activeTaskTimer: timer });
+    try {
+      localStorage.setItem('lifeos_active_task_timer', JSON.stringify(timer));
+    } catch {}
     const task = get().tasks.find((t) => t.id === taskId);
-    if (!task) return;
+    get().addToast({
+      type: 'info',
+      title: 'Timer Started',
+      message: task ? `Tracking time on "${task.title}".` : 'Task time tracking started.',
+    });
+  },
+
+  stopTaskTimer: async (note?: string) => {
+    const active = get().activeTaskTimer;
+    if (!active) return null;
+    set({ activeTaskTimer: null });
+    try {
+      localStorage.removeItem('lifeos_active_task_timer');
+    } catch {}
+    const endIso = new Date().toISOString();
+    return get().logTaskTimeSession({
+      taskId: active.taskId,
+      sessionStart: active.startedAt,
+      sessionEnd: endIso,
+      source: 'inline_timer',
+      note,
+    });
+  },
+
+  logTaskTimeSession: async ({
+    taskId,
+    sessionStart,
+    sessionEnd,
+    durationMinutes,
+    source = 'manual',
+    note,
+  }) => {
+    const task = get().tasks.find((t) => t.id === taskId);
+    if (!task) return null;
+
+    const startMs = new Date(sessionStart).getTime();
+    const endMs = new Date(sessionEnd).getTime();
+    const computedMins =
+      typeof durationMinutes === 'number' && durationMinutes > 0
+        ? Math.round(durationMinutes)
+        : Math.max(1, Math.round((endMs - startMs) / 60000));
+
+    const now = new Date().toISOString();
+    const timezone =
+      get().settings.reminder?.timezone ||
+      Intl.DateTimeFormat().resolvedOptions().timeZone ||
+      'UTC';
+    const localDate = toLocalDateString(
+      Number.isFinite(endMs) ? new Date(endMs) : new Date()
+    );
+
+    const session: TaskTimeSession = {
+      id: uuidv4(),
+      taskId,
+      userId: get().activeWorkspaceId || 'workspace-default',
+      sessionStart,
+      sessionEnd,
+      durationMinutes: computedMins,
+      timezone,
+      localDate,
+      source,
+      note,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+      isDemo: false,
+    };
+
+    set((s) => ({ taskTimeSessions: [session, ...s.taskTimeSessions] }));
+    await LifeOSRepository.saveTaskTimeSession(session);
     const currentActual = task.actualDuration || 0;
-    await get().updateTask(taskId, { actualDuration: currentActual + minutes });
+    await get().updateTask(taskId, { actualDuration: currentActual + computedMins });
+    get().addToast({
+      type: 'success',
+      title: 'Work Session Recorded',
+      message: `Logged ${computedMins}m on "${task.title}".`,
+    });
+    return session;
+  },
+
+  recordTaskFocusDuration: async (taskId: string, minutes: number) => {
+    const endMs = Date.now();
+    const safeMins = Math.max(1, Math.round(minutes));
+    const startIso = new Date(endMs - safeMins * 60000).toISOString();
+    const endIso = new Date(endMs).toISOString();
+    await get().logTaskTimeSession({
+      taskId,
+      sessionStart: startIso,
+      sessionEnd: endIso,
+      durationMinutes: safeMins,
+      source: 'focus_timer',
+    });
   },
 
   reorderTasks: async (orderedIds: string[]) => {

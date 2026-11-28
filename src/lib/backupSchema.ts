@@ -1,11 +1,12 @@
 import { z } from 'zod';
 
 export const backupSchema = z.object({
-  version: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
   exportedAt: z.string().optional(),
   appVersion: z.string().optional(),
   goals: z.array(z.record(z.string(), z.any())).default([]),
   tasks: z.array(z.record(z.string(), z.any())).default([]),
+  taskTimeSessions: z.array(z.record(z.string(), z.any())).default([]),
   habits: z.array(z.record(z.string(), z.any())).default([]),
   habitEntries: z.array(z.record(z.string(), z.any())).default([]),
   financeTransactions: z.array(z.record(z.string(), z.any())).default([]),

@@ -20,6 +20,8 @@ import {
   FolderGit2,
   Paperclip,
   Sparkles,
+  Timer,
+  Square,
 } from 'lucide-react';
 import type { Task, Priority, TaskStatus } from '../types';
 import type { SmartPriorityResult } from '../services/taskIntelligenceService';
@@ -78,6 +80,9 @@ export default function TaskItem({
   const addSubtask = useStore((s) => s.addSubtask);
   const deleteSubtask = useStore((s) => s.deleteSubtask);
   const startTaskFocusSession = useStore((s) => s.startTaskFocusSession);
+  const activeTaskTimer = useStore((s) => s.activeTaskTimer);
+  const startTaskTimer = useStore((s) => s.startTaskTimer);
+  const stopTaskTimer = useStore((s) => s.stopTaskTimer);
   const setTaskPriorityOverride = useStore((s) => s.setTaskPriorityOverride);
   const setActiveView = useStore((s) => s.setActiveView);
   const goals = useStore((s) => s.goals);
@@ -198,7 +203,7 @@ export default function TaskItem({
             type="button"
             onClick={handleToggleComplete}
             style={{
-              background: 'none',
+              backgroundColor: 'transparent',
               border: 'none',
               cursor: 'pointer',
               padding: '2px 0 0 0',
@@ -484,6 +489,23 @@ export default function TaskItem({
               title="Break Down with AI"
             >
               <Sparkles size={10} /> Break Down with AI
+            </button>
+          )}
+          {!task.isCompleted && (
+            <button
+              type="button"
+              onClick={() =>
+                activeTaskTimer?.taskId === task.id
+                  ? stopTaskTimer()
+                  : startTaskTimer(task.id)
+              }
+              className={`btn btn-sm ${activeTaskTimer?.taskId === task.id ? 'btn-primary' : 'btn-secondary'}`}
+              style={{ fontSize: '11px', padding: '3px 8px' }}
+              title={activeTaskTimer?.taskId === task.id ? 'Stop timer & log session' : 'Start time tracker'}
+              aria-label={activeTaskTimer?.taskId === task.id ? `Stop timer for ${task.title}` : `Start timer for ${task.title}`}
+            >
+              {activeTaskTimer?.taskId === task.id ? <Square size={10} /> : <Timer size={10} />}
+              {activeTaskTimer?.taskId === task.id ? 'Stop Timer' : 'Track'}
             </button>
           )}
           {!task.isCompleted && (

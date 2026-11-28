@@ -59,7 +59,7 @@ export function SegmentedTabs<T extends string = string>({
               cursor: 'pointer',
               fontSize: '12.5px',
               fontWeight: isActive ? 600 : 500,
-              background: isActive ? 'var(--bg-surface)' : 'transparent',
+              backgroundColor: isActive ? 'var(--bg-surface)' : 'transparent',
               color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
               boxShadow: isActive ? 'var(--shadow-xs)' : 'none',
               transition: 'all var(--spring-fast)',
