@@ -744,6 +744,13 @@ export const useStore = create<StoreState>((set, get) => ({
     workStartHour: 8,
     workEndHour: 22,
     memoryEnabled: true,
+    ritCompanion: {
+      voiceGender: 'female',
+      voiceOnboardingCompleted: false,
+      language: 'auto',
+      autoSpeak: true,
+      speechSpeed: 'normal',
+    },
     reminder: {
       enabled: false,
       time: '21:30',

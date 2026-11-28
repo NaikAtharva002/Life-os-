@@ -12,6 +12,7 @@ import OnboardingModal from './components/OnboardingModal';
 import DatabaseRecoveryScreen from './components/DatabaseRecoveryScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import ThemeToggle from './components/ThemeToggle';
+import FloatingAICompanion from './components/FloatingAICompanion';
 import TaskModal from './components/TaskModal';
 import GoalModal from './components/GoalModal';
 import HabitModal from './components/HabitModal';
@@ -473,6 +474,7 @@ export default function App() {
       />
 
       <OnboardingModal />
+      <FloatingAICompanion />
       <ToastContainer />
     </div>
   );

@@ -81,6 +81,13 @@ export class LifeOSRepository {
       workStartHour: 8,
       workEndHour: 22,
       memoryEnabled: true,
+      ritCompanion: {
+        voiceGender: 'female',
+        voiceOnboardingCompleted: false,
+        language: 'auto',
+        autoSpeak: true,
+        speechSpeed: 'normal',
+      },
       reminder: {
         enabled: false,
         time: '21:30',
@@ -213,6 +220,10 @@ export class LifeOSRepository {
       ? {
           ...defaultSettings,
           ...savedSettings.value,
+          ritCompanion: {
+            ...defaultSettings.ritCompanion!,
+            ...(savedSettings.value.ritCompanion || {}),
+          },
           currencySymbol:
             !savedSettings.value.currencySymbol || savedSettings.value.currencySymbol === '$'
               ? '₹'

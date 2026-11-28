@@ -843,6 +843,18 @@ export interface UserWorkspace {
   isDemo?: boolean;
 }
 
+export type RitVoiceGender = 'female' | 'male';
+export type RitLanguagePreference = 'auto' | 'en' | 'hi';
+export type RitSpeechSpeed = 'slow' | 'normal' | 'fast';
+
+export interface RitCompanionSettings {
+  voiceGender: RitVoiceGender;
+  voiceOnboardingCompleted: boolean;
+  language: RitLanguagePreference;
+  autoSpeak: boolean;
+  speechSpeed: RitSpeechSpeed;
+}
+
 export interface AppSettings {
   theme: 'dark' | 'light';
   designVariant?: DesignVariant;
@@ -856,6 +868,7 @@ export interface AppSettings {
   workEndHour?: number;
   memoryEnabled?: boolean;
   geminiApiKey?: string;
+  ritCompanion?: RitCompanionSettings;
   reminder: ReminderSettings;
   onboardingCompleted?: boolean;
   selectedLifeAreas?: string[];
