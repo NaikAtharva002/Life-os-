@@ -22,7 +22,7 @@ import {
   Palette,
   Monitor,
   Orbit,
-  Sparkles,
+  Bot,
   type LucideIcon,
 } from 'lucide-react';
 import useStore from '../store/useStore';
@@ -108,12 +108,13 @@ export default function Sidebar({
 
   const cadenceItems: NavItem[] = [
     { id: 'universe', label: 'Knowledge Universe', icon: Orbit },
-    { id: 'assistant', label: 'Astra Copilot', icon: Sparkles },
     { id: 'focus', label: 'Deep Focus', icon: Compass },
     { id: 'review', label: 'Evening Review', icon: Moon },
     { id: 'history', label: 'Review Archive', icon: History },
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
   ];
+
+  const isRitActive = activeView === 'assistant';
 
   const handleNavigate = (viewId: string) => {
     setActiveView(viewId);
@@ -241,6 +242,30 @@ export default function Sidebar({
 
         {/* Navigation Links */}
         <nav className="sidebar-nav">
+          {/* Dedicated RIT AI Agent Entry */}
+          <div style={{ marginBottom: collapsed ? '6px' : '4px' }}>
+            <button
+              type="button"
+              onClick={() => handleNavigate('assistant')}
+              className={`sidebar-nav-item sidebar-nav-item-rit ${isRitActive ? 'active' : ''}`}
+              title={collapsed ? 'RIT — AI Companion' : undefined}
+              aria-label="RIT"
+              aria-current={isRitActive ? 'page' : undefined}
+            >
+              <span className="sidebar-rit-icon-wrap" aria-hidden="true">
+                <Bot size={16} strokeWidth={isRitActive ? 2.2 : 1.9} />
+              </span>
+              {!collapsed && (
+                <>
+                  <span style={{ flex: 1, fontWeight: 700, letterSpacing: '-0.01em' }}>
+                    RIT
+                  </span>
+                  <span className="sidebar-rit-badge">AI</span>
+                </>
+              )}
+            </button>
+          </div>
+
           {!collapsed && <div className="sidebar-section-label">Daily Loop</div>}
           {primaryLoop.map(renderNavItem)}
 

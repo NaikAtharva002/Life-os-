@@ -20,7 +20,7 @@ export const APP_ROUTES: AppRouteMeta[] = [
   { id: 'history', path: '/history', title: 'Review Archive', section: 'Cadence' },
   { id: 'analytics', path: '/analytics', title: 'Analytics', section: 'Cadence' },
   { id: 'universe', path: '/universe', title: 'Knowledge Universe', section: 'Cadence' },
-  { id: 'assistant', path: '/assistant', title: 'Planner Helper', section: 'Cadence' },
+  { id: 'assistant', path: '/assistant', title: 'RIT', section: 'Cadence' },
   { id: 'settings', path: '/settings', title: 'Settings', section: 'System' },
   { id: 'design-system', path: '/design-system', title: 'Design Tokens', section: 'System' },
 ];

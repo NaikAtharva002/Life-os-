@@ -174,4 +174,29 @@ describe('Redesigned Shell Interactive Components', () => {
     expect(errorSpy).not.toHaveBeenCalled();
     errorSpy.mockRestore();
   });
+
+  it('renders dedicated RIT AI button prominently in Sidebar and navigates to the real assistant view', () => {
+    const setMobileOpen = vi.fn();
+    useStore.setState({ activeView: 'dashboard' });
+
+    const { rerender } = render(
+      <Sidebar collapsed={false} setCollapsed={vi.fn()} mobileOpen={true} setMobileOpen={setMobileOpen} />
+    );
+
+    const ritButton = screen.getByRole('button', { name: 'RIT' });
+    expect(ritButton).toHaveClass('sidebar-nav-item', 'sidebar-nav-item-rit');
+    expect(ritButton).not.toHaveAttribute('aria-current', 'page');
+    expect(screen.getByText('AI')).toBeInTheDocument();
+
+    fireEvent.click(ritButton);
+    expect(useStore.getState().activeView).toBe('assistant');
+    expect(setMobileOpen).toHaveBeenCalledWith(false);
+
+    rerender(
+      <Sidebar collapsed={true} setCollapsed={vi.fn()} mobileOpen={false} setMobileOpen={setMobileOpen} />
+    );
+    const collapsedRit = screen.getByRole('button', { name: 'RIT' });
+    expect(collapsedRit).toHaveAttribute('aria-current', 'page');
+    expect(collapsedRit).toHaveAttribute('title', 'RIT — AI Companion');
+  });
 });
