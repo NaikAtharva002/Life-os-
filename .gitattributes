@@ -1,0 +1,18 @@
+# Cross-platform line ending normalization for Windows, macOS, and Linux teammates
+* text=auto eol=lf
+
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.apk binary
+*.jar binary
+*.keystore binary
+*.jks binary
+*.db binary

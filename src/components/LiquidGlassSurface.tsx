@@ -67,7 +67,7 @@ export const LiquidGlassSurface: React.FC<LiquidGlassSurfaceProps> = ({
         if (cancelled) return;
         const liquidGL = mod.default;
         if (typeof liquidGL !== 'function') return;
-        instance = liquidGL({
+        const created = liquidGL({
           engine: 'auto',
           snapshot: 'body',
           target: `[data-liquid-id="${liquidTargetId}"]`,
@@ -85,6 +85,7 @@ export const LiquidGlassSurface: React.FC<LiquidGlassSurfaceProps> = ({
               ? 'rgba(255, 255, 255, 0.72)'
               : 'rgba(17, 17, 22, 0.72)',
         });
+        instance = Array.isArray(created) ? created[0] ?? null : created ?? null;
         if (instance) {
           setGlActive(true);
         }

@@ -142,7 +142,7 @@ export default function GlobalCommandPalette({
 
   const navRoutes = [
     { id: 'dashboard', label: 'Overview Command Center', shortcut: 'G D', icon: Sun },
-    { id: 'assistant', label: 'RIT Intelligence Workspace', shortcut: 'RIT', icon: Sparkles },
+    { id: 'assistant', label: 'RIT — AI Companion', shortcut: 'G I', icon: Sparkles },
     { id: 'tasks', label: 'Tasks & Schedule', shortcut: 'G T', icon: CheckSquare },
     { id: 'planner', label: 'Planner & Calendar', shortcut: 'G P', icon: CalendarDays },
     { id: 'goals', label: 'Goals & Milestones', shortcut: 'G G', icon: Target },

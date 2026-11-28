@@ -1,1017 +1,892 @@
 import { v4 as uuidv4 } from 'uuid';
+import { todayLocal, toLocalDateString } from './dates';
+import { parseQuickTaskInput } from './quickAddParser';
+import type { WorkspaceContextSummary } from './nvidiaModels';
 import type {
   AcademicAssignment,
   AcademicExam,
   AcademicSubject,
-  AppSettings,
-  AssistantMessage,
   CareerProject,
+  EveningReview,
   FinanceBudget,
   FinanceTransaction,
+  FitnessGoal,
   Goal,
   Habit,
   HabitEntry,
   JobApplication,
-  LifestyleCategory,
   LifestyleItem,
-  ObsidianNote,
   Priority,
-  RitActionProposal,
-  RitActionType,
   RitMemoryItem,
+  RitPendingAction,
+  SkillItem,
   Task,
+  TimetableSlot,
   WorkoutSession,
 } from '../types';
-import { todayLocal } from './dates';
-import { parseQuickTaskInput } from './quickAddParser';
 
-export interface RitStoreSnapshot {
-  settings: AppSettings;
+export interface RitWorkspaceState {
+  userName: string;
+  currency: string;
+  isDemoMode?: boolean;
   tasks: Task[];
   goals: Goal[];
   habits: Habit[];
   habitEntries: HabitEntry[];
   financeTransactions: FinanceTransaction[];
   financeBudgets: FinanceBudget[];
+  workoutSessions: WorkoutSession[];
+  fitnessGoals: FitnessGoal[];
   academicSubjects: AcademicSubject[];
   academicAssignments: AcademicAssignment[];
   academicExams: AcademicExam[];
-  workoutSessions: WorkoutSession[];
+  timetableSlots: TimetableSlot[];
   careerProjects: CareerProject[];
   careerApplications: JobApplication[];
-  obsidianNotes: ObsidianNote[];
-  lifestyleItems: LifestyleItem[];
-  ritMemories: RitMemoryItem[];
+  careerSkills: SkillItem[];
+  eveningReviews: EveningReview[];
+  lifestyleItems?: LifestyleItem[];
+  ritMemories?: RitMemoryItem[];
 }
 
-export interface RitActionExecutor {
-  quickAddTask: (
-    title: string,
-    priority?: Priority,
-    dueDate?: string,
-    category?: string,
-    estimatedDuration?: number,
-    tags?: string[]
-  ) => Promise<Task>;
-  completeTask: (id: string) => Promise<void>;
-  rescheduleTask: (id: string, newDate: string) => Promise<void>;
-  addGoal: (goal: Partial<Goal> & { title: string; priority: Priority }) => Promise<Goal>;
-  addHabit: (habit: Partial<Habit> & { name: string; category?: string }) => Promise<Habit>;
-  addTransaction: (tx: Omit<FinanceTransaction, 'id' | 'createdAt'>) => Promise<void>;
-  saveNote: (
-    note: Omit<ObsidianNote, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
-  ) => Promise<void>;
-  saveRitMemory: (
-    memory: Omit<RitMemoryItem, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
-  ) => Promise<RitMemoryItem>;
-  saveLifestyleItem: (
-    item: Omit<LifestyleItem, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
-  ) => Promise<LifestyleItem>;
-  setActiveView: (view: string) => void;
-}
-
-export interface RitContextSummary {
-  todayStr: string;
-  userName: string;
-  currency: string;
-  hasAnyData: boolean;
-  openTasks: Task[];
-  todayTasks: Task[];
-  overdueTasks: Task[];
-  completedLast7Days: number;
-  activeGoals: Goal[];
-  criticalGoals: Goal[];
-  habits: Habit[];
-  completedHabitsTodayCount: number;
-  pendingHabitsToday: Habit[];
-  monthlyIncome: number;
-  monthlyExpense: number;
-  topExpenseCategories: Array<{ category: string; amount: number }>;
-  atRiskSubjects: Array<{ code: string; name: string; pct: number; target: number }>;
-  upcomingAssignments: AcademicAssignment[];
-  upcomingExams: AcademicExam[];
-  weeklyWorkouts: WorkoutSession[];
-  activeCareerProjects: CareerProject[];
-  openApplications: JobApplication[];
-  notesCount: number;
-  lifestyleItems: LifestyleItem[];
-  memories: RitMemoryItem[];
-}
-
-function visibleRecords<T extends { isDemo?: boolean; deletedAt?: string | null }>(
-  items: T[],
+export function visibleRitItems<T extends { isDemo?: boolean; deletedAt?: string | null }>(
+  items: T[] | undefined,
   isDemoMode: boolean
 ): T[] {
-  return (items || []).filter((item) => {
-    if (item.deletedAt) return false;
-    if (!isDemoMode && item.isDemo === true) return false;
-    return true;
-  });
+  return (items || []).filter((item) => !item.deletedAt && (isDemoMode || item.isDemo !== true));
 }
 
-function addDaysISO(baseDateStr: string, days: number): string {
-  const [y, m, d] = baseDateStr.split('-').map(Number);
-  const dt = new Date(y, (m || 1) - 1, d || 1);
-  dt.setDate(dt.getDate() + days);
-  const year = dt.getFullYear();
-  const month = String(dt.getMonth() + 1).padStart(2, '0');
-  const day = String(dt.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
+export interface RitMetricsSnapshot {
+  todayStr: string;
+  productivityScore: number;
+  taskCompletionRate: number;
+  habitAdherence14d: number;
+  monthlyConsistencyPct: number;
+  avgGoalProgress: number;
+  pendingTasks: Task[];
+  overdueTasks: Task[];
+  todayTasks: Task[];
+  completedTodayCount: number;
+  completedThisWeekCount: number;
+  habitsToday: Habit[];
+  habitsDoneToday: number;
+  attendanceWarnings: Array<{ subject: string; pct: number; target: number }>;
+  overallAttendancePct: number;
+  pendingAssignments: AcademicAssignment[];
+  upcomingExams: AcademicExam[];
+  monthlyIncome: number;
+  monthlySpend: number;
+  savingsRatePct: number;
+  topExpenseCategories: Array<[string, number]>;
+  workoutsThisWeek: WorkoutSession[];
+  activeApplications: JobApplication[];
+  interviewApplications: JobApplication[];
 }
 
-export function buildRitContext(snapshot: RitStoreSnapshot): RitContextSummary {
-  const isDemoMode = Boolean(snapshot.settings?.isDemoMode);
+export interface RitLocalReply {
+  content: string;
+  suggestedViews?: Array<{ viewId: string; label: string }>;
+  pendingAction?: RitPendingAction;
+}
+
+export function sanitizeRitState(rawState: RitWorkspaceState): RitWorkspaceState {
+  const isDemoMode = Boolean(rawState.isDemoMode);
+  return {
+    ...rawState,
+    tasks: visibleRitItems(rawState.tasks, isDemoMode),
+    goals: visibleRitItems(rawState.goals, isDemoMode),
+    habits: visibleRitItems(rawState.habits, isDemoMode),
+    habitEntries: visibleRitItems(rawState.habitEntries, isDemoMode),
+    financeTransactions: visibleRitItems(rawState.financeTransactions, isDemoMode),
+    financeBudgets: visibleRitItems(rawState.financeBudgets, isDemoMode),
+    workoutSessions: visibleRitItems(rawState.workoutSessions, isDemoMode),
+    fitnessGoals: visibleRitItems(rawState.fitnessGoals, isDemoMode),
+    academicSubjects: visibleRitItems(rawState.academicSubjects, isDemoMode),
+    academicAssignments: visibleRitItems(rawState.academicAssignments, isDemoMode),
+    academicExams: visibleRitItems(rawState.academicExams, isDemoMode),
+    timetableSlots: visibleRitItems(rawState.timetableSlots, isDemoMode),
+    careerProjects: visibleRitItems(rawState.careerProjects, isDemoMode),
+    careerApplications: visibleRitItems(rawState.careerApplications, isDemoMode),
+    careerSkills: visibleRitItems(rawState.careerSkills, isDemoMode),
+    eveningReviews: visibleRitItems(rawState.eveningReviews, isDemoMode),
+    lifestyleItems: visibleRitItems(rawState.lifestyleItems, isDemoMode),
+    ritMemories: visibleRitItems(rawState.ritMemories, isDemoMode),
+  };
+}
+
+export function buildRitMetricsSnapshot(rawState: RitWorkspaceState): RitMetricsSnapshot {
+  const state = sanitizeRitState(rawState);
   const todayStr = todayLocal();
-  const sevenDaysAgo = addDaysISO(todayStr, -7);
-  const next14Days = addDaysISO(todayStr, 14);
-  const next21Days = addDaysISO(todayStr, 21);
-  const currentMonth = todayStr.slice(0, 7);
+  const curMonth = todayStr.substring(0, 7);
+  const weekCutoffStr = toLocalDateString(new Date(Date.now() - 6 * 86400000));
+  const monthCutoffStr = toLocalDateString(new Date(Date.now() - 29 * 86400000));
+  const past14Days = Array.from({ length: 14 }).map((_, i) =>
+    toLocalDateString(new Date(Date.now() - i * 86400000))
+  );
+  const past30Days = Array.from({ length: 30 }).map((_, i) =>
+    toLocalDateString(new Date(Date.now() - i * 86400000))
+  );
 
-  const tasks = visibleRecords(snapshot.tasks, isDemoMode);
-  const goals = visibleRecords(snapshot.goals, isDemoMode);
-  const habits = visibleRecords(snapshot.habits, isDemoMode);
-  const habitEntries = visibleRecords(snapshot.habitEntries, isDemoMode);
-  const transactions = visibleRecords(snapshot.financeTransactions, isDemoMode);
-  const subjects = visibleRecords(snapshot.academicSubjects, isDemoMode);
-  const assignments = visibleRecords(snapshot.academicAssignments, isDemoMode);
-  const exams = visibleRecords(snapshot.academicExams, isDemoMode);
-  const workouts = visibleRecords(snapshot.workoutSessions, isDemoMode);
-  const careerProjects = visibleRecords(snapshot.careerProjects, isDemoMode);
-  const careerApplications = visibleRecords(snapshot.careerApplications, isDemoMode);
-  const notes = visibleRecords(snapshot.obsidianNotes, isDemoMode);
-  const lifestyleItems = visibleRecords(snapshot.lifestyleItems, isDemoMode);
-  const memories = visibleRecords(snapshot.ritMemories, isDemoMode);
-
-  const openTasks = tasks.filter((t) => !t.isCompleted && !t.isArchived);
-  const todayTasks = openTasks.filter((t) => t.dueDate === todayStr);
-  const overdueTasks = openTasks.filter((t) => t.dueDate && t.dueDate < todayStr);
-  const completedLast7Days = tasks.filter(
-    (t) => t.isCompleted && t.completedAt && t.completedAt.slice(0, 10) >= sevenDaysAgo
+  const pendingTasks = state.tasks.filter((t) => !t.isCompleted && !t.isArchived);
+  const overdueTasks = pendingTasks.filter(
+    (t) => t.isOverdue || (Boolean(t.dueDate) && t.dueDate! < todayStr)
+  );
+  const todayTasks = pendingTasks.filter((t) => t.dueDate === todayStr);
+  const completedTasks = state.tasks.filter((t) => t.isCompleted);
+  const completedTodayCount = completedTasks.filter(
+    (t) => t.completedAt && toLocalDateString(new Date(t.completedAt)) === todayStr
+  ).length;
+  const completedThisWeekCount = completedTasks.filter(
+    (t) => t.completedAt && toLocalDateString(new Date(t.completedAt)) >= weekCutoffStr
   ).length;
 
-  const activeGoals = goals.filter((g) => !g.isArchived && g.status !== 'completed');
-  const criticalGoals = activeGoals.filter(
-    (g) => g.priority === 'critical' || g.priority === 'high'
-  );
+  const taskCompletionRate =
+    state.tasks.length > 0 ? Math.round((completedTasks.length / state.tasks.length) * 100) : 0;
 
-  const doneHabitIdsToday = new Set(
-    habitEntries
-      .filter((e) => e.date === todayStr && (e.completed || e.status === 'completed'))
-      .map((e) => e.habitId)
-  );
-  const pendingHabitsToday = habits.filter((h) => !doneHabitIdsToday.has(h.id));
+  const dayOfWeek = new Date().getDay();
+  const activeHabits = state.habits.filter((h) => !h.isArchived);
+  const habitsToday = activeHabits.filter((h) => h.targetDays.includes(dayOfWeek));
+  const habitsDoneToday = habitsToday.filter((h) =>
+    state.habitEntries.some((e) => e.habitId === h.id && e.date === todayStr && e.completed)
+  ).length;
 
-  const monthlyTx = transactions.filter((t) => (t.date || '').startsWith(currentMonth));
-  const monthlyIncome = monthlyTx
+  const expected14d = activeHabits.length * 14;
+  const actual14d = state.habitEntries.filter(
+    (e) => past14Days.includes(e.date) && e.completed
+  ).length;
+  const habitAdherence14d =
+    expected14d > 0 ? Math.min(100, Math.round((actual14d / expected14d) * 100)) : 0;
+
+  const expected30d = activeHabits.length * 30;
+  const actual30d = state.habitEntries.filter(
+    (e) => (past30Days.includes(e.date) || e.date >= monthCutoffStr) && e.completed
+  ).length;
+  const monthlyConsistencyPct =
+    expected30d > 0 ? Math.min(100, Math.round((actual30d / expected30d) * 100)) : 0;
+
+  const activeGoals = state.goals.filter((g) => !g.isArchived);
+  const avgGoalProgress =
+    activeGoals.length > 0
+      ? Math.round(activeGoals.reduce((sum, g) => sum + g.progress, 0) / activeGoals.length)
+      : 0;
+
+  const activePillars = [
+    state.tasks.length > 0 ? taskCompletionRate : null,
+    activeHabits.length > 0 ? habitAdherence14d : null,
+    activeGoals.length > 0 ? avgGoalProgress : null,
+  ].filter((v): v is number => v !== null);
+
+  const productivityScore =
+    activePillars.length > 0
+      ? Math.round(activePillars.reduce((sum, v) => sum + v, 0) / activePillars.length)
+      : 0;
+
+  const monthTx = state.financeTransactions.filter((t) => t.date.startsWith(curMonth));
+  const monthlyIncome = monthTx
     .filter((t) => t.type === 'income')
     .reduce((sum, t) => sum + t.amount, 0);
-  const monthlyExpense = monthlyTx
+  const monthlySpend = monthTx
     .filter((t) => t.type === 'expense')
     .reduce((sum, t) => sum + t.amount, 0);
+  const net = monthlyIncome - monthlySpend;
+  const savingsRatePct = monthlyIncome > 0 ? Math.round((net / monthlyIncome) * 100) : 0;
 
-  const byCategory: Record<string, number> = {};
-  for (const t of monthlyTx) {
-    if (t.type === 'expense') {
-      byCategory[t.category] = (byCategory[t.category] || 0) + t.amount;
+  const catTotals: Record<string, number> = {};
+  monthTx
+    .filter((t) => t.type === 'expense')
+    .forEach((t) => {
+      catTotals[t.category] = (catTotals[t.category] || 0) + t.amount;
+    });
+  const topExpenseCategories = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+
+  let totalAtt = 0;
+  let totalCls = 0;
+  const attendanceWarnings: Array<{ subject: string; pct: number; target: number }> = [];
+  state.academicSubjects.forEach((s) => {
+    totalAtt += s.attendedClasses;
+    totalCls += s.totalClasses;
+    if (s.totalClasses > 0) {
+      const pct = Number(((s.attendedClasses / s.totalClasses) * 100).toFixed(1));
+      if (pct < s.targetAttendancePercentage) {
+        attendanceWarnings.push({
+          subject: `${s.code} ${s.name}`.trim(),
+          pct,
+          target: s.targetAttendancePercentage,
+        });
+      }
     }
-  }
-  const topExpenseCategories = Object.entries(byCategory)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 4)
-    .map(([category, amount]) => ({ category, amount }));
+  });
+  const overallAttendancePct = totalCls > 0 ? Math.round((totalAtt / totalCls) * 100) : 0;
 
-  const atRiskSubjects = subjects
-    .filter((s) => s.totalClasses > 0)
-    .map((s) => ({
-      code: s.code,
-      name: s.name,
-      pct: Math.round((s.attendedClasses / s.totalClasses) * 100),
-      target: s.targetAttendancePercentage,
-    }))
-    .filter((s) => s.pct < s.target);
-
-  const upcomingAssignments = assignments
-    .filter((a) => !a.isSubmitted && a.dueDate >= todayStr && a.dueDate <= next14Days)
+  const pendingAssignments = state.academicAssignments
+    .filter((a) => !a.isSubmitted)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-
-  const upcomingExams = exams
-    .filter((e) => e.examDate >= todayStr && e.examDate <= next21Days)
+  const upcomingExams = state.academicExams
+    .filter((e) => e.examDate >= todayStr)
     .sort((a, b) => a.examDate.localeCompare(b.examDate));
 
-  const weeklyWorkouts = workouts.filter((w) => w.date >= sevenDaysAgo);
-  const activeCareerProjects = careerProjects.filter((p) => p.status !== 'completed');
-  const openApplications = careerApplications.filter(
-    (a) => a.stage !== 'rejected' && a.stage !== 'offer'
+  const workoutsThisWeek = state.workoutSessions.filter((w) => w.date >= weekCutoffStr);
+  const activeApplications = state.careerApplications.filter((a) => a.stage !== 'rejected');
+  const interviewApplications = state.careerApplications.filter(
+    (a) => a.stage === 'interview' || a.stage === 'oa'
   );
-
-  const hasAnyData =
-    tasks.length > 0 ||
-    goals.length > 0 ||
-    habits.length > 0 ||
-    transactions.length > 0 ||
-    subjects.length > 0 ||
-    assignments.length > 0 ||
-    exams.length > 0 ||
-    workouts.length > 0 ||
-    careerProjects.length > 0 ||
-    notes.length > 0 ||
-    lifestyleItems.length > 0;
 
   return {
     todayStr,
-    userName: snapshot.settings?.userName?.trim() || 'there',
-    currency: snapshot.settings?.currencySymbol || '₹',
-    hasAnyData,
-    openTasks,
-    todayTasks,
+    productivityScore,
+    taskCompletionRate,
+    habitAdherence14d,
+    monthlyConsistencyPct,
+    avgGoalProgress,
+    pendingTasks,
     overdueTasks,
-    completedLast7Days,
-    activeGoals,
-    criticalGoals,
-    habits,
-    completedHabitsTodayCount: doneHabitIdsToday.size,
-    pendingHabitsToday,
-    monthlyIncome,
-    monthlyExpense,
-    topExpenseCategories,
-    atRiskSubjects,
-    upcomingAssignments,
+    todayTasks,
+    completedTodayCount,
+    completedThisWeekCount,
+    habitsToday,
+    habitsDoneToday,
+    attendanceWarnings,
+    overallAttendancePct,
+    pendingAssignments,
     upcomingExams,
-    weeklyWorkouts,
-    activeCareerProjects,
-    openApplications,
-    notesCount: notes.length,
-    lifestyleItems,
-    memories,
+    monthlyIncome,
+    monthlySpend,
+    savingsRatePct,
+    topExpenseCategories,
+    workoutsThisWeek,
+    activeApplications,
+    interviewApplications,
   };
 }
 
-function makeProposal(
-  type: RitActionType,
-  label: string,
-  description: string,
-  payload: Record<string, any>
-): RitActionProposal {
+export function buildRitWorkspaceContext(
+  state: RitWorkspaceState,
+  snap: RitMetricsSnapshot
+): WorkspaceContextSummary {
+  const priorityOrder: Record<Priority, number> = { critical: 0, high: 1, medium: 2, low: 3 };
   return {
-    id: uuidv4(),
-    type,
-    label,
-    description,
-    payload,
-    status: 'proposed',
+    userName: state.userName || 'Student',
+    todayStr: snap.todayStr,
+    currency: state.currency,
+    pendingTasksCount: snap.pendingTasks.length,
+    overdueTasksCount: snap.overdueTasks.length,
+    completedTodayCount: snap.completedTodayCount,
+    todayTasks: snap.todayTasks
+      .slice()
+      .sort((a, b) => priorityOrder[a.priority] - priorityOrder[b.priority])
+      .slice(0, 12)
+      .map((t) => ({ title: t.title, priority: t.priority, dueTime: t.dueTime })),
+    overdueTasks: snap.overdueTasks.slice(0, 8).map((t) => ({
+      title: t.title,
+      priority: t.priority,
+      dueDate: t.dueDate,
+    })),
+    activeGoals: state.goals
+      .filter((g) => !g.isArchived)
+      .slice(0, 8)
+      .map((g) => ({
+        title: g.title,
+        progress: g.progress,
+        priority: g.priority,
+        targetDate: g.targetDate,
+        nextMilestone: g.milestones.find((m) => !m.isCompleted)?.title,
+      })),
+    habitsTodayCount: snap.habitsToday.length,
+    habitsDoneTodayCount: snap.habitsDoneToday,
+    monthlyHabitConsistencyPct: snap.monthlyConsistencyPct,
+    habitHighlights: state.habits
+      .filter((h) => !h.isArchived)
+      .slice(0, 8)
+      .map((h) => ({
+        name: h.name,
+        streak: h.streak,
+        doneToday: state.habitEntries.some(
+          (e) => e.habitId === h.id && e.date === snap.todayStr && e.completed
+        ),
+      })),
+    attendanceWarnings: snap.attendanceWarnings.slice(0, 10).map((w) => ({
+      subject: w.subject,
+      pct: w.pct,
+    })),
+    overallAttendancePct: snap.overallAttendancePct,
+    pendingAssignmentsCount: snap.pendingAssignments.length,
+    upcomingExams: snap.upcomingExams.slice(0, 6).map((e) => ({
+      title: e.title,
+      examDate: e.examDate,
+      coveragePct: e.syllabusCoveragePercentage,
+    })),
+    monthlySpendFormatted: `${state.currency}${snap.monthlySpend.toLocaleString('en-IN')}`,
+    monthlyIncomeFormatted: `${state.currency}${snap.monthlyIncome.toLocaleString('en-IN')}`,
+    savingsRatePct: snap.savingsRatePct,
+    workoutsLogged: state.workoutSessions.length,
+    workoutsThisWeek: snap.workoutsThisWeek.length,
+    latestWorkoutTitle: state.workoutSessions[0]?.title,
+    careerProjectsCount: state.careerProjects.length,
+    activeApplicationsCount: snap.activeApplications.length,
+    interviewApplicationsCount: snap.interviewApplications.length,
+    topSkills: state.careerSkills.slice(0, 6).map((s) => `${s.name} (${s.proficiency}/${s.targetProficiency})`),
+    productivityScore: snap.productivityScore,
+    taskCompletionRate: snap.taskCompletionRate,
+    habitAdherenceRate: snap.habitAdherence14d,
   };
 }
 
-export function detectRitActionProposals(
-  query: string,
-  ctx: RitContextSummary
-): RitActionProposal[] {
-  const trimmed = query.trim();
-  const q = trimmed.toLowerCase();
-  const proposals: RitActionProposal[] = [];
-
-  // Explicit task creation intent
-  const taskMatch = trimmed.match(/^(?:add|create|new|schedule|remind me to)\s+(?:a\s+)?task(?:\s+to)?[:\s-]+(.+)$/i)
-    || trimmed.match(/^(?:remind me to)\s+(.+)$/i);
-  if (taskMatch && taskMatch[1]?.trim()) {
-    const parsed = parseQuickTaskInput(taskMatch[1].trim());
-    proposals.push(
-      makeProposal(
-        'create_task',
-        `Create task: "${parsed.title}"`,
-        `Schedule for ${parsed.dueDate || ctx.todayStr} (${parsed.priority} priority, ${parsed.category}).`,
-        {
-          title: parsed.title,
-          priority: parsed.priority,
-          dueDate: parsed.dueDate || ctx.todayStr,
-          category: parsed.category,
-        }
-      )
-    );
+function inferCategoryFromText(text: string, fallback: string): string {
+  if (fallback !== 'General') return fallback;
+  const low = text.toLowerCase();
+  if (/\b(dsa|study|exam|midterm|quiz|assignment|lab|lecture|notes|syllabus|course|chapter|revision)\b/.test(low)) {
+    return 'Academics';
   }
-
-  // Explicit goal creation intent
-  const goalMatch = trimmed.match(/^(?:add|create|set|new)\s+(?:a\s+)?goal(?:\s+to)?[:\s-]+(.+)$/i);
-  if (goalMatch && goalMatch[1]?.trim()) {
-    const title = goalMatch[1].trim();
-    proposals.push(
-      makeProposal(
-        'create_goal',
-        `Create goal: "${title}"`,
-        'Adds an active personal milestone goal.',
-        { title, priority: 'high', category: 'Personal' }
-      )
-    );
+  if (/\b(gym|workout|run|cardio|push|pull|legs|protein|stretch|yoga)\b/.test(low)) {
+    return 'Health & Fitness';
   }
-
-  // Explicit habit creation intent
-  const habitMatch = trimmed.match(/^(?:add|create|start|build)\s+(?:a\s+)?habit[:\s-]+(.+)$/i);
-  if (habitMatch && habitMatch[1]?.trim()) {
-    const name = habitMatch[1].trim();
-    proposals.push(
-      makeProposal(
-        'create_habit',
-        `Create daily habit: "${name}"`,
-        'Tracks daily streak consistency.',
-        { name, category: 'Personal' }
-      )
-    );
+  if (/\b(resume|interview|leetcode|project|portfolio|apply|internship|career|github)\b/.test(low)) {
+    return 'Career & Work';
   }
-
-  // Explicit expense intent
-  const expMatch = trimmed.match(/^(?:log|add|spent|expense)\s+(?:expense\s+)?(?:rs\.?|inr|₹)?\s*(\d+(?:\.\d+)?)\s*(?:on|for|-)?\s*(.+)$/i);
-  if (expMatch && expMatch[1] && expMatch[2]?.trim()) {
-    const amount = Number(expMatch[1]);
-    const title = expMatch[2].trim();
-    if (!Number.isNaN(amount) && amount > 0) {
-      proposals.push(
-        makeProposal(
-          'log_expense',
-          `Log ${ctx.currency}${amount.toLocaleString()} for "${title}"`,
-          `Records an expense on ${ctx.todayStr}.`,
-          { amount, title, category: 'General', date: ctx.todayStr }
-        )
-      );
-    }
+  if (/\b(budget|expense|rent|bill|bank|tax|invest|fee)\b/.test(low)) {
+    return 'Finance & Money';
   }
-
-  // Personal memory intent
-  const memMatch = trimmed.match(/^(?:remember(?:\s+that)?|save memory)[:\s-]+(.+)$/i);
-  if (memMatch && memMatch[1]?.trim()) {
-    const content = memMatch[1].trim();
-    proposals.push(
-      makeProposal(
-        'save_memory',
-        'Save to RIT Personal Memory',
-        content,
-        { content, category: 'context', pinned: true }
-      )
-    );
-  }
-
-  // Lifestyle / experience / trip / memory intent
-  const lifeMatch = trimmed.match(/^(?:add|log|save)\s+(?:a\s+)?(trip|travel|hobby|memory|relationship|experience)[:\s-]+(.+)$/i);
-  if (lifeMatch && lifeMatch[2]?.trim()) {
-    const rawCat = lifeMatch[1].toLowerCase();
-    const category: LifestyleCategory =
-      rawCat === 'trip' || rawCat === 'travel'
-        ? 'travel'
-        : rawCat === 'hobby'
-        ? 'hobby'
-        : rawCat === 'memory'
-        ? 'memory'
-        : rawCat === 'relationship'
-        ? 'relationship'
-        : 'experience';
-    const title = lifeMatch[2].trim();
-    proposals.push(
-      makeProposal(
-        'add_lifestyle_item',
-        `Add ${category}: "${title}"`,
-        `Saves to your Lifestyle & Experiences hub.`,
-        { title, category, status: category === 'memory' ? 'completed' : 'planned', date: ctx.todayStr }
-      )
-    );
-  }
-
-  // Contextual rescue action when overdue tasks exist
-  if ((q.includes('reschedule') || q.includes('plan my day') || q.includes('behind') || q.includes('overdue')) && ctx.overdueTasks.length > 0) {
-    proposals.push(
-      makeProposal(
-        'reschedule_overdue',
-        `Reschedule ${ctx.overdueTasks.length} overdue task${ctx.overdueTasks.length > 1 ? 's' : ''} to today`,
-        'Clears backlog drift by moving overdue items onto today’s queue.',
-        { count: ctx.overdueTasks.length, targetDate: ctx.todayStr }
-      )
-    );
-  }
-
-  // Starter proposal when user has zero data
-  if (!ctx.hasAnyData && proposals.length === 0) {
-    proposals.push(
-      makeProposal(
-        'create_task',
-        'Create your first priority task',
-        'Sets a clear first anchor for today.',
-        {
-          title: 'Define my top focus for today',
-          priority: 'high',
-          dueDate: ctx.todayStr,
-          category: 'Personal',
-        }
-      )
-    );
-  }
-
-  // Deep focus quick trigger
-  if (q.includes('focus') || q.includes('pomodoro') || q.includes('study plan')) {
-    proposals.push(
-      makeProposal(
-        'start_focus',
-        'Launch Deep Focus session',
-        'Opens the timed Deep Focus workspace.',
-        { viewId: 'focus' }
-      )
-    );
-  }
-
-  return proposals;
+  return 'General';
 }
 
-export async function executeRitProposal(
-  proposal: RitActionProposal,
-  actions: RitStoreSnapshot & RitActionExecutor
-): Promise<{ ok: boolean; message: string }> {
-  const { type, payload } = proposal;
+export function detectRitActionIntent(
+  rawQuery: string,
+  rawState: RitWorkspaceState
+): RitLocalReply | null {
+  const state = sanitizeRitState(rawState);
+  const trimmed = rawQuery.trim();
+  if (!trimmed) return null;
   const todayStr = todayLocal();
 
-  try {
-    switch (type) {
-      case 'create_task': {
-        const title = String(payload.title || '').trim();
-        if (!title) return { ok: false, message: 'Task title was empty.' };
-        const priority: Priority =
-          payload.priority === 'critical' ||
-          payload.priority === 'high' ||
-          payload.priority === 'medium' ||
-          payload.priority === 'low'
-            ? payload.priority
-            : 'medium';
-        const created = await actions.quickAddTask(
-          title,
-          priority,
-          String(payload.dueDate || todayStr),
-          String(payload.category || 'Personal')
-        );
-        return { ok: true, message: `Added task "${created.title}".` };
-      }
+  // 1. Add / Create / Remind task (e.g., "Add a task to study DSA at 6 PM.")
+  const addTaskMatch = trimmed.match(
+    /^(?:please\s+|can you\s+|could you\s+)?(?:add|create|schedule|make|set)\s+(?:a\s+)?(?:new\s+)?(?:task|todo|reminder)\s*(?:to|for|:)?\s+(.+)$/i
+  ) || trimmed.match(/^(?:remind\s+me\s+to)\s+(.+)$/i);
 
-      case 'complete_task': {
-        const taskId = String(payload.taskId || '');
-        if (!taskId) return { ok: false, message: 'No task ID provided.' };
-        await actions.completeTask(taskId);
-        return { ok: true, message: 'Task marked complete.' };
-      }
+  if (addTaskMatch && addTaskMatch[1]) {
+    const cleanedBody = addTaskMatch[1].replace(/[.!?]+$/, '').trim();
+    const parsed = parseQuickTaskInput(cleanedBody);
+    const titleRaw = (parsed.title || cleanedBody).trim();
+    const title = titleRaw.charAt(0).toUpperCase() + titleRaw.slice(1);
+    const category = inferCategoryFromText(cleanedBody, parsed.category);
+    const dueDate = parsed.dueDate || (parsed.dueTime ? todayStr : todayStr);
 
-      case 'reschedule_overdue': {
-        const targetDate = String(payload.targetDate || todayStr);
-        const isDemoMode = Boolean(actions.settings?.isDemoMode);
-        const overdue = actions.tasks.filter(
-          (t) =>
-            !t.deletedAt &&
-            (isDemoMode || t.isDemo !== true) &&
-            !t.isCompleted &&
-            !t.isArchived &&
-            t.dueDate &&
-            t.dueDate < todayStr
-        );
-        for (const t of overdue) {
-          await actions.rescheduleTask(t.id, targetDate);
-        }
-        return {
-          ok: true,
-          message: `Moved ${overdue.length} overdue task${overdue.length === 1 ? '' : 's'} to ${targetDate}.`,
-        };
-      }
+    return {
+      content: `### Ready to Schedule Task\nI prepared **${title}** from your command:\n- **When**: ${dueDate}${parsed.dueTime ? ` at ${parsed.dueTime}` : ''}\n- **Priority**: ${parsed.priority}\n- **Category**: ${category}\n\nConfirm below to add it directly to your Life OS Tasks.`,
+      suggestedViews: [{ viewId: 'tasks', label: 'Open Tasks' }],
+      pendingAction: {
+        id: uuidv4(),
+        type: 'create_task',
+        title,
+        dueDate,
+        dueTime: parsed.dueTime,
+        priority: parsed.priority,
+        category,
+        status: 'pending',
+      },
+    };
+  }
 
-      case 'create_goal': {
-        const title = String(payload.title || '').trim();
-        if (!title) return { ok: false, message: 'Goal title was empty.' };
-        const priority: Priority =
-          payload.priority === 'critical' ||
-          payload.priority === 'high' ||
-          payload.priority === 'medium' ||
-          payload.priority === 'low'
-            ? payload.priority
-            : 'high';
-        const goal = await actions.addGoal({
-          title,
-          priority,
-          category: String(payload.category || 'Personal') as any,
-          targetDate: payload.targetDate || payload.deadline ? String(payload.targetDate || payload.deadline) : undefined,
-        });
-        return { ok: true, message: `Created goal "${goal.title}".` };
-      }
+  // 2. Add / Set Goal
+  const addGoalMatch = trimmed.match(
+    /^(?:please\s+)?(?:add|create|set|start)\s+(?:a\s+)?(?:new\s+)?goal\s*(?:to|for|:)?\s+(.+)$/i
+  );
+  if (addGoalMatch && addGoalMatch[1]) {
+    const cleanedBody = addGoalMatch[1].replace(/[.!?]+$/, '').trim();
+    const parsed = parseQuickTaskInput(cleanedBody);
+    const title = parsed.title.charAt(0).toUpperCase() + parsed.title.slice(1);
+    const category = inferCategoryFromText(cleanedBody, parsed.category);
+    return {
+      content: `### Ready to Establish Goal\nI drafted goal **${title}** (${category}, ${parsed.priority} priority).\n\nConfirm below to save it into Life OS Goals.`,
+      suggestedViews: [{ viewId: 'goals', label: 'Open Goals' }],
+      pendingAction: {
+        id: uuidv4(),
+        type: 'create_goal',
+        title,
+        priority: parsed.priority,
+        category,
+        targetDate: parsed.dueDate,
+        status: 'pending',
+      },
+    };
+  }
 
-      case 'create_habit': {
-        const name = String(payload.name || '').trim();
-        if (!name) return { ok: false, message: 'Habit name was empty.' };
-        const habit = await actions.addHabit({
-          name,
-          category: String(payload.category || 'Personal'),
-        });
-        return { ok: true, message: `Started habit "${habit.name}".` };
-      }
+  // 3. Complete / Finish existing task
+  const completeMatch = trimmed.match(
+    /^(?:mark|complete|finish|check\s+off)\s+(?:task\s+)?["']?(.+?)["']?(?:\s+as\s+(?:done|complete|completed))?[.!?]*$/i
+  );
+  if (completeMatch && completeMatch[1] && !/habit/i.test(trimmed)) {
+    const needle = completeMatch[1].trim().toLowerCase();
+    const candidate = state.tasks.find(
+      (t) => !t.isCompleted && (t.title.toLowerCase() === needle || t.title.toLowerCase().includes(needle))
+    );
+    if (candidate) {
+      return {
+        content: `### Confirm Task Completion\nFound open task **${candidate.title}**${candidate.dueDate ? ` (due ${candidate.dueDate})` : ''}.\n\nConfirm below to mark it completed.`,
+        suggestedViews: [{ viewId: 'tasks', label: 'Open Tasks' }],
+        pendingAction: {
+          id: uuidv4(),
+          type: 'complete_task',
+          taskId: candidate.id,
+          taskTitle: candidate.title,
+          status: 'pending',
+        },
+      };
+    }
+  }
 
-      case 'log_expense': {
-        const amount = Number(payload.amount);
-        const title = String(payload.title || '').trim() || 'Expense';
-        if (Number.isNaN(amount) || amount <= 0) {
-          return { ok: false, message: 'Expense amount must be positive.' };
-        }
-        await actions.addTransaction({
-          type: 'expense',
+  // 4. Toggle / Log Habit today
+  const habitMatch = trimmed.match(
+    /^(?:log|complete|check\s+off|mark|track)\s+habit\s+["']?(.+?)["']?[.!?]*$/i
+  );
+  if (habitMatch && habitMatch[1]) {
+    const needle = habitMatch[1].trim().toLowerCase();
+    const habit = state.habits.find(
+      (h) => !h.isArchived && (h.name.toLowerCase() === needle || h.name.toLowerCase().includes(needle))
+    );
+    if (habit) {
+      return {
+        content: `### Confirm Habit Check-In\nToggle **${habit.name}** for today (${todayStr})?`,
+        suggestedViews: [{ viewId: 'habits', label: 'Open Habits' }],
+        pendingAction: {
+          id: uuidv4(),
+          type: 'toggle_habit',
+          habitId: habit.id,
+          habitName: habit.name,
+          date: todayStr,
+          status: 'pending',
+        },
+      };
+    }
+  }
+
+  // 5. Log Expense (Finance)
+  const expenseMatch = trimmed.match(
+    /^(?:log|add|record|track)\s+(?:an?\s+)?expense\s+(?:of\s+)?(?:₹|rs\.?|inr|\$)?\s*(\d+(?:\.\d{1,2})?)\s*(?:for|on)?\s*(.*)$/i
+  );
+  if (expenseMatch && expenseMatch[1]) {
+    const amount = Number(expenseMatch[1]);
+    const desc = (expenseMatch[2] || 'General expense').replace(/[.!?]+$/, '').trim() || 'General expense';
+    if (Number.isFinite(amount) && amount > 0) {
+      const lowDesc = desc.toLowerCase();
+      const category = /coffee|food|lunch|dinner|snack|chai|meal|zomato|swiggy/.test(lowDesc)
+        ? 'Food'
+        : /book|course|tuition|exam|print/.test(lowDesc)
+        ? 'Education'
+        : /uber|bus|metro|train|fuel|auto/.test(lowDesc)
+        ? 'Transport'
+        : 'Personal';
+      return {
+        content: `### Confirm Expense Entry\nPrepared **${state.currency}${amount.toFixed(2)}** for **${desc}** (${category}) on ${todayStr}.\n\nConfirm below to record it in Finance.`,
+        suggestedViews: [{ viewId: 'finance', label: 'Open Finance' }],
+        pendingAction: {
+          id: uuidv4(),
+          type: 'create_transaction',
+          txType: 'expense',
           amount,
-          description: title,
-          category: String(payload.category || 'General'),
-          date: String(payload.date || todayStr),
-          paymentMethod: 'UPI',
-        });
-        return { ok: true, message: `Logged expense "${title}" (${amount}).` };
-      }
-
-      case 'save_note': {
-        const title = String(payload.title || '').trim() || `RIT Note (${todayStr})`;
-        const content = String(payload.content || '').trim();
-        await actions.saveNote({
-          title,
-          folder: String(payload.folder || 'RIT'),
-          content,
-          tags: ['rit'],
-        });
-        return { ok: true, message: `Saved note "${title}".` };
-      }
-
-      case 'save_memory': {
-        const content = String(payload.content || '').trim();
-        if (!content) return { ok: false, message: 'Memory content was empty.' };
-        await actions.saveRitMemory({
-          content,
-          category: (payload.category as any) || 'context',
-          source: 'user',
-          pinned: payload.pinned !== false,
-        });
-        return { ok: true, message: 'Saved to RIT Personal Memory.' };
-      }
-
-      case 'add_lifestyle_item': {
-        const title = String(payload.title || '').trim();
-        if (!title) return { ok: false, message: 'Lifestyle item title was empty.' };
-        const validCategories: LifestyleCategory[] = [
-          'travel',
-          'hobby',
-          'memory',
-          'relationship',
-          'experience',
-        ];
-        const category = validCategories.includes(payload.category)
-          ? (payload.category as LifestyleCategory)
-          : 'experience';
-        await actions.saveLifestyleItem({
-          title,
+          description: desc.charAt(0).toUpperCase() + desc.slice(1),
           category,
-          status: payload.status === 'completed' || payload.status === 'active' ? payload.status : 'planned',
-          date: payload.date ? String(payload.date) : todayStr,
-          notes: payload.notes ? String(payload.notes) : undefined,
-        });
-        return { ok: true, message: `Saved "${title}" in Lifestyle (${category}).` };
-      }
-
-      case 'start_focus': {
-        actions.setActiveView('focus');
-        return { ok: true, message: 'Opened Deep Focus workspace.' };
-      }
-
-      case 'navigate': {
-        const viewId = String(payload.viewId || 'dashboard');
-        actions.setActiveView(viewId);
-        return { ok: true, message: `Navigated to ${viewId}.` };
-      }
-
-      default:
-        return { ok: false, message: `Unsupported action type: ${type}` };
+          date: todayStr,
+          status: 'pending',
+        },
+      };
     }
-  } catch (err) {
-    return {
-      ok: false,
-      message: err instanceof Error ? err.message : 'Action execution failed.',
-    };
   }
+
+  return null;
 }
 
-export function generateLocalRitReply(
+export function generateRitLocalResponse(
   query: string,
-  ctx: RitContextSummary
-): Omit<AssistantMessage, 'id' | 'timestamp'> {
+  rawState: RitWorkspaceState
+): RitLocalReply {
+  const state = sanitizeRitState(rawState);
+  const actionIntent = detectRitActionIntent(query, state);
+  if (actionIntent) return actionIntent;
+
+  const snap = buildRitMetricsSnapshot(state);
   const q = query.toLowerCase();
-  const proposedActions = detectRitActionProposals(query, ctx);
+  const priorityWeight: Record<Priority, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 
-  // If user gave an explicit creation command, acknowledge clearly without pretending it already ran
-  if (
-    proposedActions.some(
-      (p) =>
-        p.type === 'create_task' ||
-        p.type === 'create_goal' ||
-        p.type === 'create_habit' ||
-        p.type === 'log_expense' ||
-        p.type === 'save_memory' ||
-        p.type === 'add_lifestyle_item'
-    ) &&
-    !q.includes('plan') &&
-    !q.includes('summary')
-  ) {
-    const primary = proposedActions[0];
+  // 1. Overdue tasks
+  if (q.includes('overdue') || q.includes('late') || q.includes('missed tasks')) {
+    const sorted = snap.overdueTasks
+      .slice()
+      .sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''));
+
+    let response = `### Overdue Task Audit (${sorted.length})\n\n`;
+    if (sorted.length === 0) {
+      response += `> [!TIP] Clear Horizon — You have **0 overdue tasks** right now. Everything open is either scheduled for today or upcoming.`;
+    } else {
+      response += `> [!WARNING] **${sorted.length} task(s)** passed their due date and need triage or rescheduling:\n`;
+      sorted.slice(0, 12).forEach((t) => {
+        response += `- **${t.title}** — due ${t.dueDate || 'earlier'} [${t.priority.toUpperCase()}] (${t.category})\n`;
+      });
+      response += `\n#### Suggested Next Steps\n- Complete or reschedule the top 1–2 overdue items first before taking new tasks.\n- Ask me *"Mark <task name> as done"* to close one quickly.`;
+    }
     return {
-      role: 'assistant',
-      provider: 'local',
-      content: `Ready to execute: ${primary.label}. Review the action below and click Run Action to commit it to your local Life OS database.`,
-      proposedActions,
+      content: response,
+      suggestedViews: [
+        { viewId: 'tasks', label: 'Review Tasks' },
+        { viewId: 'dashboard', label: 'Today View' },
+      ],
     };
   }
 
-  if (!ctx.hasAnyData) {
+  // 2. Plan my day
+  if (q.includes('plan') && (q.includes('day') || q.includes('today') || q.includes('schedule'))) {
+    const todayClasses = state.timetableSlots
+      .filter((slot) => {
+        const jsDay = new Date().getDay();
+        const isoDay = jsDay === 0 ? 7 : jsDay;
+        return slot.dayOfWeek === isoDay;
+      })
+      .sort((a, b) => a.startTime.localeCompare(b.startTime));
+
+    let response = `### Daily Rhythm Plan (${snap.todayStr})\n\n`;
+
+    if (snap.overdueTasks.length > 0) {
+      response += `> [!WARNING] **${snap.overdueTasks.length} Overdue Task(s)** need triage first:\n`;
+      snap.overdueTasks.slice(0, 4).forEach((t) => {
+        response += `- **${t.title}** [${t.priority.toUpperCase()}]\n`;
+      });
+      response += `\n`;
+    }
+
+    response += `#### Scheduled Focus Tasks (${snap.todayTasks.length})\n`;
+    if (snap.todayTasks.length === 0) {
+      const nextBacklog = snap.pendingTasks
+        .slice()
+        .sort((a, b) => priorityWeight[a.priority] - priorityWeight[b.priority])
+        .slice(0, 3);
+      if (nextBacklog.length > 0) {
+        response += `*No tasks pinned specifically to today — pull one top open item:*\n`;
+        nextBacklog.forEach((t) => {
+          response += `- [ ] **${t.title}** [${t.priority.toUpperCase()}]\n`;
+        });
+      } else {
+        response += `*All tasks are clear for today. Consider advancing a goal milestone.*\n`;
+      }
+    } else {
+      snap.todayTasks
+        .slice()
+        .sort((a, b) => priorityWeight[a.priority] - priorityWeight[b.priority])
+        .forEach((t) => {
+          response += `- [ ] **${t.title}** — ${t.dueTime ? `${t.dueTime}` : 'Flexible'} [${t.priority.toUpperCase()}]\n`;
+        });
+    }
+
+    if (todayClasses.length > 0) {
+      response += `\n#### Classes Today\n`;
+      todayClasses.forEach((c) => {
+        response += `- **${c.startTime}–${c.endTime}**: ${c.subjectName || c.courseCode || 'Class'} (${c.room})\n`;
+      });
+    }
+
+    response += `\n#### Habits in Rhythm (${snap.habitsDoneToday}/${snap.habitsToday.length})\n`;
+    if (snap.habitsToday.length === 0) {
+      response += `*No habits scheduled for today.*\n`;
+    } else {
+      snap.habitsToday.forEach((h) => {
+        const done = state.habitEntries.some(
+          (e) => e.habitId === h.id && e.date === snap.todayStr && e.completed
+        );
+        response += `- ${done ? 'Done' : 'Pending'}: **${h.name}** (${h.streak}d streak)\n`;
+      });
+    }
+
+    response += `\n> [!TIP] Protect one uninterrupted 60–90 minute deep work block around your top academic or goal task before context-switching.`;
     return {
-      role: 'assistant',
-      provider: 'local',
-      content:
-        `Your Life OS workspace is currently a clean slate, ${ctx.userName}. No tasks, habits, goals, courses, transactions, or lifestyle items are recorded yet. Start by adding one real task below, or open Goals, Academics, Finance, or Lifestyle from the navigation bar.`,
-      proposedActions,
+      content: response,
+      suggestedViews: [
+        { viewId: 'tasks', label: 'Open Tasks' },
+        { viewId: 'focus', label: 'Start Deep Focus' },
+        { viewId: 'habits', label: 'Habits' },
+      ],
     };
   }
 
-  if (q.includes('plan') || q.includes('today') || q.includes('focus')) {
-    const topTasks = [...ctx.overdueTasks, ...ctx.todayTasks].slice(0, 5);
-    const pendingHabits = ctx.pendingHabitsToday.slice(0, 4);
-    const urgentDeadlines = [
-      ...ctx.upcomingAssignments.map((a) => `${a.title} (due ${a.dueDate})`),
-      ...ctx.upcomingExams.map((e) => `${e.title} (exam ${e.examDate})`),
-    ].slice(0, 3);
+  // 3. What should I prioritize today?
+  if (q.includes('priorit') || q.includes('focus today') || q.includes('most important right now')) {
+    let response = `### Priority Order for Today\n\n`;
+    const criticalTasks = snap.pendingTasks
+      .slice()
+      .sort((a, b) => priorityWeight[a.priority] - priorityWeight[b.priority])
+      .slice(0, 4);
 
-    const lines: string[] = [
-      `Daily Rhythm Briefing for ${ctx.todayStr}:`,
-      `• Priority queue: ${topTasks.length > 0 ? topTasks.map((t) => `${t.title} [${t.priority}]`).join('; ') : 'No overdue or due-today tasks.'}`,
-      `• Habits left today: ${pendingHabits.length > 0 ? pendingHabits.map((h) => h.name).join(', ') : ctx.habits.length > 0 ? 'All tracked habits completed today.' : 'No habits configured.'}`,
-      `• Active goals: ${ctx.criticalGoals.length > 0 ? ctx.criticalGoals.map((g) => `${g.title} (${g.progress}%)`).join('; ') : `${ctx.activeGoals.length} active goal(s).`}`,
-    ];
-    if (urgentDeadlines.length > 0) {
-      lines.push(`• Upcoming academic commitments: ${urgentDeadlines.join('; ')}`);
+    if (snap.overdueTasks.length > 0 || snap.attendanceWarnings.length > 0 || snap.upcomingExams.length > 0) {
+      response += `> [!WARNING] High-leverage items driving today's urgency:\n`;
+      if (snap.overdueTasks.length > 0) {
+        response += `- Clear **${snap.overdueTasks.length} overdue task(s)** starting with **${snap.overdueTasks[0].title}**.\n`;
+      }
+      if (snap.attendanceWarnings.length > 0) {
+        const w = snap.attendanceWarnings[0];
+        response += `- Protect **${w.subject}** attendance (${w.pct}% vs ${w.target}% target).\n`;
+      }
+      if (snap.upcomingExams.length > 0) {
+        const ex = snap.upcomingExams[0];
+        response += `- Advance **${ex.title}** revision (on ${ex.examDate}, ${ex.syllabusCoveragePercentage}% covered).\n`;
+      }
+      response += `\n`;
     }
-    if (ctx.memories.length > 0) {
-      lines.push(`• Active personal context remembered: ${ctx.memories.slice(0, 2).map((m) => m.content).join(' | ')}`);
+
+    response += `#### Top Ranked Actions\n`;
+    if (criticalTasks.length === 0 && snap.pendingAssignments.length === 0) {
+      response += `- Workspace queue is calm — dedicate today to deep study, a goal milestone, or recovery.\n`;
+    } else {
+      criticalTasks.forEach((t, idx) => {
+        response += `- **#${idx + 1} ${t.title}** [${t.priority.toUpperCase()}]${t.dueDate ? ` • Due ${t.dueDate}` : ''}\n`;
+      });
+      snap.pendingAssignments.slice(0, 2).forEach((a) => {
+        response += `- **Assignment**: ${a.title} (due ${a.dueDate})\n`;
+      });
     }
 
     return {
-      role: 'assistant',
-      provider: 'local',
-      content: lines.join('\n'),
-      actionCard: {
-        type: 'plan_day',
-        data: {
-          tasksCount: topTasks.length,
-          habitsPending: pendingHabits.length,
-          deadlinesCount: urgentDeadlines.length,
-        },
-      },
-      proposedActions,
+      content: response,
+      suggestedViews: [
+        { viewId: 'focus', label: 'Deep Focus' },
+        { viewId: 'tasks', label: 'Open Tasks' },
+        { viewId: 'goals', label: 'Open Goals' },
+      ],
     };
   }
 
-  if (q.includes('week') || q.includes('summary')) {
-    const lines = [
-      `Weekly Life OS Snapshot:`,
-      `• Tasks completed (last 7 days): ${ctx.completedLast7Days}`,
-      `• Open tasks remaining: ${ctx.openTasks.length} (${ctx.overdueTasks.length} overdue)`,
-      `• Habits: ${ctx.completedHabitsTodayCount}/${ctx.habits.length} done today`,
-      `• Workouts (last 7 days): ${ctx.weeklyWorkouts.length}`,
-      `• Monthly cashflow: Income ${ctx.currency}${ctx.monthlyIncome.toLocaleString()} | Spent ${ctx.currency}${ctx.monthlyExpense.toLocaleString()}`,
-      `• Career & Lifestyle: ${ctx.activeCareerProjects.length} active project(s), ${ctx.lifestyleItems.length} lifestyle record(s)`,
-    ];
-    return {
-      role: 'assistant',
-      provider: 'local',
-      content: lines.join('\n'),
-      actionCard: {
-        type: 'weekly_summary',
-        data: {
-          completedLast7Days: ctx.completedLast7Days,
-          weeklyWorkouts: ctx.weeklyWorkouts.length,
-          openTasks: ctx.openTasks.length,
-        },
-      },
-      proposedActions,
-    };
-  }
+  // 4. Summarize my week
+  if (q.includes('week') && (q.includes('summar') || q.includes('review') || q.includes('recap'))) {
+    const weekCutoffStr = toLocalDateString(new Date(Date.now() - 6 * 86400000));
+    const weekHabitCheckins = state.habitEntries.filter(
+      (e) => e.date >= weekCutoffStr && e.completed
+    ).length;
+    const weekSpend = state.financeTransactions
+      .filter((t) => t.type === 'expense' && t.date >= weekCutoffStr)
+      .reduce((sum, t) => sum + t.amount, 0);
+    const totalVolumeKg = snap.workoutsThisWeek.reduce((sum, w) => sum + (w.totalVolumeKg || 0), 0);
 
-  if (q.includes('goal') || q.includes('priorit')) {
-    const sorted = [...ctx.activeGoals].sort((a, b) => {
-      const rank: Record<Priority, number> = { critical: 4, high: 3, medium: 2, low: 1 };
-      return (rank[b.priority] || 0) - (rank[a.priority] || 0);
-    });
-    const content =
-      sorted.length > 0
-        ? `Top Active Goals:\n${sorted
-            .slice(0, 6)
-            .map(
-              (g, idx) =>
-                `${idx + 1}. ${g.title}: ${g.progress}% (${g.priority}${g.targetDate ? `, target ${g.targetDate}` : ''})`
-            )
-            .join('\n')}`
-        : 'You currently have no active non-archived goals.';
-    return {
-      role: 'assistant',
-      provider: 'local',
-      content,
-      actionCard: { type: 'prioritize_goals', data: { count: sorted.length } },
-      proposedActions,
-    };
-  }
+    let response = `### 7-Day Rhythm Summary\n\n`;
+    response += `- **Tasks**: ${snap.completedThisWeekCount} completed this week • ${snap.pendingTasks.length} remaining (${snap.overdueTasks.length} overdue)\n`;
+    response += `- **Habits**: ${weekHabitCheckins} check-ins over the past 7 days (${snap.habitAdherence14d}% 14-day adherence)\n`;
+    response += `- **Gym & Fitness**: ${snap.workoutsThisWeek.length} session(s) logged (${totalVolumeKg.toLocaleString('en-IN')} kg volume)\n`;
+    response += `- **Finance (7d spend)**: ${state.currency}${weekSpend.toLocaleString('en-IN')}\n`;
+    response += `- **Academics**: ${snap.pendingAssignments.length} pending assignments • ${snap.upcomingExams.length} upcoming exams\n\n`;
 
-  if (q.includes('behind') || q.includes('neglect') || q.includes('miss') || q.includes('audit')) {
-    const gaps: string[] = [];
-    if (ctx.overdueTasks.length > 0) {
-      gaps.push(`${ctx.overdueTasks.length} overdue task(s): ${ctx.overdueTasks.slice(0, 4).map((t) => t.title).join(', ')}`);
+    if (state.eveningReviews.length > 0) {
+      const latest = state.eveningReviews.slice().sort((a, b) => b.date.localeCompare(a.date))[0];
+      response += `#### Latest Reflection (${latest.date})\n- Rating: **${latest.rating}/5**${latest.reflection ? ` — *${latest.reflection.slice(0, 120)}*` : ''}\n`;
     }
-    if (ctx.pendingHabitsToday.length > 0) {
-      gaps.push(`${ctx.pendingHabitsToday.length} habit(s) waiting today: ${ctx.pendingHabitsToday.slice(0, 4).map((h) => h.name).join(', ')}`);
-    }
-    if (ctx.atRiskSubjects.length > 0) {
-      gaps.push(
-        `Attendance below target in ${ctx.atRiskSubjects.map((s) => `${s.code} (${s.pct}% vs ${s.target}%)`).join(', ')}`
-      );
-    }
-    if (ctx.upcomingAssignments.length > 0) {
-      gaps.push(`${ctx.upcomingAssignments.length} open assignment(s) due within 14 days`);
-    }
-    const content =
-      gaps.length > 0
-        ? `Neglected & Urgent Signals:\n${gaps.map((g) => `• ${g}`).join('\n')}`
-        : 'No overdue tasks, missed attendance targets, or uncompleted habits are flagged right now.';
 
     return {
-      role: 'assistant',
-      provider: 'local',
-      content,
-      actionCard: {
-        type: 'behind_alert',
-        data: {
-          overdueCount: ctx.overdueTasks.length,
-          atRiskSubjects: ctx.atRiskSubjects.length,
-          pendingHabits: ctx.pendingHabitsToday.length,
-        },
-      },
-      proposedActions,
+      content: response,
+      suggestedViews: [
+        { viewId: 'analytics', label: 'Open Analytics' },
+        { viewId: 'review', label: 'Evening Review' },
+      ],
     };
   }
 
+  // 5. Upcoming goals
+  if (q.includes('goal') || q.includes('milestone')) {
+    const activeGoals = state.goals
+      .filter((g) => !g.isArchived)
+      .slice()
+      .sort((a, b) => {
+        if (a.targetDate && b.targetDate) return a.targetDate.localeCompare(b.targetDate);
+        if (a.targetDate) return -1;
+        if (b.targetDate) return 1;
+        return priorityWeight[a.priority] - priorityWeight[b.priority];
+      });
+
+    let response = `### Active & Upcoming Goals (${activeGoals.length})\n\n`;
+    if (activeGoals.length === 0) {
+      response += `No active goals yet. Try telling me *"Create a goal to finish DSA Sheet"* or open Goals to add one.`;
+    } else {
+      activeGoals.slice(0, 6).forEach((g) => {
+        const nextMs = g.milestones.find((m) => !m.isCompleted);
+        response += `#### ${g.title} [${g.priority.toUpperCase()} • ${g.progress}%]\n`;
+        response += `- **Area**: ${g.category} • **Target**: ${g.targetDate || 'Ongoing'}\n`;
+        if (nextMs) {
+          response += `- **Next Milestone**: ${nextMs.title}\n`;
+        }
+        response += `\n`;
+      });
+    }
+    return {
+      content: response,
+      suggestedViews: [{ viewId: 'goals', label: 'Open Goals' }],
+    };
+  }
+
+  // 6. Monthly consistency
+  if (q.includes('consistent') || q.includes('consistency') || q.includes('streak') || q.includes('month')) {
+    const activeHabits = state.habits.filter((h) => !h.isArchived);
+    const monthPrefix = snap.todayStr.substring(0, 7);
+    const monthWorkouts = state.workoutSessions.filter((w) => w.date.startsWith(monthPrefix)).length;
+    const monthReviews = state.eveningReviews.filter((r) => r.date.startsWith(monthPrefix)).length;
+
+    let response = `### Monthly Consistency Check (${monthPrefix})\n\n`;
+    response += `- **30-Day Habit Consistency**: **${snap.monthlyConsistencyPct}%** (${snap.habitAdherence14d}% over the past 14 days)\n`;
+    response += `- **Workouts This Month**: ${monthWorkouts} logged session(s)\n`;
+    response += `- **Evening Reflections**: ${monthReviews} logged this month\n\n`;
+
+    if (activeHabits.length > 0) {
+      response += `#### Habit Streaks\n`;
+      activeHabits
+        .slice()
+        .sort((a, b) => b.streak - a.streak)
+        .forEach((h) => {
+          response += `- **${h.name}**: ${h.streak}d current streak (best: ${h.longestStreak}d)\n`;
+        });
+    } else {
+      response += `*Add daily habits in the Habits module to start tracking streak momentum.*`;
+    }
+
+    return {
+      content: response,
+      suggestedViews: [
+        { viewId: 'habits', label: 'Open Habits' },
+        { viewId: 'fitness', label: 'Open Fitness' },
+      ],
+    };
+  }
+
+  // 7. Overview of productivity / analytics
+  if (q.includes('productivity') || q.includes('overview') || q.includes('status') || q.includes('score')) {
+    let response = `### Life OS Productivity Overview\n\n`;
+    response += `- **Composite Productivity Score**: **${snap.productivityScore}%**\n`;
+    response += `- **Tasks**: ${snap.taskCompletionRate}% overall completion • ${snap.pendingTasks.length} open (${snap.overdueTasks.length} overdue)\n`;
+    response += `- **Habits**: ${snap.habitAdherence14d}% (14-day) • ${snap.habitsDoneToday}/${snap.habitsToday.length} completed today\n`;
+    response += `- **Goals**: ${state.goals.filter((g) => !g.isArchived).length} active goals (${snap.avgGoalProgress}% average progress)\n`;
+    response += `- **Academics**: ${snap.overallAttendancePct}% attendance • ${snap.pendingAssignments.length} pending assignments\n`;
+    response += `- **Finance (${snap.todayStr.substring(0, 7)})**: Spend ${state.currency}${snap.monthlySpend.toLocaleString('en-IN')} • Income ${state.currency}${snap.monthlyIncome.toLocaleString('en-IN')}\n`;
+    response += `- **Fitness & Career**: ${state.workoutSessions.length} workouts • ${snap.activeApplications.length} career applications\n`;
+
+    return {
+      content: response,
+      suggestedViews: [
+        { viewId: 'analytics', label: 'Open Analytics' },
+        { viewId: 'universe', label: 'Knowledge Universe' },
+      ],
+    };
+  }
+
+  // 8. Falling behind / friction
+  if (q.includes('falling behind') || q.includes('neglected') || q.includes('behind')) {
+    const missedHabits = state.habits.filter((h) => !h.isArchived && h.streak === 0);
+    let response = `### Friction & Bottleneck Audit\n\n`;
+    if (snap.overdueTasks.length === 0 && snap.attendanceWarnings.length === 0 && missedHabits.length === 0) {
+      response += `> [!TIP] Everything is aligned right now — 0 overdue tasks, target academic attendance is met, and active habits maintain streaks.`;
+    } else {
+      if (snap.overdueTasks.length > 0) {
+        response += `#### Overdue Action Items (${snap.overdueTasks.length})\n`;
+        snap.overdueTasks.slice(0, 5).forEach((t) => {
+          response += `- **${t.title}** (was due ${t.dueDate || 'earlier'})\n`;
+        });
+        response += `\n`;
+      }
+      if (snap.attendanceWarnings.length > 0) {
+        response += `#### Academic Attendance Danger Zone\n`;
+        snap.attendanceWarnings.forEach((w) => {
+          response += `- **${w.subject}**: ${w.pct}% (target ${w.target}%)\n`;
+        });
+        response += `\n`;
+      }
+      if (missedHabits.length > 0) {
+        response += `#### Reset Habits (2-Minute Version Today)\n`;
+        missedHabits.slice(0, 5).forEach((h) => {
+          response += `- **${h.name}**: streak currently at 0 days\n`;
+        });
+      }
+    }
+    return {
+      content: response,
+      suggestedViews: [
+        { viewId: 'tasks', label: 'Open Tasks' },
+        { viewId: 'academics', label: 'Open Academics' },
+      ],
+    };
+  }
+
+  // 9. Finance
   if (q.includes('spend') || q.includes('finance') || q.includes('budget') || q.includes('money')) {
-    const net = ctx.monthlyIncome - ctx.monthlyExpense;
-    const catText =
-      ctx.topExpenseCategories.length > 0
-        ? ctx.topExpenseCategories
-            .map((c) => `${c.category}: ${ctx.currency}${c.amount.toLocaleString()}`)
-            .join(', ')
-        : 'No expenses logged this month.';
-    const content = [
-      `Monthly Finance Summary (${ctx.todayStr.slice(0, 7)}):`,
-      `• Income: ${ctx.currency}${ctx.monthlyIncome.toLocaleString()}`,
-      `• Expenses: ${ctx.currency}${ctx.monthlyExpense.toLocaleString()}`,
-      `• Net Cashflow: ${ctx.currency}${net.toLocaleString()}`,
-      `• Breakdown: ${catText}`,
-    ].join('\n');
+    const net = snap.monthlyIncome - snap.monthlySpend;
+    let response = `### Monthly Financial Snapshot (${snap.todayStr.substring(0, 7)})\n\n`;
+    response += `- **Total Inflow**: ${state.currency}${snap.monthlyIncome.toLocaleString('en-IN')}\n`;
+    response += `- **Total Outflow**: ${state.currency}${snap.monthlySpend.toLocaleString('en-IN')}\n`;
+    response += `- **Net Cashflow**: ${net >= 0 ? '+' : '-'}${state.currency}${Math.abs(net).toLocaleString('en-IN')} (${snap.savingsRatePct}% savings rate)\n\n`;
+    if (snap.topExpenseCategories.length > 0) {
+      response += `#### Top Categories\n`;
+      snap.topExpenseCategories.slice(0, 4).forEach(([cat, amt]) => {
+        response += `- **${cat}**: ${state.currency}${amt.toLocaleString('en-IN')}\n`;
+      });
+    }
     return {
-      role: 'assistant',
-      provider: 'local',
-      content,
-      actionCard: {
-        type: 'spending_summary',
-        data: {
-          monthlyIncome: ctx.monthlyIncome,
-          monthlyExpense: ctx.monthlyExpense,
-          net,
-        },
-      },
-      proposedActions,
+      content: response,
+      suggestedViews: [{ viewId: 'finance', label: 'Open Finance' }],
     };
   }
 
-  if (q.includes('exam') || q.includes('study') || q.includes('academic') || q.includes('deadline')) {
-    const lines = [`Academic & Study Outlook:`];
-    if (ctx.upcomingExams.length > 0) {
-      lines.push(
-        `• Upcoming exams: ${ctx.upcomingExams.map((e) => `${e.title} (${e.examDate})`).join('; ')}`
-      );
+  // 10. Study plan / exams / academics
+  if (q.includes('study plan') || q.includes('exam') || q.includes('academic') || q.includes('attendance')) {
+    let response = `### Academic & Study Roadmap\n\n`;
+    response += `- **Overall Attendance**: ${snap.overallAttendancePct}%\n`;
+    response += `- **Pending Assignments**: ${snap.pendingAssignments.length}\n`;
+    response += `- **Upcoming Exams**: ${snap.upcomingExams.length}\n\n`;
+    if (snap.upcomingExams.length > 0) {
+      snap.upcomingExams.slice(0, 4).forEach((exam) => {
+        const daysLeft = Math.max(1, Math.ceil((new Date(exam.examDate).getTime() - Date.now()) / 86400000));
+        const sub = state.academicSubjects.find((s) => s.id === exam.subjectId);
+        response += `#### ${sub ? `${sub.code} ${sub.name}` : exam.title} (in ${daysLeft}d • ${exam.syllabusCoveragePercentage}% covered)\n`;
+        response += `- **Days 1–${Math.max(1, Math.floor(daysLeft * 0.4))}**: Clear core concepts & lecture notes.\n`;
+        response += `- **Days ${Math.floor(daysLeft * 0.4) + 1}–${Math.max(2, Math.floor(daysLeft * 0.8))}**: Practice assignments & past papers.\n`;
+        response += `- **Final 48h**: Timed recall & weak-area review.\n\n`;
+      });
     } else {
-      lines.push(`• Upcoming exams (next 21 days): None scheduled.`);
-    }
-    if (ctx.upcomingAssignments.length > 0) {
-      lines.push(
-        `• Assignments (next 14 days): ${ctx.upcomingAssignments.map((a) => `${a.title} (due ${a.dueDate})`).join('; ')}`
-      );
-    } else {
-      lines.push(`• Open assignments (next 14 days): None.`);
-    }
-    if (ctx.atRiskSubjects.length > 0) {
-      lines.push(
-        `• Attendance watch: ${ctx.atRiskSubjects.map((s) => `${s.code} at ${s.pct}% (target ${s.target}%)`).join(', ')}`
-      );
+      response += `*No exams scheduled yet. Add exams in Academics to build an automated countdown study plan.*`;
     }
     return {
-      role: 'assistant',
-      provider: 'local',
-      content: lines.join('\n'),
-      actionCard: {
-        type: 'study_plan',
-        data: {
-          examsCount: ctx.upcomingExams.length,
-          assignmentsCount: ctx.upcomingAssignments.length,
-        },
-      },
-      proposedActions,
+      content: response,
+      suggestedViews: [{ viewId: 'academics', label: 'Open Academics' }],
     };
   }
 
-  // Whole-life pulse fallback
+  // 11. Gym / Fitness or Career
+  if (q.includes('gym') || q.includes('workout') || q.includes('fitness')) {
+    let response = `### Fitness & Conditioning Rhythm\n\n`;
+    response += `- **Workouts This Week**: ${snap.workoutsThisWeek.length}\n`;
+    response += `- **Total Sessions Logged**: ${state.workoutSessions.length}\n`;
+    if (state.workoutSessions[0]) {
+      const latest = state.workoutSessions[0];
+      response += `- **Latest Session**: ${latest.title} (${latest.splitType}) on ${latest.date} — ${latest.durationMinutes} min\n`;
+    }
+    return {
+      content: response,
+      suggestedViews: [{ viewId: 'fitness', label: 'Open Fitness' }],
+    };
+  }
+
+  if (q.includes('career') || q.includes('interview') || q.includes('job') || q.includes('skill')) {
+    let response = `### Career & Portfolio Standing\n\n`;
+    response += `- **Projects**: ${state.careerProjects.length} tracked\n`;
+    response += `- **Applications**: ${snap.activeApplications.length} active (${snap.interviewApplications.length} in OA / Interview stage)\n`;
+    if (state.careerSkills.length > 0) {
+      response += `- **Core Skills**: ${state.careerSkills
+        .slice(0, 5)
+        .map((s) => `${s.name} (${s.proficiency}/${s.targetProficiency})`)
+        .join(', ')}\n`;
+    }
+    return {
+      content: response,
+      suggestedViews: [{ viewId: 'career', label: 'Open Career' }],
+    };
+  }
+
+  // Default calm overview
   return {
-    role: 'assistant',
-    provider: 'local',
-    content: [
-      `Life OS Rhythm Overview for ${ctx.todayStr}:`,
-      `• Today & Tasks: ${ctx.todayTasks.length} due today, ${ctx.overdueTasks.length} overdue, ${ctx.openTasks.length} total open.`,
-      `• Goals & Habits: ${ctx.activeGoals.length} active goal(s); ${ctx.completedHabitsTodayCount}/${ctx.habits.length} habits checked today.`,
-      `• Academics & Career: ${ctx.upcomingAssignments.length} upcoming assignment(s), ${ctx.upcomingExams.length} exam(s), ${ctx.activeCareerProjects.length} active project(s).`,
-      `• Finance & Fitness: ${ctx.currency}${ctx.monthlyExpense.toLocaleString()} spent this month; ${ctx.weeklyWorkouts.length} workout(s) in 7 days.`,
-      `• Lifestyle & Memory: ${ctx.lifestyleItems.length} lifestyle record(s) and ${ctx.memories.length} saved memory note(s).`,
-    ].join('\n'),
-    actionCard: {
-      type: 'life_rhythm',
-      data: {
-        openTasks: ctx.openTasks.length,
-        activeGoals: ctx.activeGoals.length,
-        lifestyleCount: ctx.lifestyleItems.length,
-      },
-    },
-    proposedActions,
+    content: `### RIT Workspace Rhythm\n\nEverything is connected to your live Life OS workspace:\n- **Productivity Index**: ${snap.productivityScore}%\n- **Tasks**: ${snap.pendingTasks.length} open (${snap.overdueTasks.length} overdue)\n- **Habits**: ${snap.habitsDoneToday}/${snap.habitsToday.length} today (${snap.monthlyConsistencyPct}% 30-day consistency)\n- **Goals**: ${state.goals.filter((g) => !g.isArchived).length} active\n\nTry *"Plan my day."*, *"What tasks are overdue?"*, *"Add a task to study DSA at 6 PM."*, or *"Give me an overview of my productivity."*`,
+    suggestedViews: [
+      { viewId: 'dashboard', label: 'Today View' },
+      { viewId: 'tasks', label: 'Tasks' },
+      { viewId: 'analytics', label: 'Analytics' },
+    ],
   };
-}
-
-function sanitizeProposals(raw: any): RitActionProposal[] {
-  if (!Array.isArray(raw)) return [];
-  const allowed: Set<RitActionType> = new Set([
-    'create_task',
-    'complete_task',
-    'reschedule_overdue',
-    'create_goal',
-    'create_habit',
-    'log_expense',
-    'save_note',
-    'save_memory',
-    'add_lifestyle_item',
-    'start_focus',
-    'navigate',
-  ]);
-  const results: RitActionProposal[] = [];
-  for (const item of raw.slice(0, 4)) {
-    if (!item || typeof item !== 'object') continue;
-    if (!allowed.has(item.type)) continue;
-    if (typeof item.label !== 'string' || !item.label.trim()) continue;
-    results.push({
-      id: uuidv4(),
-      type: item.type,
-      label: item.label.trim(),
-      description: typeof item.description === 'string' ? item.description.trim() : '',
-      payload: item.payload && typeof item.payload === 'object' ? item.payload : {},
-      status: 'proposed',
-    });
-  }
-  return results;
-}
-
-export async function askRitIntelligence(
-  query: string,
-  snapshot: RitStoreSnapshot
-): Promise<{
-  message: Omit<AssistantMessage, 'id' | 'timestamp'>;
-  geminiError?: string;
-}> {
-  const ctx = buildRitContext(snapshot);
-  const apiKey = snapshot.settings?.geminiApiKey?.trim();
-
-  if (!apiKey) {
-    return { message: generateLocalRitReply(query, ctx) };
-  }
-
-  const compactContext = {
-    todayStr: ctx.todayStr,
-    userName: ctx.userName,
-    currency: ctx.currency,
-    tasks: {
-      overdue: ctx.overdueTasks.slice(0, 8).map((t) => ({ id: t.id, title: t.title, dueDate: t.dueDate, priority: t.priority })),
-      today: ctx.todayTasks.slice(0, 8).map((t) => ({ id: t.id, title: t.title, priority: t.priority })),
-      openCount: ctx.openTasks.length,
-      completedLast7Days: ctx.completedLast7Days,
-    },
-    goals: ctx.activeGoals.slice(0, 8).map((g) => ({ title: g.title, progress: g.progress, priority: g.priority, targetDate: g.targetDate })),
-    habits: {
-      total: ctx.habits.length,
-      completedToday: ctx.completedHabitsTodayCount,
-      pendingToday: ctx.pendingHabitsToday.slice(0, 8).map((h) => h.name),
-    },
-    academics: {
-      atRiskSubjects: ctx.atRiskSubjects,
-      upcomingAssignments: ctx.upcomingAssignments.slice(0, 6).map((a) => ({ title: a.title, dueDate: a.dueDate })),
-      upcomingExams: ctx.upcomingExams.slice(0, 6).map((e) => ({ title: e.title, examDate: e.examDate })),
-    },
-    finance: {
-      monthlyIncome: ctx.monthlyIncome,
-      monthlyExpense: ctx.monthlyExpense,
-      topExpenseCategories: ctx.topExpenseCategories,
-    },
-    fitness: { weeklyWorkouts: ctx.weeklyWorkouts.length },
-    career: {
-      activeProjects: ctx.activeCareerProjects.slice(0, 5).map((p) => p.title),
-      openApplications: ctx.openApplications.length,
-    },
-    lifestyle: ctx.lifestyleItems.slice(0, 6).map((l) => ({ title: l.title, category: l.category, status: l.status, date: l.date })),
-    personalMemories: ctx.memories.slice(0, 10).map((m) => ({ category: m.category, content: m.content })),
-  };
-
-  const systemInstruction = [
-    'You are RIT, the central intelligence layer of LIFE OS ("Bring your life into rhythm").',
-    'Be calm, practical, concise, and grounded strictly in the JSON context provided.',
-    'NEVER invent tasks, numbers, dates, or events not present in the JSON context.',
-    'Do not reveal chain-of-thought or internal reasoning steps.',
-    'Respond with strict JSON only matching:',
-    '{"reply": "clear concise answer using bullet points if helpful", "proposals": [{"type": "create_task|reschedule_overdue|create_goal|create_habit|log_expense|save_memory|add_lifestyle_item|save_note|start_focus|navigate", "label": "short action title", "description": "what will change", "payload": {}}]}',
-    'Include proposals only when an actionable next step clearly matches the user request.',
-  ].join('\n');
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
-
-  try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-      apiKey
-    )}`;
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal: controller.signal,
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemInstruction }] },
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: `User Context JSON:\n${JSON.stringify(compactContext)}\n\nUser Request:\n${query}`,
-              },
-            ],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.35,
-          responseMimeType: 'application/json',
-        },
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error(`Gemini API returned HTTP ${response.status}`);
-    }
-
-    const json = await response.json();
-    const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText || typeof rawText !== 'string') {
-      throw new Error('Empty response returned by Gemini API');
-    }
-
-    let parsed: any = null;
-    try {
-      parsed = JSON.parse(rawText);
-    } catch {
-      parsed = { reply: rawText.trim(), proposals: [] };
-    }
-
-    const replyText =
-      typeof parsed?.reply === 'string' && parsed.reply.trim()
-        ? parsed.reply.trim()
-        : rawText.trim();
-
-    const proposals = sanitizeProposals(parsed?.proposals);
-    const localCard = generateLocalRitReply(query, ctx).actionCard;
-
-    return {
-      message: {
-        role: 'assistant',
-        provider: 'gemini',
-        content: replyText,
-        actionCard: localCard,
-        proposedActions:
-          proposals.length > 0 ? proposals : detectRitActionProposals(query, ctx),
-      },
-    };
-  } catch (err) {
-    const errMsg =
-      err instanceof Error ? err.message : 'Unable to reach Gemini API; switched to Local Intelligence.';
-    const fallback = generateLocalRitReply(query, ctx);
-    return {
-      geminiError: errMsg,
-      message: {
-        ...fallback,
-        content: `${fallback.content}\n\n[Gemini fallback note: ${errMsg}]`,
-      },
-    };
-  } finally {
-    clearTimeout(timer);
-  }
 }

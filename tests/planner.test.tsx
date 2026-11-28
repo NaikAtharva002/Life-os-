@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import PlannerPage from '../src/pages/PlannerPage';
 import useStore from '../src/store/useStore';
-import { todayLocal } from '../src/lib/dates';
+import { getEffectiveDate, toLocalDateString } from '../src/lib/dates';
 
 describe('Planner & Unified Calendar', () => {
   const initialState = useStore.getState();
@@ -12,8 +12,9 @@ describe('Planner & Unified Calendar', () => {
   });
 
   it('displays real tasks, timetable classes, and lifestyle events across Week, Day, Month, and Agenda modes', () => {
-    const todayStr = todayLocal(4);
-    const todayDow = new Date().getDay() === 0 ? 7 : new Date().getDay();
+    const effectiveToday = getEffectiveDate(new Date(), 4);
+    const todayStr = toLocalDateString(effectiveToday);
+    const todayDow = effectiveToday.getDay() === 0 ? 7 : effectiveToday.getDay();
 
     useStore.setState({
       settings: { ...initialState.settings, isDemoMode: false },

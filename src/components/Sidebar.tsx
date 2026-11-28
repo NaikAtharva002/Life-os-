@@ -22,7 +22,7 @@ import {
   Palette,
   Monitor,
   Orbit,
-  Sparkles,
+  Bot,
   Heart,
   CalendarDays,
   type LucideIcon,
@@ -103,7 +103,6 @@ export default function Sidebar({
   ];
 
   const cadenceItems: NavItem[] = [
-    { id: 'assistant', label: 'RIT Agent', icon: Sparkles },
     { id: 'obsidian', label: 'Journal & Notes', icon: FileText },
     { id: 'analytics', label: 'Analytics', icon: BarChart3 },
     { id: 'focus', label: 'Deep Focus', icon: Compass },
@@ -119,6 +118,8 @@ export default function Sidebar({
     { id: 'career', label: 'Career', icon: Briefcase },
     { id: 'lifestyle', label: 'Lifestyle', icon: Heart },
   ];
+
+  const isRitActive = activeView === 'assistant';
 
   const handleNavigate = (viewId: string) => {
     setActiveView(viewId);
@@ -251,6 +252,30 @@ export default function Sidebar({
 
         {/* Navigation Links */}
         <nav className="sidebar-nav">
+          {/* Dedicated RIT AI Agent Entry */}
+          <div style={{ marginBottom: collapsed ? '6px' : '4px' }}>
+            <button
+              type="button"
+              onClick={() => handleNavigate('assistant')}
+              className={`sidebar-nav-item sidebar-nav-item-rit ${isRitActive ? 'active' : ''}`}
+              title={collapsed ? 'RIT — AI Companion' : undefined}
+              aria-label="RIT"
+              aria-current={isRitActive ? 'page' : undefined}
+            >
+              <span className="sidebar-rit-icon-wrap" aria-hidden="true">
+                <Bot size={16} strokeWidth={isRitActive ? 2.2 : 1.9} />
+              </span>
+              {!collapsed && (
+                <>
+                  <span style={{ flex: 1, fontWeight: 700, letterSpacing: '-0.01em' }}>
+                    RIT
+                  </span>
+                  <span className="sidebar-rit-badge">AI</span>
+                </>
+              )}
+            </button>
+          </div>
+
           {!collapsed && <div className="sidebar-section-label">Command</div>}
           {primaryLoop.map(renderNavItem)}
 

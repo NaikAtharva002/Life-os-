@@ -2,7 +2,7 @@ name: LIFE OS Multi-Technology CI Pipeline
 
 on:
   push:
-    branches: [ main, develop, feature/**, integration/**, fix/** ]
+    branches: [ main, develop, feature/**, integration/**, fix/**, repair/** ]
   pull_request:
     branches: [ main, develop ]
 
@@ -14,6 +14,9 @@ permissions:
   contents: read
 
 jobs:
+  # -------------------------------------------------------------
+  # Job 1: TypeScript Lint, Build & Vitest Test Suite
+  # -------------------------------------------------------------
   frontend-build:
     name: Frontend Quality (ESLint / TypeScript / Vite / Vitest)
     runs-on: ubuntu-latest
@@ -25,7 +28,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+          cache: 'npm'
 
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
@@ -36,9 +39,15 @@ jobs:
       - name: TypeScript Compile & Vite Production Build
         run: npm run build
 
+      - name: API TypeScript Check
+        run: npm run typecheck:api
+
       - name: Run Unit & Integration Tests
         run: npx vitest run --pool=threads --maxWorkers=1 --no-isolate
 
+  # -------------------------------------------------------------
+  # Job 2: Python AI Engine Prototype Tests (labs/)
+  # -------------------------------------------------------------
   python-ai-engine-tests:
     name: Labs Python AI Engine (FastAPI / Pydantic / Pytest)
     runs-on: ubuntu-latest
@@ -50,7 +59,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: pip
+          cache: 'pip'
 
       - name: Install Python dependencies
         working-directory: labs/ai_engine
@@ -66,6 +75,9 @@ jobs:
         working-directory: labs/ai_engine
         run: pytest -v
 
+  # -------------------------------------------------------------
+  # Job 3: Rust & Tauri Prototype Check (labs/)
+  # -------------------------------------------------------------
   rust-tauri-check:
     name: Labs Rust Desktop Shell (Tauri 2 / Cargo)
     runs-on: ubuntu-latest
@@ -77,7 +89,7 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+          cache: 'npm'
 
       - name: Install frontend dependencies
         run: npm ci --legacy-peer-deps

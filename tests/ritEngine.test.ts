@@ -1,43 +1,34 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import {
-  buildRitContext,
-  detectRitActionProposals,
-  executeRitProposal,
-  generateLocalRitReply,
-  askRitIntelligence,
-  type RitStoreSnapshot,
-  type RitActionExecutor,
+  buildRitMetricsSnapshot,
+  buildRitWorkspaceContext,
+  detectRitActionIntent,
+  generateRitLocalResponse,
+  type RitWorkspaceState,
 } from '../src/lib/ritEngine';
 import { todayLocal } from '../src/lib/dates';
-import type { AppSettings, Task } from '../src/types';
 
-const baseSettings: AppSettings = {
-  theme: 'dark',
-  userName: 'Atharva',
-  currencySymbol: '₹',
-  dayStartHour: 4,
-  reminder: { enabled: false, time: '21:30', timezone: 'Asia/Kolkata' },
-  onboardingCompleted: true,
-  selectedLifeAreas: ['tasks', 'goals', 'habits', 'academics', 'finance', 'lifestyle'],
-  isDemoMode: false,
-};
-
-function makeEmptySnapshot(overrides: Partial<RitStoreSnapshot> = {}): RitStoreSnapshot {
+function makeEmptyState(overrides: Partial<RitWorkspaceState> = {}): RitWorkspaceState {
   return {
-    settings: { ...baseSettings },
+    userName: 'Atharva',
+    currency: '₹',
+    isDemoMode: false,
     tasks: [],
     goals: [],
     habits: [],
     habitEntries: [],
     financeTransactions: [],
     financeBudgets: [],
+    workoutSessions: [],
+    fitnessGoals: [],
     academicSubjects: [],
     academicAssignments: [],
     academicExams: [],
-    workoutSessions: [],
+    timetableSlots: [],
     careerProjects: [],
     careerApplications: [],
-    obsidianNotes: [],
+    careerSkills: [],
+    eveningReviews: [],
     lifestyleItems: [],
     ritMemories: [],
     ...overrides,
@@ -45,19 +36,13 @@ function makeEmptySnapshot(overrides: Partial<RitStoreSnapshot> = {}): RitStoreS
 }
 
 describe('RIT Intelligence Engine', () => {
-  const originalFetch = globalThis.fetch;
-
   beforeEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  afterEach(() => {
-    globalThis.fetch = originalFetch;
+    // clean deterministic runs
   });
 
   it('isolates demo records when isDemoMode is false', () => {
-    const todayStr = todayLocal(4);
-    const snap = makeEmptySnapshot({
+    const todayStr = todayLocal();
+    const state = makeEmptyState({
       tasks: [
         {
           id: 'demo-1',
@@ -90,156 +75,37 @@ describe('RIT Intelligence Engine', () => {
       ],
     });
 
-    const ctx = buildRitContext(snap);
-    expect(ctx.todayTasks).toHaveLength(1);
-    expect(ctx.todayTasks[0].title).toBe('Real user task');
+    const snap = buildRitMetricsSnapshot(state);
+    expect(snap.todayTasks).toHaveLength(1);
+    expect(snap.todayTasks[0].title).toBe('Real user task');
   });
 
-  it('gives an honest clean-slate briefing when a new user has zero data', () => {
-    const ctx = buildRitContext(makeEmptySnapshot());
-    expect(ctx.hasAnyData).toBe(false);
-    const reply = generateLocalRitReply('Plan my day', ctx);
-    expect(reply.provider).toBe('local');
-    expect(reply.content.toLowerCase()).toContain('clean slate');
-    expect(reply.proposedActions?.some((p) => p.type === 'create_task')).toBe(true);
+  it('gives honest zero metrics on clean-slate workspace without fabricated numbers', () => {
+    const snap = buildRitMetricsSnapshot(makeEmptyState());
+    const ctx = buildRitWorkspaceContext(makeEmptyState(), snap);
+
+    expect(ctx.pendingTasksCount).toBe(0);
+    expect(ctx.productivityScore).toBe(0);
+    expect(ctx.monthlySpendFormatted).toBe('₹0');
+
+    const reply = generateRitLocalResponse('Plan my day.', makeEmptyState());
+    expect(reply.content).toContain('Daily Rhythm Plan');
   });
 
-  it('detects and executes real task, memory, and lifestyle proposals', async () => {
-    const todayStr = todayLocal(4);
-    const addedTasks: Task[] = [];
-    const savedMemories: string[] = [];
-    const savedLifestyle: string[] = [];
+  it('prepares confirmation-gated create_task, create_goal, and create_transaction actions without mutating directly', () => {
+    const state = makeEmptyState();
 
-    const executors: RitActionExecutor = {
-      quickAddTask: async (title, priority = 'medium', dueDate = todayStr, category = 'Personal') => {
-        const task: Task = {
-          id: 't-new',
-          title,
-          priority,
-          dueDate,
-          category,
-          status: 'todo',
-          isCompleted: false,
-          isOverdue: false,
-          tags: [],
-          subtasks: [],
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        };
-        addedTasks.push(task);
-        return task;
-      },
-      completeTask: async () => {},
-      rescheduleTask: async () => {},
-      addGoal: async (g) => ({
-        id: 'g-new',
-        title: g.title,
-        description: g.description || '',
-        priority: g.priority,
-        type: 'milestone',
-        category: 'Personal',
-        measurementType: 'milestone',
-        milestones: [],
-        progress: 0,
-        status: 'on_track',
-        activityHistory: [],
-        isArchived: false,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      }),
-      addHabit: async (h) => ({
-        id: 'h-new',
-        name: h.name,
-        category: h.category || 'Personal',
-        type: 'build',
-        scheduleType: 'daily',
-        frequency: 'daily',
-        streak: 0,
-        longestStreak: 0,
-        totalCompletions: 0,
-        entries: [],
-        createdAt: new Date().toISOString(),
-      }),
-      addTransaction: async () => {},
-      saveNote: async () => {},
-      saveRitMemory: async (m) => {
-        savedMemories.push(m.content);
-        return { ...m, id: 'mem-1', createdAt: new Date().toISOString() };
-      },
-      saveLifestyleItem: async (item) => {
-        savedLifestyle.push(item.title);
-        return { ...item, id: 'life-1', createdAt: new Date().toISOString() };
-      },
-      setActiveView: () => {},
-    };
+    const taskIntent = detectRitActionIntent('Add a task to revise OS notes at 6 PM.', state);
+    expect(taskIntent?.pendingAction?.type).toBe('create_task');
 
-    const snap = makeEmptySnapshot();
-    const ctx = buildRitContext(snap);
+    const goalIntent = detectRitActionIntent('Create goal finish DSA Sheet', state);
+    expect(goalIntent?.pendingAction?.type).toBe('create_goal');
 
-    const taskProposals = detectRitActionProposals('Add task revise OS notes tomorrow high', ctx);
-    expect(taskProposals[0]?.type).toBe('create_task');
-    const taskRes = await executeRitProposal(taskProposals[0], { ...snap, ...executors });
-    expect(taskRes.ok).toBe(true);
-    expect(addedTasks).toHaveLength(1);
-
-    const memProposals = detectRitActionProposals('Remember that I study best after 7 AM', ctx);
-    expect(memProposals[0]?.type).toBe('save_memory');
-    const memRes = await executeRitProposal(memProposals[0], { ...snap, ...executors });
-    expect(memRes.ok).toBe(true);
-    expect(savedMemories[0]).toContain('7 AM');
-
-    const lifeProposals = detectRitActionProposals('Add trip: Spiti Valley in December', ctx);
-    expect(lifeProposals[0]?.type).toBe('add_lifestyle_item');
-    const lifeRes = await executeRitProposal(lifeProposals[0], { ...snap, ...executors });
-    expect(lifeRes.ok).toBe(true);
-    expect(savedLifestyle[0]).toContain('Spiti Valley');
-  });
-
-  it('calls Gemini API when configured and falls back cleanly on network errors', async () => {
-    const snapWithKey = makeEmptySnapshot({
-      settings: { ...baseSettings, geminiApiKey: 'test-key-123' },
-    });
-
-    globalThis.fetch = vi.fn().mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({
-        candidates: [
-          {
-            content: {
-              parts: [
-                {
-                  text: JSON.stringify({
-                    reply: 'Focus on finishing one real priority task today.',
-                    proposals: [
-                      {
-                        type: 'create_task',
-                        label: 'Create top focus task',
-                        description: 'Sets today anchor',
-                        payload: { title: 'Review AI Notes', priority: 'high' },
-                      },
-                    ],
-                  }),
-                },
-              ],
-            },
-          },
-        ],
-      }),
-    } as any);
-
-    const liveResult = await askRitIntelligence('Plan my day', snapWithKey);
-    expect(liveResult.message.provider).toBe('gemini');
-    expect(liveResult.message.content).toContain('Focus on finishing one real priority task');
-    expect(liveResult.message.proposedActions?.[0]?.type).toBe('create_task');
-
-    globalThis.fetch = vi.fn().mockResolvedValueOnce({
-      ok: false,
-      status: 401,
-    } as any);
-
-    const fallbackResult = await askRitIntelligence('Plan my day', snapWithKey);
-    expect(fallbackResult.geminiError).toContain('401');
-    expect(fallbackResult.message.provider).toBe('local');
-    expect(fallbackResult.message.content).toContain('Gemini fallback note');
+    const expenseIntent = detectRitActionIntent('Log expense 240 for metro pass', state);
+    expect(expenseIntent?.pendingAction?.type).toBe('create_transaction');
+    if (expenseIntent?.pendingAction?.type === 'create_transaction') {
+      expect(expenseIntent.pendingAction.amount).toBe(240);
+      expect(expenseIntent.pendingAction.category).toBe('Transport');
+    }
   });
 });

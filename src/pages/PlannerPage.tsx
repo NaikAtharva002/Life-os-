@@ -14,7 +14,7 @@ import {
   Plus,
 } from 'lucide-react';
 import useStore from '../store/useStore';
-import { todayLocal, toLocalDateString } from '../lib/dates';
+import { getEffectiveDate, todayLocal, toLocalDateString } from '../lib/dates';
 import type { Task } from '../types';
 import { EmptyState, PageHeader } from '../components/ui';
 import TaskModal from '../components/TaskModal';
@@ -63,7 +63,9 @@ export default function PlannerPage() {
   const todayStr = todayLocal(settings.dayStartHour);
   const [viewMode, setViewMode] = useState<PlannerViewMode>('week');
   const [domainFilter, setDomainFilter] = useState<DomainFilter>('all');
-  const [cursorDate, setCursorDate] = useState<Date>(() => new Date());
+  const [cursorDate, setCursorDate] = useState<Date>(() =>
+    getEffectiveDate(new Date(), settings.dayStartHour)
+  );
   const [taskModalInit, setTaskModalInit] = useState<{ dueDate?: string; title?: string } | null>(null);
   const [editingTask, setEditingTask] = useState<Task | undefined>(undefined);
 
@@ -324,7 +326,11 @@ export default function PlannerPage() {
           <button type="button" className="btn btn-secondary btn-icon" aria-label="Previous period" onClick={() => handleStepDate(-1)}>
             <ChevronLeft size={15} />
           </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCursorDate(new Date())}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setCursorDate(getEffectiveDate(new Date(), settings.dayStartHour))}
+          >
             Today
           </button>
           <button type="button" className="btn btn-secondary btn-icon" aria-label="Next period" onClick={() => handleStepDate(1)}>

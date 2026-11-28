@@ -630,6 +630,96 @@ html, body {
   color: var(--accent-primary);
 }
 
+/* Dedicated RIT AI Agent Sidebar Highlight */
+.sidebar-nav-item-rit {
+  background: linear-gradient(
+    135deg,
+    rgba(99, 102, 241, 0.1) 0%,
+    rgba(76, 167, 189, 0.11) 100%
+  );
+  border-color: rgba(114, 220, 235, 0.24);
+  color: var(--text-primary);
+}
+
+[data-theme="light"] .sidebar-nav-item-rit {
+  background: linear-gradient(
+    135deg,
+    rgba(79, 70, 229, 0.08) 0%,
+    rgba(14, 165, 233, 0.1) 100%
+  );
+  border-color: rgba(79, 70, 229, 0.22);
+}
+
+.sidebar-nav-item-rit:hover {
+  background: linear-gradient(
+    135deg,
+    rgba(99, 102, 241, 0.18) 0%,
+    rgba(76, 167, 189, 0.2) 100%
+  );
+  border-color: rgba(142, 239, 255, 0.44);
+}
+
+[data-theme="light"] .sidebar-nav-item-rit:hover {
+  background: linear-gradient(
+    135deg,
+    rgba(79, 70, 229, 0.14) 0%,
+    rgba(14, 165, 233, 0.16) 100%
+  );
+  border-color: rgba(79, 70, 229, 0.38);
+}
+
+.sidebar-nav-item-rit.active {
+  background: linear-gradient(
+    135deg,
+    rgba(99, 102, 241, 0.24) 0%,
+    rgba(76, 167, 189, 0.24) 100%
+  );
+  border-color: rgba(142, 239, 255, 0.54);
+  color: var(--text-primary);
+  box-shadow: 0 2px 12px rgba(76, 167, 189, 0.16);
+}
+
+[data-theme="light"] .sidebar-nav-item-rit.active {
+  background: linear-gradient(
+    135deg,
+    rgba(79, 70, 229, 0.16) 0%,
+    rgba(14, 165, 233, 0.18) 100%
+  );
+  border-color: rgba(79, 70, 229, 0.45);
+  color: var(--accent-primary);
+}
+
+.sidebar-rit-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #7ee7f6;
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .sidebar-rit-icon-wrap {
+  color: var(--accent-primary);
+}
+
+.sidebar-rit-badge {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 9999px;
+  background: rgba(114, 220, 235, 0.14);
+  border: 1px solid rgba(114, 220, 235, 0.34);
+  color: #a5f3fc;
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .sidebar-rit-badge {
+  background: rgba(79, 70, 229, 0.1);
+  border-color: rgba(79, 70, 229, 0.28);
+  color: var(--accent-primary);
+}
+
 .sidebar-footer {
   padding: var(--space-3);
   border-top: 1px solid var(--border-subtle);

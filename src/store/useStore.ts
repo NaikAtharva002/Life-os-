@@ -697,8 +697,9 @@ export const useStore = create<StoreState>((set, get) => ({
       id: 'msg-init',
       role: 'assistant',
       content:
-        'I am RIT, your Life OS intelligence layer. Bring your life into rhythm. Ask me to plan your day, review academic deadlines, audit spending, log memories, or organize what matters next.',
+        '### Meet RIT — Harmony, Structure and Order.\n*Bring your life into rhythm.*\n\nI connect directly to your live Tasks, Goals, Habits, Finance, Fitness, Academics, Career, Lifestyle, Campus, and Analytics. Ask me to plan your day, audit overdue work, track consistency, or schedule tasks with confirmation.',
       timestamp: new Date().toISOString(),
+      source: 'local',
       provider: 'local',
     },
   ],
@@ -2813,8 +2814,9 @@ export const useStore = create<StoreState>((set, get) => ({
           id: uuidv4(),
           role: 'assistant',
           content:
-            'Conversation reset. I am RIT, ready to align your day, academics, career, finance, health, and lifestyle.',
+            '### Workspace Slate Reset\nReady when you are. Ask RIT to plan your day, check overdue tasks, or summarize your rhythm.',
           timestamp: new Date().toISOString(),
+          source: 'local',
           provider: 'local',
         },
       ],
