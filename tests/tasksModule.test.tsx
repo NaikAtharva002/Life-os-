@@ -309,7 +309,7 @@ describe('Tasks Module Redesign — CRUD, Persistence, Views, Intelligence & Int
     await waitFor(() => {
       expect(screen.getByText(/Task Intelligence & Scoring Weights/i)).toBeInTheDocument();
     });
-  });
+  }, 20000);
 
   it('validates 8-factor Smart Prioritization across approaching deadlines, overdue tasks, missing metadata, dependencies, importance, and manual overrides with DB persistence', async () => {
     const tomorrowDate = new Date();

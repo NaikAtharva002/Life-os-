@@ -139,9 +139,9 @@ export default function Sidebar({
       id: 'intelligence',
       label: 'Intelligence Center',
       items: [
-        { id: 'assistant', label: 'AI Assistant & RAG', icon: Sparkles },
+        { id: 'assistant', label: 'AI Assistant', icon: Sparkles },
         { id: 'analytics', label: 'Personal Analytics', icon: BarChart3 },
-        { id: 'insights', label: 'Causal & Predictive', icon: BrainCircuit },
+        { id: 'insights', label: 'Insights', icon: BrainCircuit },
       ],
     },
     {
@@ -150,7 +150,7 @@ export default function Sidebar({
       items: [
         {
           id: 'academics',
-          label: 'Learning Management',
+          label: 'Learning',
           icon: GraduationCap,
           warning: attendanceWarning,
           aliases: ['learning'],
