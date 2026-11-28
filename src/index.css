@@ -1,3 +1,8 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 /* =============================================================================
    LIFE OS 3.0 — "OBSIDIAN STUDIO & PAPER IVORY" DESIGN SYSTEM
    Aesthetic: Quiet Craft · Swiss Linear Precision · Zero Visual Noise
@@ -174,6 +179,23 @@
   --danger: var(--status-danger);
   --warning: var(--status-warning);
   --success: var(--status-success);
+
+  /* Integrated Campus & Finance Semantic Bridges (Light: Paper Ivory) */
+  --text-tertiary: #64748B;
+  --border-strong: rgba(9, 9, 11, 0.18);
+  --accent-soft: var(--accent-subtle);
+  --accent-text: var(--accent-primary);
+  --success-soft: var(--status-success-bg);
+  --warning-soft: var(--status-warning-bg);
+  --danger-soft: var(--status-danger-bg);
+  --nav-bg: rgba(255, 255, 255, 0.88);
+  --paisa-bg: #F8F9FB;
+  --paisa-surface: #FFFFFF;
+  --paisa-elevated: #F4F5F8;
+  --paisa-border: rgba(9, 9, 11, 0.10);
+  --paisa-ink: #09090B;
+  --paisa-muted: #52525B;
+  --paisa-gold: #D97706;
 }
 
 /* =============================================================================
@@ -267,11 +289,29 @@
   --danger: var(--status-danger);
   --warning: var(--status-warning);
   --success: var(--status-success);
+
+  /* Integrated Campus & Finance Semantic Bridges (Dark: Obsidian Studio) */
+  --text-tertiary: #94A3B8;
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --accent-soft: var(--accent-subtle);
+  --accent-text: var(--accent-light);
+  --success-soft: var(--status-success-bg);
+  --warning-soft: var(--status-warning-bg);
+  --danger-soft: var(--status-danger-bg);
+  --nav-bg: rgba(17, 17, 22, 0.88);
+  --paisa-bg: #09090B;
+  --paisa-surface: #111116;
+  --paisa-elevated: #17171E;
+  --paisa-border: rgba(255, 255, 255, 0.09);
+  --paisa-ink: #F4F4F5;
+  --paisa-muted: #A1A1AA;
+  --paisa-gold: #F59E0B;
 }
 
 /* =============================================================================
-   BASE RESET & GLOBAL POLISH
+   BASE RESET & GLOBAL POLISH (Layered so Tailwind v4 utilities compose safely)
    ============================================================================= */
+@layer base {
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
@@ -290,6 +330,9 @@ html, body {
   overflow-x: hidden;
   transition: background var(--spring-fast), color var(--spring-fast);
 }
+}
+
+@layer components {
 
 /* Subtle Custom Scrollbars */
 ::-webkit-scrollbar {
@@ -2151,4 +2194,159 @@ section.desktop-only {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+}
+
+/* Scoped module utilities (Finance & Campus unified theme alignment) */
+.font-mono-tabular,
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.paisa-card {
+  background: var(--paisa-surface);
+  border: 1px solid var(--paisa-border);
+  border-radius: 16px;
+  box-shadow: var(--panel-shadow);
+  color: var(--paisa-ink);
+}
+
+.paisa-surface-subtle {
+  background: var(--paisa-elevated);
+  border: 1px solid var(--paisa-border);
+}
+
+/* Adapt PAISA & Campus components cleanly to LIFE OS Obsidian Dark & Paper Ivory themes */
+.finance-scope {
+  color: var(--paisa-ink);
+}
+
+.finance-scope .card,
+.finance-scope .editorial-card {
+  background: var(--paisa-surface);
+  border: 1px solid var(--paisa-border);
+  border-radius: 16px;
+  color: var(--paisa-ink);
+  padding: 0;
+  box-shadow: var(--panel-shadow);
+}
+
+.finance-scope .section-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.finance-scope .label-sm {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+}
+
+.finance-scope .input-field {
+  width: 100%;
+  border-radius: 12px;
+  border: 1px solid var(--border-default);
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.finance-scope .btn-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 12px;
+  padding: 9px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  background: linear-gradient(135deg, #D4952B 0%, #B87D1E 100%);
+  color: #FFFFFF;
+  border: none;
+  cursor: pointer;
+}
+
+.finance-scope .tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.finance-scope .tag-emerald {
+  background: var(--status-success-bg);
+  color: var(--status-success);
+}
+
+.finance-scope .tag-amber {
+  background: var(--status-warning-bg);
+  color: var(--status-warning);
+}
+
+.finance-scope .tag-coral {
+  background: var(--status-danger-bg);
+  color: var(--status-danger);
+}
+
+.finance-scope .tag-slate {
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+
+[data-theme="dark"] .finance-scope .bg-white {
+  background-color: var(--paisa-surface) !important;
+}
+
+[data-theme="dark"] .finance-scope .bg-\[\#FAF8F5\],
+[data-theme="dark"] .finance-scope .bg-\[\#F8F9FA\],
+[data-theme="dark"] .finance-scope .bg-\[\#F5F2EB\],
+[data-theme="dark"] .finance-scope .bg-\[\#FDFBF7\],
+[data-theme="dark"] .finance-scope .bg-slate-50,
+[data-theme="dark"] .finance-scope .bg-slate-100 {
+  background-color: var(--paisa-elevated) !important;
+}
+
+[data-theme="dark"] .finance-scope .border-\[\#EDE8E0\],
+[data-theme="dark"] .finance-scope .border-\[\#DFD7C7\],
+[data-theme="dark"] .finance-scope .border-slate-200\/80,
+[data-theme="dark"] .finance-scope .border-slate-200\/70,
+[data-theme="dark"] .finance-scope .border-slate-200 {
+  border-color: var(--paisa-border) !important;
+}
+
+[data-theme="dark"] .finance-scope .text-\[\#181D26\],
+[data-theme="dark"] .finance-scope .text-\[\#0F141C\],
+[data-theme="dark"] .finance-scope .text-\[\#3D4658\],
+[data-theme="dark"] .finance-scope .text-slate-900,
+[data-theme="dark"] .finance-scope .text-slate-800 {
+  color: var(--text-primary) !important;
+}
+
+[data-theme="dark"] .finance-scope .text-\[\#7F899F\],
+[data-theme="dark"] .finance-scope .text-\[\#5E687D\],
+[data-theme="dark"] .finance-scope .text-slate-600,
+[data-theme="dark"] .finance-scope .text-slate-500 {
+  color: var(--text-secondary) !important;
+}
+
+@keyframes fadeInAnim {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.animate-fade-in {
+  animation: fadeInAnim 180ms ease-out;
+}
+
+.finance-scope .z-50,
+.campus-scope .z-50 {
+  z-index: 130;
 }

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Sun,
   Target,
@@ -24,11 +24,34 @@ import {
   Orbit,
   Bot,
   Heart,
+  Wallet,
+  CreditCard,
+  PiggyBank,
+  CalendarClock,
+  Landmark,
+  LineChart,
+  Sparkles,
+  Ticket,
+  Calendar,
+  QrCode,
+  Users,
+  Megaphone,
+  Building2,
+  ShieldCheck,
+  PlusSquare,
+  ClipboardList,
   type LucideIcon,
 } from 'lucide-react';
 import useStore from '../store/useStore';
 import { todayLocal } from '../lib/dates';
 import { BrandMark } from './BrandMark';
+import {
+  canAccessAdminWorkspace,
+  canAccessClubWorkspace,
+  getUnifiedAuthSnapshot,
+  subscribeUnifiedAuth,
+  type CampusRole,
+} from '../lib/unifiedAuth';
 
 interface SidebarProps {
   collapsed: boolean;
@@ -62,7 +85,16 @@ export default function Sidebar({
   const setTheme = useStore((s) => s.setTheme);
 
   const [hubExpanded, setHubExpanded] = useState(true);
+  const [financeExpanded, setFinanceExpanded] = useState(true);
+  const [campusExpanded, setCampusExpanded] = useState(true);
   const [cadenceExpanded, setCadenceExpanded] = useState(true);
+  const [campusRole, setCampusRole] = useState<CampusRole>(() => getUnifiedAuthSnapshot().campusRole);
+
+  useEffect(() => {
+    return subscribeUnifiedAuth(() => {
+      setCampusRole(getUnifiedAuthSnapshot().campusRole);
+    });
+  }, []);
 
   const todayStr = todayLocal();
   const overdueCount = useMemo(
@@ -102,12 +134,58 @@ export default function Sidebar({
 
   const studentHub: NavItem[] = [
     { id: 'academics', label: 'Academics', icon: GraduationCap, warning: attendanceWarning },
-    { id: 'finance', label: 'Finance', icon: DollarSign },
     { id: 'fitness', label: 'Fitness', icon: Dumbbell },
     { id: 'career', label: 'Career', icon: Briefcase },
     { id: 'lifestyle', label: 'Lifestyle', icon: Heart },
     { id: 'obsidian', label: 'Notes', icon: FileText },
   ];
+
+  const financeItems: NavItem[] = [
+    { id: 'finance', label: 'Dashboard', icon: Wallet },
+    { id: 'finance-transactions', label: 'Transactions', icon: CreditCard },
+    { id: 'finance-budgets', label: 'Budgets', icon: DollarSign },
+    { id: 'finance-goals', label: 'Savings Goals', icon: PiggyBank },
+    { id: 'finance-recurring', label: 'Recurring Payments', icon: CalendarClock },
+    { id: 'finance-accounts', label: 'Bank Accounts', icon: Landmark },
+    { id: 'finance-analytics', label: 'Analytics', icon: LineChart },
+    { id: 'finance-insights', label: 'AI Insights', icon: Sparkles },
+  ];
+
+  const campusStudentItems: NavItem[] = [
+    { id: 'campus', label: 'Discover Events', icon: Compass },
+    { id: 'campus-registrations', label: 'My Registrations', icon: ClipboardList },
+    { id: 'campus-calendar', label: 'Event Calendar', icon: Calendar },
+    { id: 'campus-passes', label: 'Digital Passes', icon: Ticket },
+    { id: 'campus-clubs', label: 'Clubs', icon: Users },
+    { id: 'campus-announcements', label: 'Announcements', icon: Megaphone },
+  ];
+
+  const campusClubItems: NavItem[] = canAccessClubWorkspace(campusRole)
+    ? [
+        { id: 'campus-club', label: 'Club Overview', icon: Users },
+        { id: 'campus-club-events', label: 'Club Events', icon: Calendar },
+        { id: 'campus-club-create', label: 'Create Event', icon: PlusSquare },
+        { id: 'campus-club-registrations', label: 'Club Registrations', icon: ClipboardList },
+        { id: 'campus-club-attendance', label: 'QR Gate Check-in', icon: QrCode },
+        { id: 'campus-club-payments', label: 'Club Payments', icon: DollarSign },
+        { id: 'campus-club-volunteers', label: 'Volunteers', icon: ShieldCheck },
+        { id: 'campus-club-announcements', label: 'Broadcasts', icon: Megaphone },
+        { id: 'campus-club-analytics', label: 'Club Analytics', icon: BarChart3 },
+        { id: 'campus-club-settings', label: 'Club Settings', icon: Settings },
+      ]
+    : [];
+
+  const campusAdminItems: NavItem[] = canAccessAdminWorkspace(campusRole)
+    ? [
+        { id: 'campus-admin', label: 'Admin Overview', icon: Building2 },
+        { id: 'campus-admin-approvals', label: 'Event Approvals', icon: CheckSquare },
+        { id: 'campus-admin-calendar', label: 'Conflict Calendar', icon: Calendar },
+        { id: 'campus-admin-venues', label: 'Venues', icon: Landmark },
+        { id: 'campus-admin-clubs', label: 'Clubs Directory', icon: Users },
+        { id: 'campus-admin-analytics', label: 'Campus Analytics', icon: BarChart3 },
+        { id: 'campus-admin-reports', label: 'Attendance Reports', icon: FileText },
+      ]
+    : [];
 
   const cadenceItems: NavItem[] = [
     { id: 'universe', label: 'Knowledge Universe', icon: Orbit },
@@ -305,6 +383,94 @@ export default function Sidebar({
             <div style={{ height: '8px' }} />
           )}
           {(collapsed || hubExpanded) && studentHub.map(renderNavItem)}
+
+          {!collapsed ? (
+            <button
+              type="button"
+              onClick={() => setFinanceExpanded((p) => !p)}
+              className="sidebar-section-label"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                background: 'transparent',
+                border: 'none',
+                cursor: 'pointer',
+                width: '100%',
+              }}
+            >
+              <span>Finance · PAISA</span>
+              <ChevronDown
+                size={12}
+                style={{
+                  transform: financeExpanded ? 'rotate(0deg)' : 'rotate(-90deg)',
+                  transition: 'transform 160ms ease',
+                }}
+              />
+            </button>
+          ) : (
+            <div style={{ height: '8px' }} />
+          )}
+          {(collapsed || financeExpanded) && financeItems.map(renderNavItem)}
+
+          {!collapsed ? (
+            <button
+              type="button"
+              onClick={() => setCampusExpanded((p) => !p)}
+              className="sidebar-section-label"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                background: 'transparent',
+                border: 'none',
+                cursor: 'pointer',
+                width: '100%',
+              }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                <span>Campus · VITB</span>
+                <span
+                  style={{
+                    fontSize: '9px',
+                    padding: '1px 5px',
+                    borderRadius: '9999px',
+                    background: 'var(--bg-hover)',
+                    color: 'var(--text-secondary)',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {campusRole}
+                </span>
+              </span>
+              <ChevronDown
+                size={12}
+                style={{
+                  transform: campusExpanded ? 'rotate(0deg)' : 'rotate(-90deg)',
+                  transition: 'transform 160ms ease',
+                }}
+              />
+            </button>
+          ) : (
+            <div style={{ height: '8px' }} />
+          )}
+          {(collapsed || campusExpanded) && (
+            <>
+              {campusStudentItems.map(renderNavItem)}
+              {campusClubItems.length > 0 && !collapsed && (
+                <div className="sidebar-section-label" style={{ opacity: 0.78, marginTop: '4px' }}>
+                  Club Console
+                </div>
+              )}
+              {campusClubItems.map(renderNavItem)}
+              {campusAdminItems.length > 0 && !collapsed && (
+                <div className="sidebar-section-label" style={{ opacity: 0.78, marginTop: '4px' }}>
+                  Admin Console
+                </div>
+              )}
+              {campusAdminItems.map(renderNavItem)}
+            </>
+          )}
 
           {!collapsed ? (
             <button

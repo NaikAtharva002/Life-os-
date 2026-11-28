@@ -19,6 +19,8 @@ import HabitModal from './components/HabitModal';
 import ClassModal from './components/ClassModal';
 import { Skeleton, ToastContainer } from './components/ui';
 import { scheduleEveningReminder, showNotification } from './utils/notifications';
+import { initFinanceRuntime } from './modules/finance/lib/financeBridge';
+import { PlatformProvider } from './modules/campus/context/PlatformContext';
 
 // Primary daily loop views loaded eagerly for zero-flash navigation
 import Dashboard from './pages/Dashboard';
@@ -29,7 +31,8 @@ import AcademicsPage from './pages/AcademicsPage';
 import SettingsPage from './pages/SettingsPage';
 
 // Secondary & specialized views lazy-loaded via React Router v7 code splitting
-const FinancePage = React.lazy(() => import('./pages/FinancePage'));
+const FinanceModulePage = React.lazy(() => import('./modules/finance/FinanceModulePage'));
+const CampusModulePage = React.lazy(() => import('./modules/campus/CampusModulePage'));
 const FitnessPage = React.lazy(() => import('./pages/FitnessPage'));
 const CareerPage = React.lazy(() => import('./pages/CareerPage'));
 const ObsidianPage = React.lazy(() => import('./pages/ObsidianPage'));
@@ -127,9 +130,10 @@ export default function App() {
     };
   }, []);
 
-  // 1. Initialize IndexedDB database on startup
+  // 1. Initialize IndexedDB database & Finance runtime on startup
   useEffect(() => {
     initializeFromDB();
+    initFinanceRuntime();
   }, [initializeFromDB]);
 
   // 2. Apply Dark ("Obsidian Studio") / Light ("Paper & Ink") theme
@@ -162,6 +166,9 @@ export default function App() {
     }
 
     if (viewChanged) {
+      if (activeView === 'campus-event-detail' && location.pathname.startsWith('/campus/events/')) {
+        return;
+      }
       const targetPath = viewIdToPath(activeView);
       if (targetPath !== location.pathname) {
         navigate(targetPath);
@@ -296,6 +303,7 @@ export default function App() {
   const isFullCanvas = currentMeta.id === 'universe';
 
   return (
+    <PlatformProvider>
     <div className="app">
       <Sidebar
         collapsed={sidebarCollapsed}
@@ -454,7 +462,43 @@ export default function App() {
                 <Route path="/goals" element={<GoalsPage />} />
                 <Route path="/habits" element={<HabitsPage />} />
                 <Route path="/academics" element={<AcademicsPage />} />
-                <Route path="/finance" element={<FinancePage />} />
+                <Route path="/finance" element={<FinanceModulePage section="dashboard" />} />
+                <Route path="/finance/transactions" element={<FinanceModulePage section="transactions" />} />
+                <Route path="/finance/budgets" element={<FinanceModulePage section="budgets" />} />
+                <Route path="/finance/goals" element={<FinanceModulePage section="goals" />} />
+                <Route path="/finance/recurring" element={<FinanceModulePage section="recurring" />} />
+                <Route path="/finance/accounts" element={<FinanceModulePage section="accounts" />} />
+                <Route path="/finance/analytics" element={<FinanceModulePage section="analytics" />} />
+                <Route path="/finance/insights" element={<FinanceModulePage section="insights" />} />
+
+                <Route path="/campus" element={<CampusModulePage section="discover" />} />
+                <Route path="/campus/explore" element={<CampusModulePage section="explore" />} />
+                <Route path="/campus/registrations" element={<CampusModulePage section="registrations" />} />
+                <Route path="/campus/calendar" element={<CampusModulePage section="calendar" />} />
+                <Route path="/campus/passes" element={<CampusModulePage section="passes" />} />
+                <Route path="/campus/clubs" element={<CampusModulePage section="clubs" />} />
+                <Route path="/campus/announcements" element={<CampusModulePage section="announcements" />} />
+                <Route path="/campus/events/:slug" element={<CampusModulePage section="event-detail" />} />
+
+                <Route path="/campus/club" element={<CampusModulePage section="club" />} />
+                <Route path="/campus/club/events" element={<CampusModulePage section="club-events" />} />
+                <Route path="/campus/club/create" element={<CampusModulePage section="club-create" />} />
+                <Route path="/campus/club/registrations" element={<CampusModulePage section="club-registrations" />} />
+                <Route path="/campus/club/attendance" element={<CampusModulePage section="club-attendance" />} />
+                <Route path="/campus/club/payments" element={<CampusModulePage section="club-payments" />} />
+                <Route path="/campus/club/volunteers" element={<CampusModulePage section="club-volunteers" />} />
+                <Route path="/campus/club/announcements" element={<CampusModulePage section="club-announcements" />} />
+                <Route path="/campus/club/analytics" element={<CampusModulePage section="club-analytics" />} />
+                <Route path="/campus/club/settings" element={<CampusModulePage section="club-settings" />} />
+
+                <Route path="/campus/admin" element={<CampusModulePage section="admin" />} />
+                <Route path="/campus/admin/approvals" element={<CampusModulePage section="admin-approvals" />} />
+                <Route path="/campus/admin/calendar" element={<CampusModulePage section="admin-calendar" />} />
+                <Route path="/campus/admin/venues" element={<CampusModulePage section="admin-venues" />} />
+                <Route path="/campus/admin/clubs" element={<CampusModulePage section="admin-clubs" />} />
+                <Route path="/campus/admin/analytics" element={<CampusModulePage section="admin-analytics" />} />
+                <Route path="/campus/admin/reports" element={<CampusModulePage section="admin-reports" />} />
+
                 <Route path="/fitness" element={<FitnessPage />} />
                 <Route path="/career" element={<CareerPage />} />
                 <Route path="/lifestyle" element={<LifestylePage />} />
@@ -526,5 +570,6 @@ export default function App() {
       <OnboardingModal />
       <ToastContainer />
     </div>
+    </PlatformProvider>
   );
 }

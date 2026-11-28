@@ -721,6 +721,7 @@ export const useStore = create<StoreState>((set, get) => ({
     theme: 'dark',
     userName: '',
     currencySymbol: '₹',
+    dayStartHour: 4,
     reminder: {
       enabled: false,
       time: '21:30',

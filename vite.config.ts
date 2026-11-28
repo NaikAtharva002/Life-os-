@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
 import {
   aiChatRequestSchema,
   checkRateLimit,
@@ -174,7 +175,7 @@ function lifeOsPlatformPlugin(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), lifeOsPlatformPlugin()],
+  plugins: [tailwindcss(), react(), lifeOsPlatformPlugin()],
   server: {
     port: 5173,
     strictPort: true,

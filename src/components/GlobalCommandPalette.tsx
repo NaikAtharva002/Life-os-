@@ -141,18 +141,31 @@ export default function GlobalCommandPalette({
 
   const navRoutes = [
     { id: 'dashboard', label: 'Today Command Center', shortcut: 'G D', icon: Sun },
-    { id: 'assistant', label: 'RIT Intelligence Workspace', shortcut: 'RIT', icon: Sparkles },
+    { id: 'assistant', label: 'RIT — AI Companion', shortcut: 'G I', icon: Sparkles },
     { id: 'tasks', label: 'Tasks & Schedule', shortcut: 'G T', icon: CheckSquare },
     { id: 'goals', label: 'Goals & Milestones', shortcut: 'G G', icon: Target },
     { id: 'habits', label: 'Habits & Streaks', shortcut: 'G H', icon: Repeat },
     { id: 'academics', label: 'Academics & Attendance', shortcut: 'G A', icon: GraduationCap },
-    { id: 'finance', label: 'Finance & INR Cashflow', shortcut: 'G F', icon: DollarSign },
+    { id: 'finance', label: 'Finance · Dashboard', shortcut: 'G F', icon: DollarSign },
+    { id: 'finance-transactions', label: 'Finance · Transactions & Import', icon: DollarSign },
+    { id: 'finance-budgets', label: 'Finance · Budgets', icon: DollarSign },
+    { id: 'finance-goals', label: 'Finance · Savings Goals', icon: DollarSign },
+    { id: 'finance-recurring', label: 'Finance · Recurring Payments', icon: DollarSign },
+    { id: 'finance-accounts', label: 'Finance · Bank Accounts & Sync', icon: DollarSign },
+    { id: 'finance-analytics', label: 'Finance · Analytics', icon: BarChart3 },
+    { id: 'finance-insights', label: 'Finance · AI Insights', icon: Sparkles },
+    { id: 'campus', label: 'Campus · Discover Events', icon: Compass },
+    { id: 'campus-explore', label: 'Campus · Explore Events', icon: Search },
+    { id: 'campus-registrations', label: 'Campus · My Registrations', icon: Compass },
+    { id: 'campus-calendar', label: 'Campus · Event Calendar', icon: Compass },
+    { id: 'campus-passes', label: 'Campus · Digital Passes', icon: Compass },
+    { id: 'campus-clubs', label: 'Campus · Clubs', icon: Compass },
+    { id: 'campus-announcements', label: 'Campus · Announcements', icon: Compass },
     { id: 'fitness', label: 'Fitness & Conditioning', shortcut: 'G W', icon: Dumbbell },
     { id: 'career', label: 'Career & Projects', shortcut: 'G C', icon: Briefcase },
     { id: 'lifestyle', label: 'Lifestyle & Experiences', shortcut: 'Life', icon: Heart },
     { id: 'obsidian', label: 'Knowledge Notes', shortcut: 'G N', icon: FileText },
     { id: 'universe', label: 'Knowledge Universe', shortcut: 'G U', icon: Orbit },
-    { id: 'assistant', label: 'RIT — AI Companion', shortcut: 'G I', icon: Sparkles },
     { id: 'focus', label: 'Deep Focus Timer', icon: Compass },
     { id: 'review', label: 'Evening Review', shortcut: 'G R', icon: Moon },
     { id: 'history', label: 'Review Archive', icon: History },
@@ -328,7 +341,7 @@ export default function GlobalCommandPalette({
                   const Icon = route.icon;
                   return (
                     <Command.Item
-                      key={route.id}
+                      key={`nav-${route.id}`}
                       value={`nav ${route.label} ${route.id}`}
                       onSelect={() => jumpTo(route.id)}
                     >

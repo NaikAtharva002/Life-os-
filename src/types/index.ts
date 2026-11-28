@@ -750,6 +750,13 @@ export interface AppSettings {
     finance?: boolean;
     fitness?: boolean;
     academics?: boolean;
+    financeSummary?: boolean;
+    financeBudgets?: boolean;
+    financeSavings?: boolean;
+    financeRecurring?: boolean;
+    campusUpcoming?: boolean;
+    campusRegistrations?: boolean;
+    campusAnnouncements?: boolean;
   };
 }
 
