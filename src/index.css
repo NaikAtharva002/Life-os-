@@ -12,27 +12,35 @@
    TIER 1: PRIMITIVE TOKENS
    ============================================================================= */
 :root {
-  /* Typography Scale (Self-hosted via @fontsource in main.tsx) */
-  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  /* Typography System — Geist Variable (Sans) & Geist Mono Variable (Code/Shortcuts) */
+  --font-sans: 'Geist Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --font-heading: var(--font-sans);
   --font-editorial: var(--font-sans);
   --font-ui: var(--font-sans);
 
-  --text-display: 28px;
-  --text-heading-page: 22px;
-  --text-heading-section: 15px;
-  --text-heading-sub: 14px;
-  --text-body-lg: 14px;
-  --text-body: 13.5px;
-  --text-body-sm: 12px;
-  --text-caption: 11px;
-  --text-label: 10.5px;
+  --text-display: clamp(1.625rem, 2.2vw, 1.875rem);
+  --text-heading-page: clamp(1.375rem, 1.8vw, 1.5rem);
+  --text-title-lg: var(--text-heading-page);
+  --text-heading-section: 1rem;
+  --text-heading-sub: 0.9375rem;
+  --text-body-lg: 0.9375rem;
+  --text-body: 0.875rem;
+  --text-body-sm: 0.8125rem;
+  --text-caption: 0.75rem;
+  --text-label: 0.6875rem;
 
   --lh-tight: 1.2;
   --lh-snug: 1.35;
   --lh-normal: 1.5;
-  --lh-relaxed: 1.6;
+  --lh-relaxed: 1.65;
+
+  --tracking-display: -0.03em;
+  --tracking-heading: -0.02em;
+  --tracking-sub: -0.01em;
+  --tracking-body: -0.004em;
+  --tracking-label: 0.055em;
+  --measure-reading: 68ch;
 
   /* 4/8px Baseline Spatial Grid */
   --space-1: 4px;
@@ -278,17 +286,36 @@
   padding: 0;
 }
 
+html {
+  font-size: 16px;
+}
+
 html, body {
   background: var(--bg-main);
   color: var(--text-primary);
   font-family: var(--font-sans);
-  font-size: var(--text-body-lg);
   line-height: var(--lh-normal);
+  letter-spacing: var(--tracking-body);
+  font-kerning: normal;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   min-height: 100vh;
   overflow-x: hidden;
   transition: background var(--spring-fast), color var(--spring-fast);
+}
+
+body {
+  font-size: var(--text-body);
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-heading);
+  letter-spacing: var(--tracking-heading);
+  text-wrap: balance;
+}
+
+code, pre, kbd {
+  font-family: var(--font-mono);
 }
 
 /* Subtle Custom Scrollbars */
@@ -565,7 +592,7 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 800;
+  font-weight: 700;
   font-size: 13px;
   letter-spacing: -0.02em;
   box-shadow: 0 2px 10px var(--accent-subtle);
@@ -582,10 +609,10 @@ html, body {
 }
 
 .sidebar-section-label {
-  font-size: 10px;
-  font-weight: 700;
+  font-size: var(--text-label);
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
+  letter-spacing: var(--tracking-label);
   color: var(--text-muted);
   padding: var(--space-3) var(--space-3) var(--space-1);
 }
@@ -597,8 +624,9 @@ html, body {
   padding: 7px 10px;
   border-radius: var(--radius-sm);
   color: var(--text-secondary);
-  font-size: 13px;
+  font-size: var(--text-body-sm);
   font-weight: 500;
+  letter-spacing: var(--tracking-body);
   text-decoration: none;
   cursor: pointer;
   border: 1px solid transparent;
@@ -674,7 +702,7 @@ html, body {
   border: 1px solid var(--border-default);
   padding: 1px 6px;
   border-radius: 4px;
-  font-size: 10px;
+  font-size: var(--text-label);
   font-family: var(--font-mono);
   color: var(--text-muted);
 }
@@ -724,8 +752,9 @@ html, body {
   justify-content: center;
   gap: 6px;
   font-family: var(--font-sans);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--text-body-sm);
+  font-weight: 500;
+  letter-spacing: var(--tracking-body);
   padding: 7px 14px;
   border-radius: var(--radius-sm);
   border: 1px solid transparent;
@@ -760,6 +789,7 @@ html, body {
   background: var(--accent-primary);
   color: var(--text-on-accent);
   border-color: var(--accent-primary);
+  font-weight: 600;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 1px 4px var(--accent-subtle);
 }
 
@@ -851,13 +881,14 @@ html, body {
 }
 
 .form-label {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--text-caption);
+  font-weight: 500;
   color: var(--text-secondary);
 }
 
 .form-helper {
-  font-size: 11px;
+  font-size: var(--text-caption);
+  line-height: var(--lh-normal);
   color: var(--text-muted);
 }
 
@@ -868,7 +899,9 @@ input, select, textarea, .form-input {
   color: var(--text-primary);
   padding: 8px 12px;
   font-family: inherit;
-  font-size: 13px;
+  font-size: var(--text-body-sm);
+  line-height: var(--lh-normal);
+  letter-spacing: var(--tracking-body);
   outline: none;
   transition: border-color var(--spring-fast), box-shadow var(--spring-fast);
 }
@@ -1106,11 +1139,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 10.5px;
-  font-weight: 600;
+  font-size: var(--text-label);
+  font-weight: 500;
   padding: 2px 8px;
   border-radius: var(--radius-xs);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.015em;
   line-height: 1.4;
 }
 
@@ -1185,10 +1218,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 
 .section-eyebrow {
-  font-size: 10.5px;
-  font-weight: 700;
+  font-size: var(--text-label);
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
+  letter-spacing: var(--tracking-label);
   color: var(--accent-light);
 }
 
@@ -1215,10 +1248,10 @@ table {
 th {
   text-align: left;
   padding: 10px 14px;
-  font-size: 10.5px;
-  font-weight: 700;
+  font-size: var(--text-label);
+  font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--tracking-label);
   color: var(--text-muted);
   border-bottom: 1px solid var(--border-default);
   background: var(--bg-subtle);
@@ -1226,7 +1259,8 @@ th {
 
 td {
   padding: 11px 14px;
-  font-size: 13px;
+  font-size: var(--text-body-sm);
+  line-height: var(--lh-normal);
   border-bottom: 1px solid var(--border-subtle);
   color: var(--text-primary);
 }
@@ -1406,46 +1440,59 @@ tr:hover td {
 
 .text-display {
   font-size: var(--text-display);
-  font-weight: 700;
+  font-weight: 600;
   line-height: var(--lh-tight);
-  letter-spacing: -0.025em;
+  letter-spacing: var(--tracking-display);
 }
 
 .text-heading-page {
   font-size: var(--text-heading-page);
-  font-weight: 700;
+  font-weight: 600;
   line-height: var(--lh-tight);
-  letter-spacing: -0.02em;
+  letter-spacing: var(--tracking-heading);
 }
 
 .text-heading-section {
   font-size: var(--text-heading-section);
   font-weight: 600;
   line-height: var(--lh-snug);
-  letter-spacing: -0.015em;
+  letter-spacing: var(--tracking-sub);
 }
 
 .text-heading-sub {
   font-size: var(--text-heading-sub);
   font-weight: 600;
   line-height: var(--lh-snug);
+  letter-spacing: var(--tracking-sub);
 }
 
-.text-body-lg { font-size: var(--text-body-lg); line-height: var(--lh-normal); }
+.text-body-lg { font-size: var(--text-body-lg); line-height: var(--lh-relaxed); }
 .text-body { font-size: var(--text-body); line-height: var(--lh-normal); }
 .text-body-sm { font-size: var(--text-body-sm); line-height: var(--lh-normal); }
 .text-caption { font-size: var(--text-caption); line-height: var(--lh-normal); }
-.text-label { font-size: var(--text-label); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+.text-label { font-size: var(--text-label); font-weight: 600; text-transform: uppercase; letter-spacing: var(--tracking-label); }
 
 .font-tabular, .tabular, .stat-num, .metric-tabular {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1, 'ss01' 1;
+  letter-spacing: -0.015em;
+}
+
+.font-mono-code {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-feature-settings: 'tnum' 1, 'cv05' 1;
-  letter-spacing: -0.02em;
+}
+
+.prose-measure {
+  max-width: var(--measure-reading);
+  font-size: var(--text-body-lg);
+  line-height: var(--lh-relaxed);
 }
 
 .font-editorial {
-  font-family: var(--font-sans);
+  font-family: var(--font-heading);
+  letter-spacing: var(--tracking-heading);
 }
 
 /* =============================================================================
@@ -1633,9 +1680,10 @@ section.desktop-only {
 }
 
 .mobile-bottom-nav-label {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
-  line-height: 1;
+  line-height: 1.1;
+  letter-spacing: 0.005em;
 }
 
 .mobile-bottom-nav-item.active .mobile-bottom-nav-label {
@@ -1697,12 +1745,12 @@ section.desktop-only {
 }
 
 .page-title {
-  font-size: var(--text-title-lg);
-  font-weight: 700;
-  letter-spacing: -0.025em;
+  font-size: var(--text-heading-page);
+  font-weight: 600;
+  letter-spacing: var(--tracking-heading);
   color: var(--text-primary);
   margin: 0;
-  line-height: 1.2;
+  line-height: var(--lh-tight);
 }
 
 .grid-2 {

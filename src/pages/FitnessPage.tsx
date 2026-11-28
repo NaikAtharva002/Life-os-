@@ -227,13 +227,10 @@ export default function FitnessPage() {
               Strength &amp; Conditioning
             </span>
             <h1
-              className="font-editorial"
+              className="text-heading-page"
               style={{
-                fontSize: 'clamp(1.45rem, 2.3vw, 2rem)',
-                fontWeight: 700,
                 color: 'var(--text-primary)',
                 margin: '0 0 6px 0',
-                letterSpacing: '-0.025em',
               }}
             >
               Progressive Overload &amp; Body Architecture

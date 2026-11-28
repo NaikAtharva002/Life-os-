@@ -218,11 +218,11 @@ export default function FocusModePage() {
 
         {/* Clock digits */}
         <div
-          className="tabular font-editorial"
+          className="font-mono-code"
           style={{
-            fontSize: '96px',
-            fontWeight: 600,
-            letterSpacing: '-0.03em',
+            fontSize: 'clamp(3.75rem, 8vw, 5.5rem)',
+            fontWeight: 500,
+            letterSpacing: '-0.04em',
             color: '#ffffff',
             textShadow: '0 8px 32px rgba(0,0,0,0.7)',
             lineHeight: 1,

@@ -186,7 +186,7 @@ export default function AnalyticsPage() {
             <span className="section-eyebrow" style={{ display: 'inline-block', marginBottom: '6px' }}>
               Telemetry &amp; Trends
             </span>
-            <h1 className="font-editorial" style={{ fontSize: 'clamp(1.45rem, 2.3vw, 2rem)', fontWeight: 700, margin: '0 0 6px 0', letterSpacing: '-0.025em', color: 'var(--text-primary)' }}>
+            <h1 className="text-heading-page" style={{ margin: '0 0 6px 0', color: 'var(--text-primary)' }}>
               Central Intelligence &amp; Analytics
             </h1>
             <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '13.5px' }}>
@@ -287,10 +287,10 @@ export default function AnalyticsPage() {
                 justifyContent: 'center',
               }}
             >
-              <span style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)' }} className="tabular">
+              <span style={{ fontSize: '20px', fontWeight: 600, color: 'var(--text-primary)' }} className="tabular">
                 {productivityScore}
               </span>
-              <span style={{ fontSize: '8.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              <span style={{ fontSize: '10.5px', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                 INDEX
               </span>
             </div>
@@ -322,34 +322,34 @@ export default function AnalyticsPage() {
         >
           <div>
             <div className="section-eyebrow" style={{ marginBottom: '2px' }}>FINANCIAL VELOCITY</div>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--status-success)', marginTop: '2px' }} className="tabular">
+            <div style={{ fontSize: '18px', fontWeight: 600, color: 'var(--status-success)', marginTop: '2px' }} className="tabular">
               {savingsRate}%
             </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Net Savings Ratio</div>
+            <div style={{ fontSize: 'var(--text-caption)', color: 'var(--text-muted)' }}>Net Savings Ratio</div>
           </div>
 
           <div>
             <div className="section-eyebrow" style={{ marginBottom: '2px' }}>ACADEMIC STATUS</div>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: overallAttendancePct >= 75 ? 'var(--text-primary)' : 'var(--status-danger)', marginTop: '2px' }} className="tabular">
+            <div style={{ fontSize: '18px', fontWeight: 600, color: overallAttendancePct >= 75 ? 'var(--text-primary)' : 'var(--status-danger)', marginTop: '2px' }} className="tabular">
               {overallAttendancePct}%
             </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Attendance Rate</div>
+            <div style={{ fontSize: 'var(--text-caption)', color: 'var(--text-muted)' }}>Attendance Rate</div>
           </div>
 
           <div>
             <div className="section-eyebrow" style={{ marginBottom: '2px' }}>TRAINING LOAD</div>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px' }} className="tabular">
+            <div style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-primary)', marginTop: '2px' }} className="tabular">
               {workoutSessions.length}
             </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Completed Sessions</div>
+            <div style={{ fontSize: 'var(--text-caption)', color: 'var(--text-muted)' }}>Completed Sessions</div>
           </div>
 
           <div>
             <div className="section-eyebrow" style={{ marginBottom: '2px' }}>CAREER PIPELINE</div>
-            <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px' }} className="tabular">
+            <div style={{ fontSize: '18px', fontWeight: 600, color: 'var(--text-primary)', marginTop: '2px' }} className="tabular">
               {careerApplications.length}
             </div>
-            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Active Pipelines</div>
+            <div style={{ fontSize: 'var(--text-caption)', color: 'var(--text-muted)' }}>Active Pipelines</div>
           </div>
         </div>
       </div>

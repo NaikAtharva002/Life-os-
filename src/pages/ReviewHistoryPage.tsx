@@ -102,28 +102,28 @@ export default function ReviewHistoryPage() {
           <div style={{ fontSize: '11px', color: 'var(--accent)', fontWeight: 700 }}>
             TOTAL REVIEWS LOGGED
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 800 }}>{totalReviews}</div>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Days documented</div>
+          <div className="tabular" style={{ fontSize: '22px', fontWeight: 600 }}>{totalReviews}</div>
+          <div style={{ fontSize: 'var(--text-caption)', color: 'var(--text-muted)' }}>Days documented</div>
         </div>
 
         <div className="card card-sm" style={{ borderLeft: '4px solid var(--palette-brick)' }}>
-          <div style={{ fontSize: '11px', color: 'var(--palette-brick)', fontWeight: 700 }}>
+          <div style={{ fontSize: 'var(--text-label)', color: 'var(--palette-brick)', fontWeight: 600, letterSpacing: 'var(--tracking-label)' }}>
             CURRENT REVIEW STREAK
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--palette-brick)' }}>
+          <div className="tabular" style={{ fontSize: '22px', fontWeight: 600, color: 'var(--palette-brick)' }}>
             {reviewStreak} {reviewStreak === 1 ? 'day' : 'days'}
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Consecutive nights</div>
+          <div style={{ fontSize: 'var(--text-caption)', color: 'var(--text-muted)' }}>Consecutive nights</div>
         </div>
 
         <div className="card card-sm" style={{ borderLeft: '4px solid var(--warning)' }}>
-          <div style={{ fontSize: '11px', color: 'var(--warning)', fontWeight: 700 }}>
+          <div style={{ fontSize: 'var(--text-label)', color: 'var(--warning)', fontWeight: 600, letterSpacing: 'var(--tracking-label)' }}>
             AVERAGE DAY RATING
           </div>
-          <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--warning)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div className="tabular" style={{ fontSize: '22px', fontWeight: 600, color: 'var(--warning)', display: 'flex', alignItems: 'center', gap: '6px' }}>
             {avgRating} <Star size={18} fill="var(--warning)" />
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Out of 5.0 stars</div>
+          <div style={{ fontSize: 'var(--text-caption)', color: 'var(--text-muted)' }}>Out of 5.0 stars</div>
         </div>
       </div>
 

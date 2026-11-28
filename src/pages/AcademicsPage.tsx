@@ -179,13 +179,10 @@ export default function AcademicsPage() {
               Academic Excellence
             </span>
             <h1
-              className="font-editorial"
+              className="text-heading-page"
               style={{
-                fontSize: 'clamp(1.45rem, 2.3vw, 2rem)',
-                fontWeight: 700,
                 color: 'var(--text-primary)',
                 margin: '0 0 6px 0',
-                letterSpacing: '-0.025em',
               }}
             >
               University Command &amp; Scholarship
@@ -848,16 +845,16 @@ export default function AcademicsPage() {
                   }}
                 >
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: '14px', color: 'var(--text-primary)' }}>
-                      {sem.name} {sem.isCurrent && <span style={{ fontSize: '10px', background: 'var(--accent)', color: 'var(--text-on-accent)', padding: '2px 6px', borderRadius: '4px', marginLeft: '6px' }}>CURRENT</span>}
+                    <div style={{ fontWeight: 600, fontSize: 'var(--text-body)', color: 'var(--text-primary)' }}>
+                      {sem.name} {sem.isCurrent && <span style={{ fontSize: '11px', background: 'var(--accent)', color: 'var(--text-on-accent)', padding: '2px 6px', borderRadius: '4px', marginLeft: '6px' }}>CURRENT</span>}
                     </div>
-                    <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>Year: {sem.year}</div>
+                    <div style={{ fontSize: 'var(--text-caption)', color: 'var(--text-muted)' }}>Year: {sem.year}</div>
                   </div>
                   <div style={{ textAlign: 'right' }}>
-                    <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--accent)' }}>
+                    <div className="tabular" style={{ fontSize: '16px', fontWeight: 600, color: 'var(--accent)' }}>
                       {sem.achievedGpa || 'In Progress'}
                     </div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Target: {sem.targetGpa}</div>
+                    <div style={{ fontSize: 'var(--text-caption)', color: 'var(--text-muted)' }}>Target: {sem.targetGpa}</div>
                   </div>
                 </div>
               ))}

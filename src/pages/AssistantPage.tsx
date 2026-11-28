@@ -355,14 +355,14 @@ export default function AssistantPage() {
             </div>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <h1 style={{ fontSize: '20px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                <h1 className="text-heading-page" style={{ margin: 0, color: 'var(--text-primary)' }}>
                   RIT Command Center
                 </h1>
                 <span className={`badge ${geminiConfigured ? 'badge-success' : 'badge-silver'}`}>
                   {geminiConfigured ? 'Gemini 2.5 Flash + Tools' : 'Local Agent Engine'}
                 </span>
               </div>
-              <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', margin: '2px 0 0' }}>
+              <p className="text-body-sm" style={{ color: 'var(--text-secondary)', margin: '2px 0 0' }}>
                 Context-aware Personal Operating System Agent with tool calling, scheduling, and confirmation controls.
               </p>
             </div>
@@ -752,8 +752,9 @@ export default function AssistantPage() {
                       background: isUser ? 'var(--accent-primary)' : 'var(--bg-subtle)',
                       color: isUser ? 'var(--text-on-accent)' : 'var(--text-primary)',
                       border: isUser ? 'none' : '1px solid var(--border-default)',
-                      fontSize: '13.5px',
-                      lineHeight: 1.55,
+                      fontSize: 'var(--text-body)',
+                      lineHeight: 'var(--lh-relaxed)',
+                      maxWidth: 'var(--measure-reading)',
                       whiteSpace: 'pre-wrap',
                     }}
                   >

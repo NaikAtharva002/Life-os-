@@ -29,26 +29,21 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
             {badge}
           </div>
           <h1
-            className="font-editorial"
+            className="text-heading-page"
             style={{
-              fontSize: 'clamp(1.35rem, 2.1vw, 1.75rem)',
-              fontWeight: 700,
               color: 'var(--text-primary)',
               margin: '0 0 4px 0',
-              letterSpacing: '-0.025em',
-              lineHeight: 1.18,
             }}
           >
             {title}
           </h1>
           {description && (
             <p
+              className="text-body-sm"
               style={{
                 margin: 0,
-                fontSize: '13px',
                 color: 'var(--text-secondary)',
-                maxWidth: '580px',
-                lineHeight: 1.48,
+                maxWidth: 'var(--measure-reading)',
               }}
             >
               {description}

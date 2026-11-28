@@ -245,11 +245,8 @@ export default function Dashboard() {
             </span>
           </div>
           <h1
-            className="font-editorial"
+            className="text-heading-page"
             style={{
-              fontSize: 'clamp(1.45rem, 2.2vw, 1.9rem)',
-              fontWeight: 700,
-              letterSpacing: '-0.025em',
               color: 'var(--text-primary)',
               margin: 0,
             }}

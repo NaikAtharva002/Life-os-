@@ -31,11 +31,11 @@ function escapeHtml(raw: string): string {
 export function renderSafeMarkdownPreview(raw: string): string {
   const escaped = escapeHtml(raw || '');
   return escaped
-    .replace(/^### (.*)$/gm, '<h3 style="font-size: 14px; font-weight: 700; margin: 8px 0 2px 0;">$1</h3>')
-    .replace(/^## (.*)$/gm, '<h2 style="font-size: 16px; font-weight: 700; margin: 10px 0 4px 0;">$1</h2>')
-    .replace(/^# (.*)$/gm, '<h1 style="font-size: 20px; font-weight: 800; margin: 12px 0 6px 0;">$1</h1>')
+    .replace(/^### (.*)$/gm, '<h3 style="font-size: 0.9375rem; font-weight: 600; line-height: 1.35; margin: 10px 0 3px 0;">$1</h3>')
+    .replace(/^## (.*)$/gm, '<h2 style="font-size: 1.0625rem; font-weight: 600; line-height: 1.3; margin: 14px 0 4px 0;">$1</h2>')
+    .replace(/^# (.*)$/gm, '<h1 style="font-size: 1.25rem; font-weight: 600; line-height: 1.25; letter-spacing: -0.02em; margin: 14px 0 6px 0;">$1</h1>')
     .replace(/\[\[(.*?)\]\]/g, '<span style="color: var(--accent); background: var(--bg-hover); padding: 1px 6px; border-radius: var(--radius-xs); border: 1px solid var(--border); font-weight: 500;">[[$1]]</span>')
-    .replace(/`([^`]+)`/g, '<code style="background: var(--bg-secondary); padding: 2px 6px; border-radius: 4px; font-family: monospace;">$1</code>');
+    .replace(/`([^`]+)`/g, '<code style="background: var(--bg-secondary); padding: 2px 6px; border-radius: 4px; font-family: var(--font-mono); font-size: 0.9em;">$1</code>');
 }
 
 export default function ObsidianPage() {
@@ -282,7 +282,7 @@ Room: ${sub.roomOrLink || 'Lecture Hall'}
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 4px 0', letterSpacing: '-0.02em' }}>
+          <h1 className="text-heading-page" style={{ margin: '0 0 4px 0' }}>
             Obsidian Markdown Vault
           </h1>
           <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '13px' }}>
@@ -543,10 +543,10 @@ Room: ${sub.roomOrLink || 'Lecture Hall'}
                   border: 'none',
                   borderRight: '1px solid var(--border)',
                   color: 'var(--text-primary)',
-                  fontFamily: 'monospace',
-                  fontSize: '13px',
-                  lineHeight: '1.6',
-                  padding: '16px 20px',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: 'var(--text-body-sm)',
+                  lineHeight: 'var(--lh-relaxed)',
+                  padding: '18px 22px',
                   resize: 'none',
                   outline: 'none',
                 }}
@@ -556,17 +556,16 @@ Room: ${sub.roomOrLink || 'Lecture Hall'}
               {/* Rendered Preview */}
               <div
                 style={{
-                  padding: '16px 20px',
+                  padding: '18px 22px',
                   overflowY: 'auto',
-                  fontSize: '13.5px',
-                  lineHeight: '1.6',
                   color: 'var(--text-primary)',
                 }}
               >
-                <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '12px' }}>
+                <div className="section-eyebrow" style={{ color: 'var(--text-muted)', marginBottom: '12px' }}>
                   Live Preview
                 </div>
                 <div
+                  className="prose-measure"
                   style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
                   dangerouslySetInnerHTML={{
                     __html: renderSafeMarkdownPreview(editContent),

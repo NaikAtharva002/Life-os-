@@ -468,7 +468,7 @@ export default function CareerPage() {
             >
               <div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                  <h3 style={{ fontSize: '17px', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
+                  <h3 className="text-heading-section" style={{ margin: 0, color: 'var(--text-primary)' }}>
                     {proj.title}
                   </h3>
                   <button onClick={() => deleteCareerProject(proj.id)} className="btn btn-ghost" style={{ padding: '4px', color: 'var(--text-muted)' }}>
@@ -552,7 +552,7 @@ export default function CareerPage() {
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
                 <div>
-                  <h2 style={{ fontSize: '18px', fontWeight: 800, margin: 0, color: 'var(--text-primary)' }}>
+                  <h2 className="text-heading-section" style={{ margin: 0, color: 'var(--text-primary)' }}>
                     {cg.title}
                   </h2>
                   <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>

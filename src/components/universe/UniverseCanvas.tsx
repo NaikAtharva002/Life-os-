@@ -329,7 +329,7 @@ export const UniverseCanvas = forwardRef<UniverseCanvasHandle, UniverseCanvasPro
           const midX = (src.x + tgt.x) / 2;
           const midY = (src.y + tgt.y) / 2;
           ctx.setLineDash([]);
-          ctx.font = `500 ${Math.max(8.5, 9.5 / Math.sqrt(t.k))}px "Plus Jakarta Sans", sans-serif`;
+          ctx.font = `500 ${Math.max(9.5, 10 / Math.sqrt(t.k))}px "Geist Variable", -apple-system, sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           const padX = 4;
@@ -427,7 +427,7 @@ export const UniverseCanvas = forwardRef<UniverseCanvasHandle, UniverseCanvasPro
         // Core label inside "Me"
         if (node.id === 'me') {
           ctx.fillStyle = isDark ? '#080A06' : '#FFFFFF';
-          ctx.font = '700 10px "Plus Jakarta Sans", sans-serif';
+          ctx.font = '600 10px "Geist Variable", -apple-system, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('ME', node.x, node.y + 0.5);
@@ -455,7 +455,7 @@ export const UniverseCanvas = forwardRef<UniverseCanvasHandle, UniverseCanvasPro
             node.id === 'me' || node.tier === 'category'
               ? 12 / Math.min(1.4, Math.max(0.85, t.k * 0.9))
               : 10.5 / Math.min(1.35, Math.max(0.85, t.k * 0.95));
-          ctx.font = `${node.tier === 'core' || node.tier === 'category' || isSelected ? 700 : 500} ${fontSize}px "Plus Jakarta Sans", sans-serif`;
+          ctx.font = `${node.tier === 'core' || node.tier === 'category' || isSelected ? 600 : 500} ${fontSize}px "Geist Variable", -apple-system, sans-serif`;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'top';
           const labelY = node.y + r + 5;

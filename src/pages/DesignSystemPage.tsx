@@ -85,11 +85,11 @@ export default function DesignSystemPage() {
             <span className="badge badge-brick">Ambient Dark Intelligence &amp; Paper Ink</span>
             <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Internal Token Gallery</span>
           </div>
-          <h1 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
+          <h1 className="text-heading-page" style={{ color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
             LIFE OS Design System 4.0
           </h1>
-          <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
-            Deep ink surfaces, electric lime/acid green accents, selective Liquid Glass overlays, and Plus Jakarta Sans + JetBrains Mono typography.
+          <p className="text-body-sm" style={{ margin: 0, color: 'var(--text-secondary)' }}>
+            Deep ink surfaces, electric lime/acid green accents, selective Liquid Glass overlays, and Geist Variable + Geist Mono typography.
           </p>
         </div>
 
@@ -241,11 +241,11 @@ export default function DesignSystemPage() {
           {/* 3. Typography Scale */}
           <section>
             <div style={{ marginBottom: '16px' }}>
-              <h2 style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 4px 0' }}>
+              <h2 className="text-heading-section" style={{ color: 'var(--text-primary)', margin: '0 0 4px 0' }}>
                 3. Typography Scale &amp; Tabular Numerals
               </h2>
-              <span style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
-                Interlocking type scale with JetBrains Mono tabular figures for financial &amp; analytical precision.
+              <span className="text-body-sm" style={{ color: 'var(--text-muted)' }}>
+                Centralized Geist Variable hierarchy with proportional tabular numerals and Geist Mono reserved for code &amp; timers.
               </span>
             </div>
 
@@ -261,47 +261,47 @@ export default function DesignSystemPage() {
               }}
             >
               <div>
-                <span className="text-display">Display 32px / Newsreader Serif &amp; Plus Jakarta</span>
-                <code style={{ marginLeft: '12px', fontSize: '11px', color: 'var(--text-muted)' }}>--text-display (32px)</code>
+                <span className="text-display">Display · Geist Variable</span>
+                <code style={{ marginLeft: '12px', fontSize: '12px', color: 'var(--text-muted)' }}>--text-display (clamp 26-30px)</code>
               </div>
               <div>
-                <span className="text-heading-page">Page Heading 24px Bold</span>
-                <code style={{ marginLeft: '12px', fontSize: '11px', color: 'var(--text-muted)' }}>--text-heading-page (24px)</code>
+                <span className="text-heading-page">Page Heading · Balanced Confidence</span>
+                <code style={{ marginLeft: '12px', fontSize: '12px', color: 'var(--text-muted)' }}>--text-heading-page (22-24px)</code>
               </div>
               <div>
-                <span className="text-heading-section">Section Heading 18px Bold</span>
-                <code style={{ marginLeft: '12px', fontSize: '11px', color: 'var(--text-muted)' }}>--text-heading-section (18px)</code>
+                <span className="text-heading-section">Section Heading 16px SemiBold</span>
+                <code style={{ marginLeft: '12px', fontSize: '12px', color: 'var(--text-muted)' }}>--text-heading-section (16px)</code>
               </div>
               <div>
                 <span className="text-heading-sub">Subheading 15px SemiBold</span>
-                <code style={{ marginLeft: '12px', fontSize: '11px', color: 'var(--text-muted)' }}>--text-heading-sub (15px)</code>
+                <code style={{ marginLeft: '12px', fontSize: '12px', color: 'var(--text-muted)' }}>--text-heading-sub (15px)</code>
               </div>
               <div>
-                <span className="text-body-lg">Body Large 14px Regular</span>
-                <code style={{ marginLeft: '12px', fontSize: '11px', color: 'var(--text-muted)' }}>--text-body-lg (14px)</code>
+                <span className="text-body-lg">Body Large 15px Reading Prose</span>
+                <code style={{ marginLeft: '12px', fontSize: '12px', color: 'var(--text-muted)' }}>--text-body-lg (15px / 1.65 lh)</code>
               </div>
               <div>
-                <span className="text-body">Body Standard 13px Regular</span>
-                <code style={{ marginLeft: '12px', fontSize: '11px', color: 'var(--text-muted)' }}>--text-body (13px)</code>
+                <span className="text-body">Body Standard 14px UI Copy</span>
+                <code style={{ marginLeft: '12px', fontSize: '12px', color: 'var(--text-muted)' }}>--text-body (14px / 1.5 lh)</code>
               </div>
               <div>
-                <span className="text-body-sm">Body Small 12px Regular</span>
-                <code style={{ marginLeft: '12px', fontSize: '11px', color: 'var(--text-muted)' }}>--text-body-sm (12px)</code>
+                <span className="text-body-sm">Body Small 13px Secondary UI</span>
+                <code style={{ marginLeft: '12px', fontSize: '12px', color: 'var(--text-muted)' }}>--text-body-sm (13px)</code>
               </div>
               <div>
-                <span className="text-caption">Caption 11px Medium</span>
-                <code style={{ marginLeft: '12px', fontSize: '11px', color: 'var(--text-muted)' }}>--text-caption (11px)</code>
+                <span className="text-caption">Caption 12px Metadata &amp; Helpers</span>
+                <code style={{ marginLeft: '12px', fontSize: '12px', color: 'var(--text-muted)' }}>--text-caption (12px)</code>
               </div>
               <div>
-                <span className="text-label">UPPERCASE LABEL 10px BOLD</span>
-                <code style={{ marginLeft: '12px', fontSize: '11px', color: 'var(--text-muted)' }}>--text-label (10px)</code>
+                <span className="text-label">UPPERCASE EYEBROW 11PX SEMIBOLD</span>
+                <code style={{ marginLeft: '12px', fontSize: '12px', color: 'var(--text-muted)' }}>--text-label (11px)</code>
               </div>
               <div style={{ paddingTop: '10px', borderTop: '1px solid var(--border-subtle)' }}>
-                <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--accent-primary)' }} className="tabular">
+                <div style={{ fontSize: '20px', fontWeight: 600, color: 'var(--accent-primary)' }} className="tabular">
                   ₹14,890.50 · 25:00 · 84.6% · 1,420 kg
                 </div>
-                <code style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                  .font-tabular / .tabular — JetBrains Mono with tnum and cv05 features enabled
+                <code style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                  .font-tabular / .tabular (Geist Variable tnum) · .font-mono-code (Geist Mono Variable)
                 </code>
               </div>
             </div>

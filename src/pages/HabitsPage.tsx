@@ -217,18 +217,15 @@ export default function HabitsPage() {
               Habit Architecture 2.0 · Behavioral Systems
             </span>
             <h1
-              className="font-editorial"
+              className="text-heading-page"
               style={{
-                fontSize: 'clamp(1.45rem, 2.3vw, 2rem)',
-                fontWeight: 700,
                 color: 'var(--text-primary)',
                 margin: '0 0 6px 0',
-                letterSpacing: '-0.025em',
               }}
             >
               The Architecture of Consistency
             </h1>
-            <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--text-secondary)', maxWidth: '540px', lineHeight: 1.45 }}>
+            <p className="text-body-sm" style={{ margin: 0, color: 'var(--text-secondary)', maxWidth: 'var(--measure-reading)' }}>
               We do not rise to the level of our goals; we fall to the level of our daily systems. Build automaticity through atomic habits.
             </p>
           </div>
@@ -270,28 +267,28 @@ export default function HabitsPage() {
         }}
       >
         <div style={{ padding: '14px 18px', borderRadius: '12px', background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-          <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <div className="section-eyebrow" style={{ color: 'var(--text-muted)' }}>
             Total Habit Protocols
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px' }} className="tabular">
+          <div style={{ fontSize: '1.375rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '4px' }} className="tabular">
             {habits.length}
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+          <div style={{ fontSize: 'var(--text-caption)', color: 'var(--text-secondary)', marginTop: '2px' }}>
             {categories.length} Life Categories
           </div>
         </div>
 
         <div style={{ padding: '14px 18px', borderRadius: '12px', background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+            <div className="section-eyebrow" style={{ color: 'var(--text-muted)' }}>
               Scheduled Today
             </div>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent)' }}>
+            <span className="tabular" style={{ fontSize: 'var(--text-caption)', fontWeight: 600, color: 'var(--accent)' }}>
               {overallTodayRate}%
             </span>
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px' }} className="tabular">
-            {completedTodayCount} <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>/ {scheduledTodayHabits.length}</span>
+          <div style={{ fontSize: '1.375rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '4px' }} className="tabular">
+            {completedTodayCount} <span style={{ fontSize: 'var(--text-body-sm)', color: 'var(--text-muted)' }}>/ {scheduledTodayHabits.length}</span>
           </div>
           <div style={{ width: '100%', height: '5px', borderRadius: '3px', background: 'var(--bg-secondary)', marginTop: '6px', overflow: 'hidden' }}>
             <div style={{ width: `${overallTodayRate}%`, height: '100%', background: 'var(--accent)', transition: 'width 0.3s ease' }} />
@@ -299,37 +296,37 @@ export default function HabitsPage() {
         </div>
 
         <div style={{ padding: '14px 18px', borderRadius: '12px', background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-          <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <div className="section-eyebrow" style={{ color: 'var(--text-muted)' }}>
             Active Streaks
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--accent-primary)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }} className="tabular">
+          <div style={{ fontSize: '1.375rem', fontWeight: 600, color: 'var(--accent-primary)', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }} className="tabular">
             <Flame size={18} /> {activeStreaksCount}
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+          <div style={{ fontSize: 'var(--text-caption)', color: 'var(--text-secondary)', marginTop: '2px' }}>
             Habits holding consistency
           </div>
         </div>
 
         <div style={{ padding: '14px 18px', borderRadius: '10px', background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-          <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <div className="section-eyebrow" style={{ color: 'var(--text-muted)' }}>
             All-Time Longest Streak
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }} className="tabular">
-            <Trophy size={18} color="var(--accent-secondary)" /> {bestStreak} <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>days</span>
+          <div style={{ fontSize: '1.375rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }} className="tabular">
+            <Trophy size={18} color="var(--accent-secondary)" /> {bestStreak} <span style={{ fontSize: 'var(--text-body-sm)', color: 'var(--text-secondary)' }}>days</span>
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+          <div style={{ fontSize: 'var(--text-caption)', color: 'var(--text-secondary)', marginTop: '2px' }}>
             Peak system record
           </div>
         </div>
 
         <div style={{ padding: '14px 18px', borderRadius: '10px', background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
-          <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+          <div className="section-eyebrow" style={{ color: 'var(--text-muted)' }}>
             Routine Stacks
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }} className="tabular">
+          <div style={{ fontSize: '1.375rem', fontWeight: 600, color: 'var(--text-primary)', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '6px' }} className="tabular">
             <Sparkles size={18} color="var(--accent-primary)" /> {habitRoutines.length}
           </div>
-          <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+          <div style={{ fontSize: 'var(--text-caption)', color: 'var(--text-secondary)', marginTop: '2px' }}>
             Structured daily flows
           </div>
         </div>
