@@ -249,13 +249,14 @@ export default function HabitDetailModal({
               style={{
                 width: '52px',
                 height: '52px',
-                borderRadius: '14px',
-                backgroundColor: habit.color || '#6366F1',
+                borderRadius: '10px',
+                backgroundColor: habit.color || 'var(--accent-primary)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                fontSize: '28px',
-                boxShadow: `0 6px 18px ${habit.color || '#6366F1'}40`,
+                fontSize: '24px',
+                color: 'var(--text-on-accent)',
+                boxShadow: '0 4px 14px var(--accent-subtle)',
                 flexShrink: 0,
               }}
             >
@@ -873,7 +874,7 @@ export default function HabitDetailModal({
                         const isToday = day.dateStr === todayLocal();
 
                         let cellBg = 'var(--bg-card)';
-                        if (isCompleted) cellBg = habit.color || '#6366F1';
+                        if (isCompleted) cellBg = habit.color || 'var(--accent-primary)';
                         else if (isSkipped) cellBg = 'var(--status-warning)';
                         else if (!day.isScheduled) cellBg = 'var(--bg-subtle)';
 

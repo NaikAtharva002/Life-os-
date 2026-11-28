@@ -273,12 +273,12 @@ export const UniverseCanvas = forwardRef<UniverseCanvasHandle, UniverseCanvasPro
 
         const strokeColor = isHighlighted && activeFocusId
           ? isDark
-            ? '#A5B4FC'
-            : '#4F46E5'
+            ? '#B9F27C'
+            : '#3F6212'
           : link.relationType === 'depends_on'
-          ? '#B80C09'
+          ? '#F87171'
           : link.relationType === 'supports_goal'
-          ? '#F59E0B'
+          ? '#FBBF24'
           : isDark
           ? 'rgba(183, 181, 179, 0.5)'
           : 'rgba(82, 82, 91, 0.45)';
@@ -390,11 +390,11 @@ export const UniverseCanvas = forwardRef<UniverseCanvasHandle, UniverseCanvasPro
         ctx.fillStyle =
           node.id === 'me'
             ? isDark
-              ? '#6366F1'
-              : '#4F46E5'
+              ? '#B6F536'
+              : '#3F6212'
             : node.tier === 'category'
             ? isDark
-              ? '#17171E'
+              ? '#151921'
               : '#FFFFFF'
             : baseColor;
         ctx.fill();
@@ -408,9 +408,9 @@ export const UniverseCanvas = forwardRef<UniverseCanvasHandle, UniverseCanvasPro
           : node.tier === 'category'
           ? baseColor
           : node.isCompleted
-          ? '#10B981'
+          ? '#4ADE80'
           : node.isOverdue
-          ? '#F43F5E'
+          ? '#F87171'
           : isDark
           ? 'rgba(255, 255, 255, 0.28)'
           : 'rgba(9, 9, 11, 0.18)';
@@ -420,13 +420,13 @@ export const UniverseCanvas = forwardRef<UniverseCanvasHandle, UniverseCanvasPro
         if (node.id !== 'me' && node.tier !== 'category' && (node.isCompleted || node.isOverdue)) {
           ctx.beginPath();
           ctx.arc(node.x + r * 0.72, node.y - r * 0.72, 2.7, 0, Math.PI * 2);
-          ctx.fillStyle = node.isOverdue ? '#F43F5E' : '#10B981';
+          ctx.fillStyle = node.isOverdue ? '#F87171' : '#4ADE80';
           ctx.fill();
         }
 
         // Core label inside "Me"
         if (node.id === 'me') {
-          ctx.fillStyle = '#FFFFFF';
+          ctx.fillStyle = isDark ? '#080A06' : '#FFFFFF';
           ctx.font = '700 10px "Plus Jakarta Sans", sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';

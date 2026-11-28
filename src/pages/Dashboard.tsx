@@ -222,39 +222,45 @@ export default function Dashboard() {
     ringCircumference - (timerProgressPct / 100) * ringCircumference;
 
   return (
-    <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '22px' }}>
-      {/* 1. PERSONAL EDITORIAL WELCOME & QUICK ACTION STRIP */}
-      <section
+    <div className="animate-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* 1. EDITORIAL COMMAND HEADER */}
+      <header
         style={{
           display: 'flex',
           alignItems: 'flex-end',
           justifyContent: 'space-between',
           flexWrap: 'wrap',
-          gap: '16px',
-          paddingBottom: '6px',
-          borderBottom: '1px solid var(--border-subtle)',
+          gap: '14px',
+          paddingBottom: '16px',
+          borderBottom: '1px solid var(--border-default)',
         }}
       >
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
             <span className="badge badge-brick font-tabular">{todayFormatted}</span>
             <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-              {todayTasks.length} task{todayTasks.length !== 1 ? 's' : ''} scheduled
+              {todayTasks.length} task{todayTasks.length !== 1 ? 's' : ''} today
               {habitsToday.length > 0 ? ` · ${habitsToday.length - habitsCompletedTodayCount} habits open` : ''}
             </span>
           </div>
           <h1
-            className="text-display"
-            style={{ color: 'var(--text-primary)', margin: 0 }}
+            className="font-editorial"
+            style={{
+              fontSize: 'clamp(1.45rem, 2.2vw, 1.9rem)',
+              fontWeight: 700,
+              letterSpacing: '-0.025em',
+              color: 'var(--text-primary)',
+              margin: 0,
+            }}
           >
             {settings.userName?.trim() ? `${greeting}, ${settings.userName.trim()}` : `${greeting}`}
           </h1>
           <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--text-secondary)' }}>
             {overdueTasks.length > 0
-              ? `${overdueTasks.length} overdue item${overdueTasks.length > 1 ? 's' : ''} need triage today.`
+              ? `${overdueTasks.length} overdue item${overdueTasks.length > 1 ? 's' : ''} need triage.`
               : todayTasks.length > 0
-              ? `You have ${todayTasks.length} focused task${todayTasks.length > 1 ? 's' : ''} lined up for today.`
-              : 'Calm workspace. Capture a priority or check your upcoming week.'}
+              ? `${todayTasks.length} active focus item${todayTasks.length > 1 ? 's' : ''} queued for today.`
+              : 'Calm slate. Capture a priority or open Planner for the week.'}
           </p>
         </div>
 
@@ -264,16 +270,16 @@ export default function Dashboard() {
               display: 'flex',
               alignItems: 'center',
               gap: '10px',
-              padding: '7px 12px',
+              padding: '6px 12px',
               borderRadius: 'var(--radius-sm)',
               background: 'var(--bg-surface)',
               border: '1px solid var(--border-default)',
             }}
           >
             <span style={{ fontSize: '11.5px', color: 'var(--text-secondary)', fontWeight: 600 }}>
-              Daily Cadence
+              Cadence
             </span>
-            <div style={{ width: '72px' }} className="progress-track">
+            <div style={{ width: '64px' }} className="progress-track">
               <div className="progress-fill" style={{ width: `${dailyProgress}%` }} />
             </div>
             <span className="font-tabular" style={{ fontSize: '12px', fontWeight: 700, color: 'var(--accent-primary)' }}>
@@ -281,14 +287,12 @@ export default function Dashboard() {
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setActiveView('planner')}
-            className="btn btn-secondary btn-sm"
-          >
+          <button type="button" onClick={() => setActiveView('planner')} className="btn btn-ghost btn-sm">
             <Calendar size={13} /> Planner
           </button>
-
+          <button type="button" onClick={() => setActiveView('obsidian')} className="btn btn-ghost btn-sm">
+            <Plus size={13} /> Note
+          </button>
           <button
             type="button"
             onClick={() => setShowWidgetCustomizer(true)}
@@ -298,142 +302,101 @@ export default function Dashboard() {
             <Sliders size={13} /> Customize
           </button>
         </div>
-      </section>
+      </header>
 
-      {/* Quick Action Bar */}
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          onClick={() => setTaskModalInit({ dueDate: todayStr, priority: 'high' })}
-        >
-          <Plus size={13} /> New Task
-        </button>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveView('planner')}>
-          <Calendar size={13} /> Schedule Event
-        </button>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveView('obsidian')}>
-          <Plus size={13} /> New Note
-        </button>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveView('habits')}>
-          <Repeat size={13} /> Habits
-        </button>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveView('focus')}>
-          <Play size={12} /> Focus Mode
-        </button>
-      </div>
+      {/* 2. ASYMMETRIC SPLIT: QUICK CAPTURE (LEFT) | SELECTIVE LIQUID GLASS RIT INTELLIGENCE (RIGHT) */}
+      <section className="dashboard-command-band">
+        <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+          <QuickTaskBar
+            compact
+            onExpandDetails={(vals) => setTaskModalInit(vals || {})}
+          />
+        </div>
 
-      {/* 2. NATURAL LANGUAGE QUICK CAPTURE + SELECTIVE LIQUID GLASS DAILY INTELLIGENCE */}
-      <QuickTaskBar
-        compact
-        onExpandDetails={(vals) => setTaskModalInit(vals || {})}
-      />
-
-      <LiquidGlassSurface style={{ borderRadius: '16px', padding: '16px 18px' }} frost={6}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span className="badge badge-brick">RIT Daily Intelligence</span>
-              <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                {overdueTasks.length > 0
-                  ? `${overdueTasks.length} overdue · `
-                  : ''}
-                {upcomingEvents.length} upcoming event{upcomingEvents.length !== 1 ? 's' : ''} in 7d
-                {academicAlertSubject ? ` · Attendance alert: ${academicAlertSubject.code}` : ''}
+        <LiquidGlassSurface style={{ borderRadius: 'var(--radius-lg)', padding: '12px 14px' }} frost={5}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--accent-light)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                <Sparkles size={12} /> RIT Intelligence
+              </span>
+              <span className="font-tabular" style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                {overdueTasks.length > 0 ? `${overdueTasks.length} overdue · ` : ''}
+                {upcomingEvents.length} in 7d
+                {academicAlertSubject ? ` · ${academicAlertSubject.code}` : ''}
               </span>
             </div>
-            {overdueTasks.length > 0 && (
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => launchRitPrompt('Why am I falling behind and what should I reschedule today?')}
-              >
-                Review Overdue with RIT
-              </button>
-            )}
-          </div>
 
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              flexWrap: 'wrap',
-              gap: '12px',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 280px', minWidth: 0 }}>
-              <Sparkles size={16} color="var(--accent-primary)" style={{ flexShrink: 0 }} />
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  launchRitPrompt(ritPrompt);
-                }}
-                style={{ display: 'flex', gap: '8px', flex: 1, minWidth: 0 }}
-              >
-                <input
-                  type="text"
-                  className="input"
-                  aria-label="Ask RIT from dashboard"
-                  placeholder="Ask RIT: Plan my day, audit deadlines, add a trip or goal..."
-                  value={ritPrompt}
-                  onChange={(e) => setRitPrompt(e.target.value)}
-                  style={{ flex: 1, minWidth: 0 }}
-                />
-                <button type="submit" className="btn btn-primary btn-sm" style={{ flexShrink: 0 }}>
-                  Ask RIT
-                </button>
-              </form>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                className="btn btn-secondary btn-sm"
-                onClick={() => launchRitPrompt('What should I focus on right now?')}
-              >
-                Focus Brief
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                launchRitPrompt(ritPrompt);
+              }}
+              style={{ display: 'flex', gap: '6px', minWidth: 0 }}
+            >
+              <input
+                type="text"
+                className="input"
+                aria-label="Ask RIT from dashboard"
+                placeholder="Ask RIT to plan, audit, or schedule..."
+                value={ritPrompt}
+                onChange={(e) => setRitPrompt(e.target.value)}
+                style={{ flex: 1, minWidth: 0, fontSize: '12.5px', padding: '6px 10px' }}
+              />
+              <button type="submit" className="btn btn-primary btn-sm" style={{ flexShrink: 0 }}>
+                Ask RIT
               </button>
               <button
                 type="button"
-                className="btn btn-secondary btn-sm"
+                className="btn btn-secondary btn-icon"
                 onClick={openLiquidGlassSearch}
+                aria-label="Universal Search"
+                title="Universal Search (Ctrl/Cmd+K)"
               >
                 <Search size={13} />
-                Universal Search
               </button>
-            </div>
+            </form>
           </div>
-        </div>
-      </LiquidGlassSurface>
+        </LiquidGlassSurface>
+      </section>
 
       {isBrandNewUser && (
-        <section className="card" style={{ padding: '16px 18px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div>
-            <span className="section-eyebrow">New Workspace Quickstart</span>
-            <h2 className="text-heading-section" style={{ color: 'var(--text-primary)', margin: '2px 0 4px' }}>
+        <section
+          style={{
+            padding: '14px 16px',
+            borderRadius: 'var(--radius-md)',
+            border: '1px dashed var(--border-light)',
+            background: 'var(--bg-subtle)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '12px',
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
               Set up your real Life OS in under a minute
-            </h2>
-            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>
-              Every number below reflects your own data. Start with one priority task, a personal goal, a daily habit, or an experience you are planning.
-            </p>
+            </div>
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+              Every number reflects real records. Add your first task, goal, habit, or trip.
+            </div>
           </div>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
             <button
               type="button"
               className="btn btn-primary btn-sm"
               onClick={() => setTaskModalInit({ dueDate: todayStr, priority: 'high' })}
             >
-              <Plus size={14} /> Add First Task
+              <Plus size={13} /> Add First Task
             </button>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveView('goals')}>
-              <Plus size={14} /> Set First Goal
+              Set First Goal
             </button>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveView('habits')}>
-              <Plus size={14} /> Start First Habit
+              Start First Habit
             </button>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => setActiveView('lifestyle')}>
-              <Heart size={14} /> Plan Lifestyle & Trips
+              <Heart size={13} /> Plan Lifestyle &amp; Trips
             </button>
           </div>
         </section>

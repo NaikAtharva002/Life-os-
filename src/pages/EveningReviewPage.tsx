@@ -340,7 +340,7 @@ export default function EveningReviewPage() {
 
           {pendingAndOverdueTasks.length === 0 ? (
             <p style={{ fontSize: '13px', color: 'var(--success)', margin: 0 }}>
-              🎉 Zero pending tasks! Your plate is completely clear.
+              Zero pending tasks. Your plate is completely clear.
             </p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>

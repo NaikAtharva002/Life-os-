@@ -10,7 +10,7 @@ export interface PageHeaderProps {
 }
 
 /**
- * Shared Ambient Dark Editorial page header used across Life OS workspaces.
+ * Unboxed Ambient Dark Editorial page header used across Life OS workspaces.
  */
 export const PageHeader: React.FC<PageHeaderProps> = ({
   eyebrow,
@@ -21,23 +21,22 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
   className = '',
 }) => {
   return (
-    <section className={`editorial-hero ${className}`.trim()}>
-      <div className="editorial-hero-scrim" aria-hidden="true" />
+    <header className={`editorial-hero ${className}`.trim()}>
       <div className="editorial-hero-content">
         <div style={{ minWidth: 0, flex: '1 1 320px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
             <span className="section-eyebrow">{eyebrow}</span>
             {badge}
           </div>
           <h1
             className="font-editorial"
             style={{
-              fontSize: 'clamp(1.45rem, 2.3vw, 2rem)',
+              fontSize: 'clamp(1.35rem, 2.1vw, 1.75rem)',
               fontWeight: 700,
               color: 'var(--text-primary)',
-              margin: '0 0 6px 0',
+              margin: '0 0 4px 0',
               letterSpacing: '-0.025em',
-              lineHeight: 1.15,
+              lineHeight: 1.18,
             }}
           >
             {title}
@@ -46,10 +45,10 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
             <p
               style={{
                 margin: 0,
-                fontSize: '13.5px',
+                fontSize: '13px',
                 color: 'var(--text-secondary)',
-                maxWidth: '600px',
-                lineHeight: 1.5,
+                maxWidth: '580px',
+                lineHeight: 1.48,
               }}
             >
               {description}
@@ -63,6 +62,6 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
           </div>
         )}
       </div>
-    </section>
+    </header>
   );
 };

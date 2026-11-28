@@ -39,10 +39,10 @@ interface TaskModalProps {
 }
 
 const PRIORITIES: { id: Priority; label: string; icon: string; color: string; desc: string }[] = [
-  { id: 'critical', label: 'Critical', icon: '🔥', color: 'var(--priority-critical)', desc: 'Must ship today' },
-  { id: 'high', label: 'High', icon: '⚡', color: 'var(--priority-high, #D97706)', desc: 'Key milestone' },
-  { id: 'medium', label: 'Medium', icon: '📌', color: 'var(--priority-medium, #2563EB)', desc: 'Standard task' },
-  { id: 'low', label: 'Low', icon: '🌱', color: 'var(--priority-low, #6B7280)', desc: 'Nice to have' },
+  { id: 'critical', label: 'Critical', icon: 'P0', color: 'var(--priority-critical)', desc: 'Must ship today' },
+  { id: 'high', label: 'High', icon: 'P1', color: 'var(--priority-high)', desc: 'Key milestone' },
+  { id: 'medium', label: 'Medium', icon: 'P2', color: 'var(--priority-medium)', desc: 'Standard task' },
+  { id: 'low', label: 'Low', icon: 'P3', color: 'var(--priority-low)', desc: 'Nice to have' },
 ];
 
 const STATUS_OPTIONS: { id: TaskStatus; label: string; color: string }[] = [

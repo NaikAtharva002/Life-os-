@@ -292,32 +292,32 @@ export default function HabitsPage() {
           <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Active Streaks
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--accent-primary)', marginTop: '2px' }} className="tabular">
-            🔥 {activeStreaksCount}
+          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--accent-primary)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }} className="tabular">
+            <Flame size={18} /> {activeStreaksCount}
           </div>
           <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
             Habits holding consistency
           </div>
         </div>
 
-        <div style={{ padding: '14px 18px', borderRadius: '12px', background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+        <div style={{ padding: '14px 18px', borderRadius: '10px', background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
           <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             All-Time Longest Streak
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px' }} className="tabular">
-            🏆 {bestStreak} <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>days</span>
+          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }} className="tabular">
+            <Trophy size={18} color="var(--accent-secondary)" /> {bestStreak} <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>days</span>
           </div>
           <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
             Peak system record
           </div>
         </div>
 
-        <div style={{ padding: '14px 18px', borderRadius: '12px', background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
+        <div style={{ padding: '14px 18px', borderRadius: '10px', background: 'var(--bg-card)', border: '1px solid var(--border)' }}>
           <div style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
             Routine Stacks
           </div>
-          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px' }} className="tabular">
-            ⚡ {habitRoutines.length}
+          <div style={{ fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '6px' }} className="tabular">
+            <Sparkles size={18} color="var(--accent-primary)" /> {habitRoutines.length}
           </div>
           <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
             Structured daily flows
@@ -983,8 +983,9 @@ export default function HabitsPage() {
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div>
-                          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: isDone ? '#4E632D' : isSkipped ? '#8F5419' : isTodayScheduled ? 'var(--text-secondary)' : 'var(--text-muted)' }}>
-                            {isDone ? '✓ Completed Today' : isSkipped ? '🛡️ Skipped (Preserved)' : isTodayScheduled ? '⏳ Scheduled Today' : 'Rest day'}
+                          <div style={{ fontSize: '0.75rem', fontWeight: 600, color: isDone ? 'var(--status-success)' : isSkipped ? 'var(--status-warning)' : isTodayScheduled ? 'var(--text-secondary)' : 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            {isDone ? <Check size={12} /> : isSkipped ? <Shield size={12} /> : isTodayScheduled ? <Clock size={12} /> : null}
+                            {isDone ? 'Completed Today' : isSkipped ? 'Skipped (Preserved)' : isTodayScheduled ? 'Scheduled Today' : 'Rest day'}
                           </div>
                           <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
                             Longest: {h.longestStreak || h.streak || 0}d
@@ -1054,7 +1055,9 @@ export default function HabitsPage() {
                       {h.scheduleType ? h.scheduleType.toUpperCase() : 'DAILY'}
                     </td>
                     <td style={{ padding: '12px 16px' }}>
-                      <span className="tabular" style={{ color: 'var(--accent-primary)', fontWeight: 700 }}>🔥 {h.streak || 0}d</span>
+                      <span className="tabular" style={{ color: 'var(--accent-primary)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                        <Flame size={13} /> {h.streak || 0}d
+                      </span>
                     </td>
                     <td style={{ padding: '12px 16px' }} className="tabular">{h.longestStreak || 0}d</td>
                     <td style={{ padding: '12px 16px', textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
@@ -1063,7 +1066,7 @@ export default function HabitsPage() {
                         className={`btn btn-sm ${isDone ? 'btn-primary' : 'btn-secondary'}`}
                         style={{ padding: '3px 10px', fontSize: '0.75rem' }}
                       >
-                        {isDone ? '✓ Done' : 'Log'}
+                        {isDone ? 'Done' : 'Log'}
                       </button>
                     </td>
                     <td style={{ padding: '12px 16px', textAlign: 'right' }} onClick={(e) => e.stopPropagation()}>

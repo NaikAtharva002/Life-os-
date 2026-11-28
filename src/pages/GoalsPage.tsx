@@ -46,15 +46,15 @@ const PRIORITY_ORDER: Record<Priority, number> = {
 };
 
 const LIFE_AREAS: { id: LifeArea; label: string; icon: string }[] = [
-  { id: 'personal', label: 'Personal Growth', icon: '🌱' },
-  { id: 'career', label: 'Career & Work', icon: '💼' },
-  { id: 'academic', label: 'Academics', icon: '📚' },
-  { id: 'finance', label: 'Wealth & Finance', icon: '🪙' },
-  { id: 'fitness', label: 'Health & Fitness', icon: '⚡' },
-  { id: 'learning', label: 'Skills & Learning', icon: '🧠' },
-  { id: 'relationships', label: 'Relationships', icon: '🤝' },
-  { id: 'lifestyle', label: 'Lifestyle', icon: '✨' },
-  { id: 'custom', label: 'Custom', icon: '🎯' },
+  { id: 'personal', label: 'Personal Growth', icon: 'PG' },
+  { id: 'career', label: 'Career & Work', icon: 'CW' },
+  { id: 'academic', label: 'Academics', icon: 'AC' },
+  { id: 'finance', label: 'Wealth & Finance', icon: 'FN' },
+  { id: 'fitness', label: 'Health & Fitness', icon: 'HF' },
+  { id: 'learning', label: 'Skills & Learning', icon: 'SL' },
+  { id: 'relationships', label: 'Relationships', icon: 'RL' },
+  { id: 'lifestyle', label: 'Lifestyle', icon: 'LF' },
+  { id: 'custom', label: 'Custom', icon: 'CS' },
 ];
 
 export default function GoalsPage() {
@@ -971,7 +971,7 @@ export default function GoalsPage() {
                 {/* Header row */}
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontSize: '14px' }}>🎯</span>
+                    <Target size={15} color="var(--accent-primary)" />
                     <strong style={{ fontSize: '14px', color: 'var(--text-primary)' }}>{g.title}</strong>
                     <span className="badge" style={{ fontSize: '10px', background: 'var(--bg-elevated)', color: 'var(--accent-light)' }}>
                       {g.lifeArea || 'Personal'}

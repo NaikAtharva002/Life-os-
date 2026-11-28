@@ -77,8 +77,8 @@ export const UNIVERSE_CATEGORIES: UniverseCategoryMeta[] = [
   {
     id: 'personal',
     label: 'Personal',
-    color: '#6366F1',
-    lightColor: '#4F46E5',
+    color: '#B6F536',
+    lightColor: '#3F6212',
     description: 'Central workspace, reviews, interests & personal topics',
   },
   {

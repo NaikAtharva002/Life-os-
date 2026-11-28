@@ -151,7 +151,7 @@ export default function HabitCard({ habit, onEdit, onDelete, onOpenDetail }: Hab
                 }}
               >
                 <span>{getDayLetter(dStr)}</span>
-                <span>{isCompleted ? '✓' : isSkipped ? '🛡️' : '·'}</span>
+                <span>{isCompleted ? 'Done' : isSkipped ? 'Skip' : '·'}</span>
               </button>
             );
           })}

@@ -190,13 +190,16 @@ export default function SettingsPage() {
   };
 
   return (
-    <div className="page-container" style={{ padding: '24px 28px', maxWidth: '880px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+    <div className="page-container animate-in" style={{ maxWidth: '880px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '20px' }}>
       {/* Header */}
-      <div>
-        <h1 style={{ fontSize: '24px', fontWeight: 800, margin: '0 0 4px 0', letterSpacing: '-0.02em' }}>
-          Preferences & Data Architecture
+      <div style={{ paddingBottom: '16px', borderBottom: '1px solid var(--border-default)' }}>
+        <span className="section-eyebrow" style={{ display: 'inline-block', marginBottom: '4px' }}>
+          System &amp; Privacy
+        </span>
+        <h1 style={{ fontSize: 'clamp(1.35rem, 2.1vw, 1.75rem)', fontWeight: 700, margin: '0 0 4px 0', letterSpacing: '-0.025em', color: 'var(--text-primary)' }}>
+          Preferences &amp; Data Architecture
         </h1>
-        <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '13.5px' }}>
+        <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: '13px' }}>
           Local-first IndexedDB storage settings, notification schedules, and AI API integrations.
         </p>
       </div>

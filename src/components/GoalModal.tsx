@@ -43,15 +43,15 @@ const COVER_PRESETS = [
 ];
 
 const LIFE_AREAS: { id: LifeArea; label: string; icon: string; desc: string }[] = [
-  { id: 'personal', label: 'Personal Growth', icon: '🌱', desc: 'Mindset, habits, personal evolution' },
-  { id: 'career', label: 'Career & Work', icon: '💼', desc: 'Professional trajectory, leadership, projects' },
-  { id: 'academic', label: 'Academics', icon: '📚', desc: 'Coursework, research, GPA, exams' },
-  { id: 'finance', label: 'Wealth & Finance', icon: '🪙', desc: 'Savings, runway, net worth, investments' },
-  { id: 'fitness', label: 'Health & Fitness', icon: '⚡', desc: 'Strength, endurance, mobility, recovery' },
-  { id: 'learning', label: 'Skills & Learning', icon: '🧠', desc: 'Coding, languages, creative craft' },
-  { id: 'relationships', label: 'Relationships', icon: '🤝', desc: 'Family, friends, community' },
-  { id: 'lifestyle', label: 'Lifestyle', icon: '✨', desc: 'Travel, environment, daily rituals' },
-  { id: 'custom', label: 'Custom', icon: '🎯', desc: 'Bespoke domain' },
+  { id: 'personal', label: 'Personal Growth', icon: 'PG', desc: 'Mindset, habits, personal evolution' },
+  { id: 'career', label: 'Career & Work', icon: 'CW', desc: 'Professional trajectory, leadership, projects' },
+  { id: 'academic', label: 'Academics', icon: 'AC', desc: 'Coursework, research, GPA, exams' },
+  { id: 'finance', label: 'Wealth & Finance', icon: 'FN', desc: 'Savings, runway, net worth, investments' },
+  { id: 'fitness', label: 'Health & Fitness', icon: 'HF', desc: 'Strength, endurance, mobility, recovery' },
+  { id: 'learning', label: 'Skills & Learning', icon: 'SL', desc: 'Coding, languages, creative craft' },
+  { id: 'relationships', label: 'Relationships', icon: 'RL', desc: 'Family, friends, community' },
+  { id: 'lifestyle', label: 'Lifestyle', icon: 'LF', desc: 'Travel, environment, daily rituals' },
+  { id: 'custom', label: 'Custom', icon: 'CS', desc: 'Bespoke domain' },
 ];
 
 const CATEGORY_PRESETS: Record<LifeArea, string[]> = {
@@ -67,17 +67,17 @@ const CATEGORY_PRESETS: Record<LifeArea, string[]> = {
 };
 
 const MEASUREMENT_TYPES: { id: GoalMeasurementType; label: string; icon: string; desc: string }[] = [
-  { id: 'numeric', label: 'Numeric Target', icon: '🔢', desc: 'Target value (e.g. ₹50,000, 100 problems, 8.5 CGPA)' },
-  { id: 'milestone-based', label: 'Milestone Roadmap', icon: '🗺️', desc: 'Calculated from completed milestone checkpoints' },
-  { id: 'completion', label: 'Project Completion', icon: '🎯', desc: 'Deliverable completion tied to tasks' },
-  { id: 'habit-based', label: 'Habit Consistency', icon: '🔄', desc: 'Linked to daily habit adherence rates' },
+  { id: 'numeric', label: 'Numeric Target', icon: '#', desc: 'Target value (e.g. ₹50,000, 100 problems, 8.5 CGPA)' },
+  { id: 'milestone-based', label: 'Milestone Roadmap', icon: 'M', desc: 'Calculated from completed milestone checkpoints' },
+  { id: 'completion', label: 'Project Completion', icon: 'P', desc: 'Deliverable completion tied to tasks' },
+  { id: 'habit-based', label: 'Habit Consistency', icon: 'H', desc: 'Linked to daily habit adherence rates' },
 ];
 
 const PRIORITIES: { id: Priority; label: string; icon: string; color: string }[] = [
-  { id: 'critical', label: 'Critical', icon: '🔥', color: 'var(--priority-critical)' },
-  { id: 'high', label: 'High', icon: '⚡', color: 'var(--priority-high)' },
-  { id: 'medium', label: 'Medium', icon: '📌', color: 'var(--priority-medium)' },
-  { id: 'low', label: 'Low', icon: '🌱', color: 'var(--priority-low)' },
+  { id: 'critical', label: 'Critical', icon: 'P0', color: 'var(--priority-critical)' },
+  { id: 'high', label: 'High', icon: 'P1', color: 'var(--priority-high)' },
+  { id: 'medium', label: 'Medium', icon: 'P2', color: 'var(--priority-medium)' },
+  { id: 'low', label: 'Low', icon: 'P3', color: 'var(--priority-low)' },
 ];
 
 const STATUSES: { id: GoalStatus; label: string; badgeClass: string }[] = [
@@ -259,7 +259,7 @@ export default function GoalModal({ isOpen = true, goal, editingGoal, onClose }:
         >
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '18px' }}>🎯</span>
+              <Target size={18} color="var(--accent-primary)" />
               <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600, color: 'var(--text-primary)' }}>
                 {targetGoal ? 'Edit Strategic Goal' : 'Establish New Goal'}
               </h2>

@@ -22,12 +22,12 @@ interface ClassModalProps {
 }
 
 const COLOR_PRESETS = [
-  { label: 'Indigo', hex: '#6366F1' },
+  { label: 'Acid Lime', hex: '#B6F536' },
+  { label: 'Mint', hex: '#5CE1A6' },
   { label: 'Cobalt', hex: '#3B82F6' },
-  { label: 'Emerald', hex: '#10B981' },
-  { label: 'Amber', hex: '#F59E0B' },
-  { label: 'Rose', hex: '#F43F5E' },
-  { label: 'Violet', hex: '#8B5CF6' },
+  { label: 'Amber', hex: '#FBBF24' },
+  { label: 'Crimson', hex: '#F87171' },
+  { label: 'Olive', hex: '#3F6212' },
   { label: 'Slate', hex: '#64748B' },
 ];
 
@@ -62,7 +62,7 @@ export default function ClassModal({
   const [dayOfWeek, setDayOfWeek] = useState<number>(defaultDay);
   const [startTime, setStartTime] = useState('09:00');
   const [endTime, setEndTime] = useState('10:30');
-  const [color, setColor] = useState('#6366F1');
+  const [color, setColor] = useState('#B6F536');
   const [recurring, setRecurring] = useState(true);
 
   // Sync state on edit or open
@@ -77,7 +77,7 @@ export default function ClassModal({
       setDayOfWeek(editingSlot.dayOfWeek);
       setStartTime(editingSlot.startTime);
       setEndTime(editingSlot.endTime);
-      setColor(editingSlot.color || existingSub?.color || '#6366F1');
+      setColor(editingSlot.color || existingSub?.color || '#B6F536');
       setRecurring(editingSlot.recurring !== false);
     } else {
       setSelectedSubjectId('');
@@ -88,7 +88,7 @@ export default function ClassModal({
       setDayOfWeek(defaultDay);
       setStartTime('09:00');
       setEndTime('10:30');
-      setColor('#6366F1');
+      setColor('#B6F536');
       setRecurring(true);
     }
   }, [editingSlot, defaultDay, isOpen, subjects]);

@@ -42,21 +42,21 @@ const PRIORITY_THEME: Record<
   },
   high: {
     label: 'High',
-    color: 'var(--priority-high, #D97706)',
-    bg: 'rgba(217, 119, 6, 0.12)',
-    icon: '⚡',
+    color: 'var(--priority-high)',
+    bg: 'var(--priority-high-bg)',
+    icon: 'P1',
   },
   medium: {
     label: 'Medium',
-    color: 'var(--priority-medium, #2563EB)',
-    bg: 'rgba(37, 99, 235, 0.12)',
-    icon: '📌',
+    color: 'var(--priority-medium)',
+    bg: 'var(--priority-medium-bg)',
+    icon: 'P2',
   },
   low: {
     label: 'Low',
-    color: 'var(--priority-low, #6B7280)',
-    bg: 'rgba(107, 114, 128, 0.12)',
-    icon: '🌱',
+    color: 'var(--priority-low)',
+    bg: 'var(--priority-low-bg)',
+    icon: 'P3',
   },
 };
 
