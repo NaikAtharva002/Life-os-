@@ -7,17 +7,26 @@ import {
   Download,
   Plus,
   Trash2,
-  Folder,
   Tag,
   Search,
-  ExternalLink,
   Save,
   Check,
   Sparkles,
+  Edit2,
+  ListChecks,
+  X,
 } from 'lucide-react';
 import type { ObsidianNote } from '../types';
-import { EmptyState } from '../components/ui';
+import { EmptyState, SpringCheck } from '../components/ui';
 import ContextualTipBanner from '../components/ContextualTipBanner';
+import {
+  addNoteChecklistItem,
+  deleteNoteChecklistItem,
+  isChecklistMarkdownLine,
+  parseNoteChecklist,
+  toggleNoteChecklistItem,
+  updateNoteChecklistItem,
+} from '../lib/noteChecklists';
 
 function escapeHtml(raw: string): string {
   return raw
@@ -71,6 +80,9 @@ export default function ObsidianPage() {
   const [editFolder, setEditFolder] = useState(activeNote?.folder || 'Notes');
   const [editContent, setEditContent] = useState(activeNote?.content || '');
   const [editTags, setEditTags] = useState(activeNote?.tags?.join(', ') || '');
+  const [newChecklistText, setNewChecklistText] = useState('');
+  const [editingLineIndex, setEditingLineIndex] = useState<number | null>(null);
+  const [editingLineText, setEditingLineText] = useState('');
 
   useEffect(() => {
     if (!activeNote) {
@@ -87,6 +99,8 @@ export default function ObsidianPage() {
     setEditFolder(activeNote.folder);
     setEditContent(activeNote.content);
     setEditTags(activeNote.tags?.join(', ') || '');
+    setEditingLineIndex(null);
+    setNewChecklistText('');
   }, [activeNote?.id]);
 
   const hasUnsavedChanges = useMemo(() => {
@@ -118,6 +132,54 @@ export default function ObsidianPage() {
   };
 
   // Save changes handler
+  const persistNoteContent = async (nextContent: string) => {
+    setEditContent(nextContent);
+    if (!activeNote) return;
+    await saveNote({
+      id: activeNote.id,
+      title: editTitle.trim() || activeNote.title || 'Untitled Note',
+      folder: editFolder.trim() || activeNote.folder || 'Notes',
+      content: nextContent,
+      tags: editTags.split(',').map((t) => t.trim()).filter(Boolean),
+    });
+  };
+
+  const checklistItems = useMemo(() => parseNoteChecklist(editContent), [editContent]);
+  const completedChecklistCount = checklistItems.filter((item) => item.checked).length;
+
+  const handleAddChecklistItem = async () => {
+    if (!newChecklistText.trim() || !activeNote) return;
+    const nextContent = addNoteChecklistItem(editContent, newChecklistText);
+    setNewChecklistText('');
+    await persistNoteContent(nextContent);
+  };
+
+  const handleToggleChecklistItem = async (lineIndex: number) => {
+    const nextContent = toggleNoteChecklistItem(editContent, lineIndex);
+    await persistNoteContent(nextContent);
+  };
+
+  const handleStartEditChecklistItem = (lineIndex: number, currentText: string) => {
+    setEditingLineIndex(lineIndex);
+    setEditingLineText(currentText);
+  };
+
+  const handleSaveEditChecklistItem = async (lineIndex: number) => {
+    const trimmed = editingLineText.trim();
+    setEditingLineIndex(null);
+    if (!trimmed) return;
+    const nextContent = updateNoteChecklistItem(editContent, lineIndex, trimmed);
+    await persistNoteContent(nextContent);
+  };
+
+  const handleDeleteChecklistItem = async (lineIndex: number) => {
+    if (editingLineIndex === lineIndex) {
+      setEditingLineIndex(null);
+    }
+    const nextContent = deleteNoteChecklistItem(editContent, lineIndex);
+    await persistNoteContent(nextContent);
+  };
+
   const handleSave = async () => {
     if (!editTitle.trim()) return;
     await saveNote({
@@ -432,17 +494,8 @@ Room: ${sub.roomOrLink || 'Lecture Hall'}
             }}
           >
             {/* Editor Toolbar */}
-            <div
-              style={{
-                padding: '12px 18px',
-                borderBottom: '1px solid var(--border)',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                background: 'var(--bg-secondary)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1 }}>
+            <div className="obsidian-editor-toolbar">
+              <div className="obsidian-editor-toolbar-inputs">
                 <input
                   type="text"
                   value={editTitle}
@@ -454,7 +507,8 @@ Room: ${sub.roomOrLink || 'Lecture Hall'}
                     border: 'none',
                     color: 'var(--text-primary)',
                     outline: 'none',
-                    width: '60%',
+                    flex: '1 1 180px',
+                    minWidth: 0,
                   }}
                   placeholder="Note Title..."
                 />
@@ -475,7 +529,7 @@ Room: ${sub.roomOrLink || 'Lecture Hall'}
                 />
               </div>
 
-              <div style={{ display: 'flex', gap: '8px' }}>
+              <div className="obsidian-editor-toolbar-actions">
                 <button
                   type="button"
                   onClick={() => {
@@ -530,27 +584,141 @@ Room: ${sub.roomOrLink || 'Lecture Hall'}
               />
             </div>
 
+            {/* Interactive Note Checklist with SpringCheck */}
+            <div className="obsidian-checklist-panel" aria-label="Note checklist">
+              <div className="obsidian-checklist-header">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <ListChecks size={15} color="var(--accent-primary)" />
+                  <span style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                    Note Checklist
+                  </span>
+                  {checklistItems.length > 0 && (
+                    <span className="badge badge-brick font-tabular">
+                      {completedChecklistCount}/{checklistItems.length}
+                    </span>
+                  )}
+                </div>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                  Synced automatically with <code>- [ ]</code> Markdown lines
+                </span>
+              </div>
+
+              {checklistItems.length > 0 && (
+                <div className="obsidian-checklist-items">
+                  {checklistItems.map((item) => {
+                    const isEditing = editingLineIndex === item.lineIndex;
+                    return (
+                      <div key={item.id} className="obsidian-checklist-row">
+                        {isEditing ? (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, minWidth: 0 }}>
+                            <input
+                              type="text"
+                              className="input"
+                              value={editingLineText}
+                              onChange={(e) => setEditingLineText(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  void handleSaveEditChecklistItem(item.lineIndex);
+                                }
+                                if (e.key === 'Escape') {
+                                  setEditingLineIndex(null);
+                                }
+                              }}
+                              aria-label="Edit checklist item text"
+                              autoFocus
+                              style={{ fontSize: '12.5px', padding: '4px 8px', flex: 1, minWidth: 0 }}
+                            />
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={() => void handleSaveEditChecklistItem(item.lineIndex)}
+                              aria-label="Save checklist item"
+                            >
+                              <Check size={12} />
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-ghost btn-sm"
+                              onClick={() => setEditingLineIndex(null)}
+                              aria-label="Cancel checklist edit"
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <SpringCheck
+                              size="sm"
+                              checked={item.checked}
+                              onChange={() => void handleToggleChecklistItem(item.lineIndex)}
+                              label={item.text || '(Untitled item)'}
+                              style={{ flex: 1, minWidth: 0 }}
+                            />
+                            <div className="obsidian-checklist-row-actions">
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                style={{ padding: '4px', color: 'var(--text-muted)' }}
+                                onClick={() => handleStartEditChecklistItem(item.lineIndex, item.text)}
+                                aria-label={`Edit checklist item ${item.text}`}
+                                title="Edit item"
+                              >
+                                <Edit2 size={12} />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm"
+                                style={{ padding: '4px', color: 'var(--text-muted)' }}
+                                onClick={() => void handleDeleteChecklistItem(item.lineIndex)}
+                                aria-label={`Delete checklist item ${item.text}`}
+                                title="Delete item"
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              <form
+                className="obsidian-checklist-add"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void handleAddChecklistItem();
+                }}
+              >
+                <input
+                  type="text"
+                  className="input"
+                  value={newChecklistText}
+                  onChange={(e) => setNewChecklistText(e.target.value)}
+                  placeholder="Add a checklist item..."
+                  aria-label="Add a checklist item"
+                  style={{ fontSize: '12.5px', padding: '6px 10px', flex: 1, minWidth: 0 }}
+                />
+                <button
+                  type="submit"
+                  className="btn btn-secondary btn-sm"
+                  disabled={!newChecklistText.trim()}
+                >
+                  <Plus size={13} /> Add Item
+                </button>
+              </form>
+            </div>
+
             {/* Split Markdown Input Area */}
-            <div style={{ flex: 1, display: 'grid', gridTemplateColumns: '1fr 1fr', minHeight: 0 }}>
+            <div className="obsidian-editor-split">
               {/* Raw Markdown Editor */}
               <textarea
                 value={editContent}
                 onChange={(e) => setEditContent(e.target.value)}
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  background: 'transparent',
-                  border: 'none',
-                  borderRight: '1px solid var(--border)',
-                  color: 'var(--text-primary)',
-                  fontFamily: 'var(--font-mono)',
-                  fontSize: 'var(--text-body-sm)',
-                  lineHeight: 'var(--lh-relaxed)',
-                  padding: '18px 22px',
-                  resize: 'none',
-                  outline: 'none',
-                }}
-                placeholder="Type Markdown content here. Use [[Other Note]] for Wikilinks..."
+                className="obsidian-markdown-textarea"
+                placeholder="Type Markdown content here. Use [[Other Note]] for Wikilinks or - [ ] for checklists..."
               />
 
               {/* Rendered Preview */}
@@ -564,13 +732,36 @@ Room: ${sub.roomOrLink || 'Lecture Hall'}
                 <div className="section-eyebrow" style={{ color: 'var(--text-muted)', marginBottom: '12px' }}>
                   Live Preview
                 </div>
-                <div
-                  className="prose-measure"
-                  style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
-                  dangerouslySetInnerHTML={{
-                    __html: renderSafeMarkdownPreview(editContent),
-                  }}
-                />
+                <div className="prose-measure" style={{ display: 'flex', flexDirection: 'column', gap: '4px', wordBreak: 'break-word' }}>
+                  {(editContent || '').split('\n').map((line, lineIdx) => {
+                    if (isChecklistMarkdownLine(line)) {
+                      const parsed = checklistItems.find((c) => c.lineIndex === lineIdx);
+                      if (parsed) {
+                        return (
+                          <div key={`pv-${lineIdx}`} style={{ padding: '2px 0' }}>
+                            <SpringCheck
+                              size="sm"
+                              checked={parsed.checked}
+                              onChange={() => void handleToggleChecklistItem(parsed.lineIndex)}
+                              label={parsed.text || '(Untitled item)'}
+                            />
+                          </div>
+                        );
+                      }
+                    }
+                    if (!line.trim()) {
+                      return <div key={`pv-${lineIdx}`} style={{ height: '8px' }} />;
+                    }
+                    return (
+                      <div
+                        key={`pv-${lineIdx}`}
+                        dangerouslySetInnerHTML={{
+                          __html: renderSafeMarkdownPreview(line),
+                        }}
+                      />
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </div>

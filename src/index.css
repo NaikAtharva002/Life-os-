@@ -3458,3 +3458,289 @@ section.desktop-only {
     font-size: 16px;
   }
 }
+
+
+/* =============================================================================
+   SPRINGCHECK ANIMATED CHECKLIST & NOTES WORKSPACE ENHANCEMENTS
+   Uses native Life OS semantic palette (--accent-primary, --bg-elevated, etc.)
+   ============================================================================= */
+.spring-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+  outline: none;
+  min-width: 0;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.spring-check.is-disabled {
+  cursor: not-allowed;
+  opacity: 0.52;
+}
+
+.spring-check-box {
+  position: relative;
+  width: var(--spring-check-size, 20px);
+  height: var(--spring-check-size, 20px);
+  border-radius: var(--spring-check-radius, 6px);
+  border: 1.5px solid var(--border-light);
+  background: var(--bg-elevated);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  box-shadow: var(--shadow-xs);
+  transition:
+    border-color 200ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 180ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 180ms ease;
+}
+
+.spring-check:not(.is-disabled):hover .spring-check-box {
+  border-color: var(--spring-check-color, var(--accent-primary));
+  box-shadow: 0 0 0 3px var(--accent-subtle);
+}
+
+.spring-check:focus-visible .spring-check-box {
+  border-color: var(--spring-check-color, var(--accent-primary));
+  box-shadow: 0 0 0 3px var(--accent-border);
+}
+
+.spring-check:not(.is-disabled):active .spring-check-box {
+  transform: scale(0.88);
+}
+
+.spring-check.is-checked .spring-check-box {
+  border-color: var(--spring-check-color, var(--accent-primary));
+  animation: springCheckBounce 340ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--spring-check-color, var(--accent-primary)) 32%, transparent);
+}
+
+.spring-check-fill {
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: var(--spring-check-fill, var(--accent-primary));
+  transform: scale(0);
+  opacity: 0;
+  transform-origin: center;
+  transition:
+    transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 160ms ease;
+}
+
+.spring-check.is-checked .spring-check-fill {
+  transform: scale(1);
+  opacity: 1;
+}
+
+.spring-check-svg {
+  position: relative;
+  z-index: 1;
+  width: 68%;
+  height: 68%;
+  color: var(--spring-check-tick, var(--text-on-accent));
+  pointer-events: none;
+}
+
+.spring-check-path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  transition: stroke-dashoffset 220ms cubic-bezier(0.22, 1, 0.36, 1) 70ms;
+}
+
+.spring-check.is-checked .spring-check-path {
+  stroke-dashoffset: 0;
+}
+
+.spring-check-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.spring-check-label {
+  color: var(--text-primary);
+  font-weight: 500;
+  line-height: 1.4;
+  word-break: break-word;
+  transition: color 220ms ease, opacity 220ms ease;
+}
+
+.spring-check-label-inner {
+  position: relative;
+  display: inline;
+}
+
+.spring-check-label-inner::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 52%;
+  height: 1.5px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left center;
+  opacity: 0.72;
+  pointer-events: none;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.spring-check-label.is-struck {
+  color: var(--text-muted);
+  opacity: 0.72;
+}
+
+.spring-check-label.is-struck .spring-check-label-inner::after {
+  transform: scaleX(1);
+}
+
+.spring-check-description {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+@keyframes springCheckBounce {
+  0% {
+    transform: scale(0.86);
+  }
+  55% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Obsidian Notes Checklist & Responsive Split */
+.obsidian-editor-toolbar {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--bg-secondary);
+}
+
+.obsidian-editor-toolbar-inputs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 200px;
+  flex-wrap: wrap;
+}
+
+.obsidian-editor-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.obsidian-checklist-panel {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.obsidian-checklist-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.obsidian-checklist-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.obsidian-checklist-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.obsidian-checklist-row:hover {
+  border-color: var(--border-light);
+}
+
+.obsidian-checklist-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.obsidian-checklist-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.obsidian-editor-split {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 280px;
+}
+
+.obsidian-markdown-textarea {
+  width: 100%;
+  height: 100%;
+  min-height: 240px;
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--border);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: var(--text-body-sm);
+  line-height: var(--lh-relaxed);
+  padding: 18px 22px;
+  resize: none;
+  outline: none;
+}
+
+@media (max-width: 900px) {
+  .obsidian-editor-split {
+    grid-template-columns: 1fr;
+  }
+
+  .obsidian-markdown-textarea {
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    min-height: 190px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spring-check-box,
+  .spring-check-fill,
+  .spring-check-path,
+  .spring-check-label,
+  .spring-check-label-inner::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}

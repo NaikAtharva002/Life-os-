@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import type { Task, Priority, TaskStatus, TaskRecurrence, SubTask, TaskRecurrenceConfig } from '../types';
 import useStore from '../store/useStore';
+import { SpringCheck } from './ui';
 
 interface TaskModalProps {
   isOpen?: boolean;
@@ -755,11 +756,11 @@ export default function TaskModal({
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: 1 }}>
-                        <input
-                          type="checkbox"
+                        <SpringCheck
+                          size="sm"
                           checked={st.isCompleted}
                           onChange={() => handleToggleSubtask(st.id)}
-                          style={{ cursor: 'pointer', accentColor: 'var(--palette-brick)' }}
+                          ariaLabel={`Toggle subtask ${st.title}`}
                         />
                         {editingSubtaskId === st.id ? (
                           <input

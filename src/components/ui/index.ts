@@ -9,6 +9,7 @@ export * from './Modal';
 export * from './EmptyState';
 export * from './EmptyStateIllustration';
 export * from './Checkbox';
+export * from './SpringCheck';
 export * from './Toast';
 export * from './Skeleton';
 export * from './ImageWithFallback';

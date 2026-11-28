@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import useStore from '../store/useStore';
 import { filterVisible, todayLocal, toLocalDateString } from '../lib/dates';
+import { SpringCheck } from '../components/ui';
 import GoalModal from '../components/GoalModal';
 import GoalDetailModal from '../components/GoalDetailModal';
 import TaskModal from '../components/TaskModal';
@@ -724,37 +725,21 @@ export default function GoalsPage() {
                       {g.milestones.slice(0, 3).map((m) => (
                         <div
                           key={m.id}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            toggleMilestone(g.id, m.id);
-                          }}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            fontSize: '11.5px',
-                            color: m.isCompleted ? 'var(--text-muted)' : 'var(--text-primary)',
-                            textDecoration: m.isCompleted ? 'line-through' : 'none',
-                          }}
+                          onClick={(e) => e.stopPropagation()}
+                          style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}
                         >
-                          <div
-                            style={{
-                              width: '12px',
-                              height: '12px',
-                              borderRadius: '3px',
-                              border: m.isCompleted ? 'none' : '1px solid var(--border-default)',
-                              background: m.isCompleted ? 'var(--palette-brick)' : 'transparent',
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              flexShrink: 0,
-                            }}
-                          >
-                            {m.isCompleted && <Check size={9} color="var(--text-on-accent)" strokeWidth={3} />}
-                          </div>
-                          <span style={{ flex: 1, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {m.title}
-                          </span>
+                          <SpringCheck
+                            size={14}
+                            radius="4px"
+                            checked={m.isCompleted}
+                            onChange={() => toggleMilestone(g.id, m.id)}
+                            label={
+                              <span style={{ display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {m.title}
+                              </span>
+                            }
+                            style={{ flex: 1, minWidth: 0, gap: '7px' }}
+                          />
                         </div>
                       ))}
                       {g.milestones.length > 3 && (
@@ -917,13 +902,15 @@ export default function GoalsPage() {
                               g.milestones.map((m) => (
                                 <div
                                   key={m.id}
-                                  onClick={() => toggleMilestone(g.id, m.id)}
-                                  style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '12px' }}
+                                  style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px' }}
                                 >
-                                  <CheckCircle2 size={13} color={m.isCompleted ? 'var(--palette-brick)' : 'var(--text-muted)'} />
-                                  <span style={{ textDecoration: m.isCompleted ? 'line-through' : 'none', color: m.isCompleted ? 'var(--text-muted)' : 'var(--text-primary)' }}>
-                                    {m.title}
-                                  </span>
+                                  <SpringCheck
+                                    size="sm"
+                                    checked={m.isCompleted}
+                                    onChange={() => toggleMilestone(g.id, m.id)}
+                                    label={m.title}
+                                    style={{ flex: 1, minWidth: 0 }}
+                                  />
                                   {m.dueDate && (
                                     <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', marginLeft: 'auto' }}>
                                       {m.dueDate}
