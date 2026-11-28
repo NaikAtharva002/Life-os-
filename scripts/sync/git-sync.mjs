@@ -22,6 +22,53 @@ import readline from 'node:readline';
 
 const PROTECTED_BRANCHES = new Set(['main', 'master', 'develop']);
 
+const SECRET_FILE_PATTERNS = [
+  /(^|\/)\.env($|\.(?!example$|template$|sample$))/i,
+  /\.(pem|key|p12|pfx|jks|keystore)$/i,
+  /(^|\/)(id_rsa|id_ed25519|credentials\.json|service[-_]?account.*\.json)$/i,
+];
+
+const SECRET_CONTENT_PATTERNS = [
+  /AIzaSy[0-9A-Za-z_-]{20,}/,
+  /ghp_[0-9A-Za-z]{20,}/,
+  /github_pat_[0-9A-Za-z_]{20,}/,
+  /sk-[A-Za-z0-9]{20,}/,
+  /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
+];
+
+function validateStagedSafety(repoRoot) {
+  const stagedRes = runGit(['diff', '--cached', '--name-only'], { allowFail: true, cwd: repoRoot });
+  const stagedFiles = stagedRes.stdout
+    ? stagedRes.stdout.split(/\r?\n/).map((f) => f.trim()).filter(Boolean)
+    : [];
+
+  if (stagedFiles.length === 0) return { ok: true };
+
+  const sensitive = stagedFiles.filter((file) =>
+    SECRET_FILE_PATTERNS.some((pattern) => pattern.test(file.replace(/\\/g, '/')))
+  );
+  if (sensitive.length > 0) {
+    console.error(`\n[BLOCKED] Refusing to commit sensitive file(s): ${sensitive.join(', ')}`);
+    console.error('Unstage safely with: git reset HEAD -- <file>');
+    return { ok: false };
+  }
+
+  const diffRes = runGit(['diff', '--cached', '--unified=0'], { allowFail: true, cwd: repoRoot });
+  const addedLines = (diffRes.stdout || '')
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith('+') && !line.startsWith('+++'));
+
+  for (const line of addedLines) {
+    if (SECRET_CONTENT_PATTERNS.some((pattern) => pattern.test(line))) {
+      console.error('\n[BLOCKED] Potential API token or private key detected in staged diff.');
+      console.error('Move secrets into a gitignored `.env.local` file and unstage before retrying.');
+      return { ok: false };
+    }
+  }
+
+  return { ok: true };
+}
+
 function runGit(args, { allowFail = false, capture = true, cwd = process.cwd() } = {}) {
   const res = spawnSync('git', args, {
     cwd,
@@ -643,6 +690,11 @@ async function cmdFinish(repoRoot, flags) {
     }
   }
 
+  // Block accidental staging of .env files, keys, or hardcoded API tokens before checks & commit
+  if (!validateStagedSafety(repoRoot).ok) {
+    return 1;
+  }
+
   // Run verification checks before committing
   if (!flags.skipChecks) {
     console.log('\nRunning verification checks (lint, test, build)...');
@@ -708,6 +760,21 @@ async function cmdFinish(repoRoot, flags) {
   return pushed ? 0 : 1;
 }
 
+async function cmdSetup(repoRoot) {
+  const defaults = [
+    ['pull.rebase', 'false'],
+    ['fetch.prune', 'true'],
+    ['push.autoSetupRemote', 'true'],
+    ['rerere.enabled', 'true'],
+    ['merge.conflictstyle', 'diff3'],
+  ];
+  for (const [key, value] of defaults) {
+    runGit(['config', '--local', key, value], { cwd: repoRoot });
+  }
+  console.log('Configured safe local Git defaults: pull.rebase=false, fetch.prune=true, push.autoSetupRemote=true, rerere.enabled=true, merge.conflictstyle=diff3.');
+  return 0;
+}
+
 async function main() {
   const { command, flags } = parseCliArgs(process.argv.slice(2));
   const repoRoot = getRepoRoot();
@@ -728,9 +795,13 @@ async function main() {
     case 'sync-finish':
       process.exit(await cmdFinish(repoRoot, flags));
       break;
+    case 'setup':
+    case 'sync-setup':
+      process.exit(await cmdSetup(repoRoot));
+      break;
     default:
       console.error(`Unknown sync command: "${command}"`);
-      console.error('Available commands: start, status, sync, finish');
+      console.error('Available commands: start, status, sync, finish, setup');
       process.exit(1);
   }
 }

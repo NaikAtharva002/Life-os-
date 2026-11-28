@@ -53,7 +53,7 @@ Unlocks deep SQLite analytics, Natural Language task parsing, and academic bunk 
 npm run dev
 
 # Terminal 2: Launch Python AI Engine
-cd services/ai_engine
+cd labs/ai_engine
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 .venv\Scripts\python.exe main.py
@@ -63,9 +63,23 @@ python -m venv .venv
 ### Mode 3: Containerized Ecosystem (Docker Compose)
 Runs the entire frontend, Python engine, and volume-mounted SQLite database in isolated containers:
 ```bash
-docker compose up -d
+docker compose -f labs/docker-compose.yml up -d
 # Frontend: http://localhost:5173
 # API & Docs: http://localhost:8000/docs
+```
+
+---
+
+## 🔄 Team Git Synchronization
+
+Every developer works on isolated `feature/*` branches branched from `develop` using the cross-platform CLI:
+
+```bash
+npm run sync-setup                              # One-time safe per-repo Git defaults
+npm run sync-status                             # Show branch, remote delta, dirty files, conflicts
+npm run sync-start -- --branch feature/my-work  # Protect local work & sync from origin/develop
+npm run sync                                    # Safely integrate remote updates & push commits
+npm run sync-finish                             # Run lint + test + build, commit selected files, push
 ```
 
 ---
@@ -73,11 +87,13 @@ docker compose up -d
 ## 🧪 Testing & Verification
 
 ```bash
-# 1. Frontend TypeScript & Production Build
+# 1. Frontend Lint, Unit Tests & Production Build
+npm run lint
+npm test
 npm run build
 
 # 2. Python AI Engine Pytest Suite
-cd services/ai_engine
+cd labs/ai_engine
 pytest -v
 ```
 
@@ -86,5 +102,6 @@ pytest -v
 ## 📚 Technical Documentation
 
 - [MULTI_STACK_ARCHITECTURE.md](./MULTI_STACK_ARCHITECTURE.md) — Exhaustive system architecture, inter-service contracts, and database schema documentation.
-- [TEAM_WORKFLOW.md](./TEAM_WORKFLOW.md) — 5-Person Git branching model, pull request templates, and development guidelines.
-- [TEAM_QUICKSTART.md](./TEAM_QUICKSTART.md) — Setup and onboarding guide for collaborative team members.
+- [TEAM_WORKFLOW.md](./TEAM_WORKFLOW.md) — Team Git branching model (`main`, `develop`, `feature/*`), pull request workflow, and CI protection rules.
+- [TEAM_QUICKSTART.md](./TEAM_QUICKSTART.md) — Onboarding and daily sync cheat sheet across Windows, macOS, and Linux.
+- [GIT_TROUBLESHOOTING.md](./GIT_TROUBLESHOOTING.md) — Safe recovery steps for merge conflicts, rejected pushes, detached HEADs, and stashed edits.
