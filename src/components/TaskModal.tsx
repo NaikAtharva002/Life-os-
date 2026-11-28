@@ -10,6 +10,8 @@ import {
   Paperclip,
   ExternalLink,
   FileText,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import type {
   Task,
@@ -22,6 +24,7 @@ import type {
 } from '../types';
 import useStore from '../store/useStore';
 import { generateTaskBreakdown } from '../services/taskIntelligenceService';
+import { suggestTaskPriorityFromDeadline } from '../services/goalBreakdownService';
 import TaskBreakdownModal from './TaskBreakdownModal';
 
 interface TaskModalProps {
@@ -157,6 +160,10 @@ export default function TaskModal({
   const [isBreakingDown, setIsBreakingDown] = useState(false);
   const [breakdownSourceNote, setBreakdownSourceNote] = useState<string | null>(null);
   const [showAiBreakdownModal, setShowAiBreakdownModal] = useState(false);
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
+  const deadlineSuggestion = !isPriorityOverridden
+    ? suggestTaskPriorityFromDeadline(dueDate || undefined)
+    : null;
 
   const [dependsOnTaskIds, setDependsOnTaskIds] = useState<string[]>(
     targetTask?.dependsOnTaskIds || []
@@ -420,13 +427,14 @@ export default function TaskModal({
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflowY: 'auto' }}>
           <div style={{ padding: '18px 22px', display: 'flex', flexDirection: 'column', gap: '14px', flex: 1 }}>
-            {/* Title & Description */}
+            {/* Minimal Required View: Title + Optional Due Date + Optional Priority */}
             <div>
-              <label className="label">Task Title *</label>
+              <label className="label" htmlFor="task-title-input" style={{ fontWeight: 600 }}>Task Title *</label>
               <input
+                id="task-title-input"
                 type="text"
                 className="input"
-                placeholder="e.g. Implement Raft leader election tests"
+                placeholder="e.g. Review chapter 4 notes or Send design update"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 autoFocus
@@ -435,6 +443,109 @@ export default function TaskModal({
               />
             </div>
 
+            <div>
+              <label className="label" htmlFor="task-due-date-input">Due Date (optional)</label>
+              <input
+                id="task-due-date-input"
+                type="date"
+                className="input"
+                value={dueDate}
+                onChange={(e) => setDueDate(e.target.value)}
+              />
+              {deadlineSuggestion && deadlineSuggestion.priority !== priority && (
+                <div
+                  style={{
+                    marginTop: '6px',
+                    fontSize: '11.5px',
+                    color: 'var(--text-secondary)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <span>
+                    Suggested priority: <strong style={{ textTransform: 'capitalize' }}>{deadlineSuggestion.priority}</strong> ({deadlineSuggestion.reason})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPriority(deadlineSuggestion.priority)}
+                    className="btn btn-secondary btn-sm"
+                    style={{ fontSize: '11px', padding: '2px 8px' }}
+                  >
+                    Apply suggestion
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Priority Selector (Optional) */}
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                <label className="label" style={{ margin: 0 }}>
+                  Priority (optional){isPriorityOverridden ? ' · Custom' : targetTask?.smartPriorityLevel ? ` · AI: ${targetTask.smartPriorityLevel}` : ''}
+                </label>
+                {isPriorityOverridden && targetTask?.smartPriorityLevel && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPriority(targetTask.smartPriorityLevel!);
+                      setIsPriorityOverridden(false);
+                    }}
+                    className="btn btn-ghost btn-sm"
+                    style={{ fontSize: '11px', padding: '1px 6px' }}
+                  >
+                    Use AI Priority ({targetTask.smartPriorityLevel})
+                  </button>
+                )}
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
+                {PRIORITIES.map((p) => {
+                  const isSelected = priority === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        setPriority(p.id);
+                        setIsPriorityOverridden(true);
+                      }}
+                      style={{
+                        padding: '8px 10px',
+                        borderRadius: '8px',
+                        border: isSelected ? `2px solid ${p.color}` : '1px solid var(--border-default)',
+                        backgroundColor: isSelected ? 'var(--bg-elevated)' : 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        gap: '2px',
+                      }}
+                    >
+                      <span style={{ fontSize: '12px', fontWeight: 700, color: isSelected ? p.color : 'var(--text-primary)' }}>
+                        {p.label}
+                      </span>
+                      <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>{p.desc}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Expandable More Options */}
+            <button
+              type="button"
+              onClick={() => setShowMoreOptions((p) => !p)}
+              className="btn btn-ghost btn-sm"
+              style={{ alignSelf: 'flex-start', padding: '2px 4px', fontSize: '12px', color: 'var(--text-secondary)' }}
+            >
+              {showMoreOptions ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+              More options
+            </button>
+
+            {showMoreOptions && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', padding: '12px', borderRadius: '10px', backgroundColor: 'var(--bg-elevated)', border: '1px solid var(--border-subtle)' }}>
             <div>
               <label className="label">Description</label>
               <input
@@ -480,60 +591,6 @@ export default function TaskModal({
               </div>
             </div>
 
-            {/* Priority Selector */}
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-                <label className="label" style={{ margin: 0 }}>
-                  Priority {isPriorityOverridden ? '(Manual Override)' : targetTask?.smartPriorityLevel ? `(AI: ${targetTask.smartPriorityLevel})` : ''}
-                </label>
-                {isPriorityOverridden && targetTask?.smartPriorityLevel && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPriority(targetTask.smartPriorityLevel!);
-                      setIsPriorityOverridden(false);
-                    }}
-                    className="btn btn-ghost btn-sm"
-                    style={{ fontSize: '11px', padding: '1px 6px' }}
-                  >
-                    Use AI Priority ({targetTask.smartPriorityLevel})
-                  </button>
-                )}
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
-                {PRIORITIES.map((p) => {
-                  const isSelected = priority === p.id;
-                  return (
-                    <button
-                      key={p.id}
-                      type="button"
-                      onClick={() => {
-                        setPriority(p.id);
-                        setIsPriorityOverridden(true);
-                      }}
-                      style={{
-                        padding: '8px 10px',
-                        borderRadius: '8px',
-                        border: isSelected ? `2px solid ${p.color}` : '1px solid var(--border-default)',
-                        background: isSelected ? 'var(--bg-elevated)' : 'var(--bg-surface)',
-                        color: 'var(--text-primary)',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: '2px',
-                      }}
-                    >
-                      <span style={{ fontSize: '12px', fontWeight: 700, color: isSelected ? p.color : 'var(--text-primary)' }}>
-                        {p.label}
-                      </span>
-                      <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>{p.desc}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
             {/* Dates, Durations & Recurrence */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(125px, 1fr))', gap: '10px' }}>
               <div>
@@ -543,15 +600,6 @@ export default function TaskModal({
                   className="input"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="label">Due Date</label>
-                <input
-                  type="date"
-                  className="input"
-                  value={dueDate}
-                  onChange={(e) => setDueDate(e.target.value)}
                 />
               </div>
               <div>
@@ -943,6 +991,8 @@ export default function TaskModal({
                 style={{ resize: 'vertical' }}
               />
             </div>
+              </div>
+            )}
           </div>
 
           {/* Footer */}

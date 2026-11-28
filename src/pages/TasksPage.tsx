@@ -33,6 +33,7 @@ import TaskIntelligencePanel from '../components/TaskIntelligencePanel';
 import SmartPrioritySection from '../components/SmartPrioritySection';
 import TaskBreakdownModal from '../components/TaskBreakdownModal';
 import TaskAnalyticsDashboard from '../components/TaskAnalyticsDashboard';
+import ProjectModal from '../components/ProjectModal';
 import { DomainPageLayout } from '../components/layout';
 import { EmptyState, Skeleton } from '../components/ui';
 import ContextualTipBanner from '../components/ContextualTipBanner';
@@ -118,6 +119,7 @@ export default function TasksPage() {
 
   // Modal & Quick Project creation state
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [showProjectModal, setShowProjectModal] = useState(false);
   const [breakdownTarget, setBreakdownTarget] = useState<Partial<Task> | null>(null);
   const [editingTask, setEditingTask] = useState<Task | undefined>(undefined);
   const [modalInitialValues, setModalInitialValues] = useState<{
@@ -756,26 +758,36 @@ export default function TasksPage() {
       {/* Projects Summary View when Projects tab is active */}
       {activeTab === 'projects' && viewMode === 'list' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <form onSubmit={handleCreateQuickProject} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            <input
-              type="text"
-              className="input"
-              value={newProjectTitle}
-              onChange={(e) => setNewProjectTitle(e.target.value)}
-              placeholder="New project name (syncs with Career & Projects)..."
-              style={{ flex: '1 1 240px' }}
-            />
-            <button type="submit" className="btn btn-secondary btn-sm" disabled={!newProjectTitle.trim()}>
-              <Plus size={13} /> Add Project
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <form onSubmit={handleCreateQuickProject} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', flex: '1 1 260px' }}>
+              <input
+                type="text"
+                className="input"
+                value={newProjectTitle}
+                onChange={(e) => setNewProjectTitle(e.target.value)}
+                placeholder="Quick add project by name..."
+                style={{ flex: '1 1 200px' }}
+              />
+              <button type="submit" className="btn btn-secondary btn-sm" disabled={!newProjectTitle.trim()}>
+                <Plus size={13} /> Quick Add
+              </button>
+            </form>
+            <button type="button" onClick={() => setShowProjectModal(true)} className="btn btn-primary btn-sm">
+              <Plus size={13} /> New Project
             </button>
-          </form>
+          </div>
+
+          <ProjectModal
+            isOpen={showProjectModal}
+            onClose={() => setShowProjectModal(false)}
+          />
 
           {careerProjects.length === 0 ? (
             <EmptyState
               illustration="goals"
               badge="Projects"
               title="No projects configured yet."
-              description="Create a project above to group tasks, track execution percentage, and sync with Career."
+              description="Create a project to group tasks, track completion percentage automatically, and manage deadlines."
             />
           ) : (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: '12px' }}>
@@ -790,7 +802,7 @@ export default function TasksPage() {
                       <button
                         type="button"
                         onClick={() => setProjectFilter(projectFilter === proj.id ? 'all' : proj.id)}
-                        style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontWeight: 700, fontSize: '14px', color: 'var(--text-primary)', textAlign: 'left' }}
+                        style={{ backgroundColor: 'transparent', border: 'none', padding: 0, cursor: 'pointer', fontWeight: 700, fontSize: '14px', color: 'var(--text-primary)', textAlign: 'left' }}
                       >
                         {proj.title}
                       </button>
@@ -799,8 +811,12 @@ export default function TasksPage() {
                     <div className="progress-track">
                       <div className="progress-fill" style={{ width: `${pct}%` }} />
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11.5px', color: 'var(--text-muted)' }}>
-                      <span className="font-tabular">{pct}% complete · {proj.status}</span>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11.5px', color: 'var(--text-muted)', gap: '6px', flexWrap: 'wrap' }}>
+                      <span className="font-tabular">
+                        {pct}% complete · {proj.status}
+                        {proj.deadline ? ` · Due ${proj.deadline}` : ''}
+                        {(proj.milestones?.length || 0) > 0 ? ` · ${proj.milestones!.length} milestones` : ''}
+                      </span>
                       <div style={{ display: 'flex', gap: '6px' }}>
                         <button
                           type="button"

@@ -18,6 +18,7 @@ import {
 import type { JobApplication } from '../types';
 import { EmptyState } from '../components/ui';
 import ContextualTipBanner from '../components/ContextualTipBanner';
+import ProjectModal from '../components/ProjectModal';
 
 export default function CareerPage() {
   const careerGoals = useStore((s) => s.careerGoals);
@@ -32,7 +33,6 @@ export default function CareerPage() {
   const toggleCareerMilestone = useStore((s) => s.toggleCareerMilestone);
   const updateSkillProficiency = useStore((s) => s.updateSkillProficiency);
   const addCareerSkill = useStore((s) => s.addCareerSkill);
-  const addCareerProject = useStore((s) => s.addCareerProject);
   const deleteCareerProject = useStore((s) => s.deleteCareerProject);
   const addJobApplication = useStore((s) => s.addJobApplication);
   const updateJobStage = useStore((s) => s.updateJobStage);
@@ -59,12 +59,6 @@ export default function CareerPage() {
   const [skillProf, setSkillProf] = useState('3');
   const [skillTarget, setSkillTarget] = useState('5');
   const [skillResources, setSkillResources] = useState('');
-
-  const [projTitle, setProjTitle] = useState('');
-  const [projDesc, setProjDesc] = useState('');
-  const [projStack, setProjStack] = useState('TypeScript, React, Node.js');
-  const [projGithub, setProjGithub] = useState('');
-  const [projLive, setProjLive] = useState('');
 
   const [goalTitle, setGoalTitle] = useState('');
   const [goalDate, setGoalDate] = useState('');
@@ -107,23 +101,6 @@ export default function CareerPage() {
     });
     setSkillName('');
     setShowSkillModal(false);
-  };
-
-  const handleAddProject = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!projTitle) return;
-    await addCareerProject({
-      title: projTitle,
-      description: projDesc,
-      techStack: projStack.split(',').map((s) => s.trim()),
-      githubUrl: projGithub,
-      liveUrl: projLive,
-      status: 'in-progress',
-      featured: true,
-    });
-    setProjTitle('');
-    setProjDesc('');
-    setShowProjectModal(false);
   };
 
   const handleAddGoal = async (e: React.FormEvent) => {
@@ -187,7 +164,7 @@ export default function CareerPage() {
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
           <span style={{ color: 'var(--text-muted)', fontWeight: 600 }}>In Review / Interview:</span>
           <span style={{ fontWeight: 700, color: 'var(--status-warning)' }} className="tabular">
-            {careerApplications.filter((a) => ['interviewing', 'offer'].includes(a.stage)).length} stages
+            {careerApplications.filter((a) => ['interview', 'offer'].includes(a.stage)).length} stages
           </span>
         </span>
 
@@ -765,80 +742,10 @@ export default function CareerPage() {
       )}
 
       {/* MODAL: ADD PROJECT */}
-      {showProjectModal && (
-        <div className="modal-overlay">
-          <div className="modal-content" style={{ maxWidth: '440px' }}>
-            <h2 style={{ fontSize: '18px', fontWeight: 700, margin: '0 0 16px 0' }}>Add Portfolio Project</h2>
-            <form onSubmit={handleAddProject} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-              <div>
-                <label className="label">Project Title</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. HyperMesh Event Broker"
-                  value={projTitle}
-                  onChange={(e) => setProjTitle(e.target.value)}
-                  className="input"
-                />
-              </div>
-
-              <div>
-                <label className="label">Description</label>
-                <textarea
-                  rows={2}
-                  placeholder="High-throughput distributed append-only log with consensus replication..."
-                  value={projDesc}
-                  onChange={(e) => setProjDesc(e.target.value)}
-                  className="input"
-                />
-              </div>
-
-              <div>
-                <label className="label">Tech Stack (comma separated)</label>
-                <input
-                  type="text"
-                  placeholder="Go, gRPC, Protobuf, Docker"
-                  value={projStack}
-                  onChange={(e) => setProjStack(e.target.value)}
-                  className="input"
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                <div>
-                  <label className="label">GitHub URL</label>
-                  <input
-                    type="url"
-                    placeholder="https://github.com/..."
-                    value={projGithub}
-                    onChange={(e) => setProjGithub(e.target.value)}
-                    className="input"
-                  />
-                </div>
-                <div>
-                  <label className="label">Live Demo URL</label>
-                  <input
-                    type="url"
-                    placeholder="https://..."
-                    value={projLive}
-                    onChange={(e) => setProjLive(e.target.value)}
-                    className="input"
-                  />
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '10px' }}>
-                <button type="button" onClick={() => setShowProjectModal(false)} className="btn btn-secondary">
-                  Cancel
-                </button>
-                <button type="submit" className="btn btn-primary">
-                  Save Project
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <ProjectModal
+        isOpen={showProjectModal}
+        onClose={() => setShowProjectModal(false)}
+      />
 
       {/* MODAL: ADD CAREER GOAL */}
       {showGoalModal && (

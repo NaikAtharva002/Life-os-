@@ -52,8 +52,8 @@ export default function QuickActionModal({
   const quickActions = [
     {
       id: 'task',
-      title: 'New Priority Task',
-      desc: 'Add a scheduled task with priority rating, category, and subtasks',
+      title: 'New Task',
+      desc: 'Add a task with an optional due date and priority',
       icon: CheckSquare,
       color: 'var(--accent-primary)',
       shortcut: 'T',
@@ -64,8 +64,8 @@ export default function QuickActionModal({
     },
     {
       id: 'goal',
-      title: 'New Vision Goal',
-      desc: 'Set quarterly milestones, custom targets, and category objectives',
+      title: 'New Goal',
+      desc: 'Set a goal with an optional target date and AI step breakdown',
       icon: Target,
       color: 'var(--accent-secondary)',
       shortcut: 'G',
@@ -76,8 +76,8 @@ export default function QuickActionModal({
     },
     {
       id: 'habit',
-      title: 'New Habit Ritual',
-      desc: 'Anchor daily disciplines, weekly frequencies, and build active streaks',
+      title: 'New Habit',
+      desc: 'Track a daily, weekday, or weekly habit with optional reminders',
       icon: Repeat,
       color: 'var(--status-success)',
       shortcut: 'H',

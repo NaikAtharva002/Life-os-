@@ -217,7 +217,8 @@ interface StoreState {
   toggleCareerMilestone: (goalId: string, milestoneId: string) => Promise<void>;
   updateSkillProficiency: (id: string, proficiency: number) => Promise<void>;
   addCareerSkill: (skill: Omit<SkillItem, 'id'>) => Promise<void>;
-  addCareerProject: (proj: Omit<CareerProject, 'id'>) => Promise<void>;
+  addCareerProject: (proj: Omit<CareerProject, 'id'>) => Promise<CareerProject>;
+  updateCareerProject: (id: string, updates: Partial<CareerProject>) => Promise<void>;
   deleteCareerProject: (id: string) => Promise<void>;
   addJobApplication: (app: Omit<JobApplication, 'id'>) => Promise<void>;
   updateJobStage: (id: string, stage: JobApplication['stage']) => Promise<void>;
@@ -3227,9 +3228,33 @@ export const useStore = create<StoreState>((set, get) => ({
   },
 
   addCareerProject: async (projData) => {
-    const newProj: CareerProject = { ...projData, id: uuidv4() };
+    const now = new Date().toISOString();
+    const newProj: CareerProject = {
+      ...projData,
+      id: uuidv4(),
+      createdAt: projData.createdAt || now,
+      updatedAt: now,
+    };
     set((s) => ({ careerProjects: [newProj, ...s.careerProjects] }));
     await LifeOSRepository.saveCareerProject(newProj);
+    return newProj;
+  },
+
+  updateCareerProject: async (id, updates) => {
+    const now = new Date().toISOString();
+    let updatedProj: CareerProject | undefined;
+    set((s) => ({
+      careerProjects: s.careerProjects.map((cp) => {
+        if (cp.id === id) {
+          updatedProj = { ...cp, ...updates, updatedAt: now };
+          return updatedProj;
+        }
+        return cp;
+      }),
+    }));
+    if (updatedProj) {
+      await LifeOSRepository.saveCareerProject(updatedProj);
+    }
   },
 
   deleteCareerProject: async (id) => {

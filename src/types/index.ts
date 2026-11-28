@@ -556,6 +556,8 @@ export interface CareerProject {
   id: string;
   title: string;
   description: string;
+  deadline?: string; // YYYY-MM-DD optional target deadline
+  milestones?: { id: string; title: string; isCompleted: boolean; dueDate?: string }[];
   techStack: string[];
   liveUrl?: string;
   githubUrl?: string;

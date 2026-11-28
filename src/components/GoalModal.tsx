@@ -4,16 +4,15 @@ import {
   X,
   Plus,
   Trash2,
-  Calendar,
   Image as ImageIcon,
   ChevronUp,
   ChevronDown,
+  ChevronRight,
   Layers,
   Sparkles,
   Target,
   FileText,
-  AlertTriangle,
-  ArrowRight,
+  CheckCircle2,
 } from 'lucide-react';
 import type {
   Goal,
@@ -25,6 +24,11 @@ import type {
   GoalMeasurementType,
 } from '../types';
 import useStore from '../store/useStore';
+import {
+  generateGoalSteps,
+  inferGoalDefaults,
+  type GoalStepSuggestion,
+} from '../services/goalBreakdownService';
 
 interface GoalModalProps {
   isOpen?: boolean;
@@ -42,16 +46,16 @@ const COVER_PRESETS = [
   { id: 'dashboard-workspace', label: 'Minimal Workspace', path: '/images/dashboard/dashboard-workspace.jpg' },
 ];
 
-const LIFE_AREAS: { id: LifeArea; label: string; icon: string; desc: string }[] = [
-  { id: 'personal', label: 'Personal Growth', icon: '🌱', desc: 'Mindset, habits, personal evolution' },
-  { id: 'career', label: 'Career & Work', icon: '💼', desc: 'Professional trajectory, leadership, projects' },
-  { id: 'academic', label: 'Academics', icon: '📚', desc: 'Coursework, research, GPA, exams' },
-  { id: 'finance', label: 'Wealth & Finance', icon: '🪙', desc: 'Savings, runway, net worth, investments' },
-  { id: 'fitness', label: 'Health & Fitness', icon: '⚡', desc: 'Strength, endurance, mobility, recovery' },
-  { id: 'learning', label: 'Skills & Learning', icon: '🧠', desc: 'Coding, languages, creative craft' },
-  { id: 'relationships', label: 'Relationships', icon: '🤝', desc: 'Family, friends, community' },
-  { id: 'lifestyle', label: 'Lifestyle', icon: '✨', desc: 'Travel, environment, daily rituals' },
-  { id: 'custom', label: 'Custom', icon: '🎯', desc: 'Bespoke domain' },
+const LIFE_AREAS: { id: LifeArea; label: string; icon: string }[] = [
+  { id: 'personal', label: 'Personal Growth', icon: '🌱' },
+  { id: 'career', label: 'Career & Work', icon: '💼' },
+  { id: 'academic', label: 'Academics', icon: '📚' },
+  { id: 'finance', label: 'Wealth & Finance', icon: '🪙' },
+  { id: 'fitness', label: 'Health & Fitness', icon: '⚡' },
+  { id: 'learning', label: 'Skills & Learning', icon: '🧠' },
+  { id: 'relationships', label: 'Relationships', icon: '🤝' },
+  { id: 'lifestyle', label: 'Lifestyle', icon: '✨' },
+  { id: 'custom', label: 'Custom', icon: '🎯' },
 ];
 
 const CATEGORY_PRESETS: Record<LifeArea, string[]> = {
@@ -67,27 +71,27 @@ const CATEGORY_PRESETS: Record<LifeArea, string[]> = {
 };
 
 const MEASUREMENT_TYPES: { id: GoalMeasurementType; label: string; icon: string; desc: string }[] = [
-  { id: 'numeric', label: 'Numeric Target', icon: '🔢', desc: 'Target value (e.g. ₹50,000, 100 problems, 8.5 CGPA)' },
-  { id: 'milestone-based', label: 'Milestone Roadmap', icon: '🗺️', desc: 'Calculated from completed milestone checkpoints' },
-  { id: 'completion', label: 'Project Completion', icon: '🎯', desc: 'Deliverable completion tied to tasks' },
+  { id: 'completion', label: 'Tasks & Steps', icon: '🎯', desc: 'Progress tracks linked tasks & checklists' },
+  { id: 'milestone-based', label: 'Milestones', icon: '🗺️', desc: 'Progress updates as milestones are checked off' },
+  { id: 'numeric', label: 'Numeric Target', icon: '🔢', desc: 'Target value (e.g. ₹50,000, 100 problems)' },
   { id: 'habit-based', label: 'Habit Consistency', icon: '🔄', desc: 'Linked to daily habit adherence rates' },
 ];
 
-const PRIORITIES: { id: Priority; label: string; icon: string; color: string }[] = [
-  { id: 'critical', label: 'Critical', icon: '🔥', color: 'var(--priority-critical)' },
-  { id: 'high', label: 'High', icon: '⚡', color: 'var(--priority-high)' },
-  { id: 'medium', label: 'Medium', icon: '📌', color: 'var(--priority-medium)' },
-  { id: 'low', label: 'Low', icon: '🌱', color: 'var(--priority-low)' },
+const PRIORITIES: { id: Priority; label: string; color: string }[] = [
+  { id: 'critical', label: 'Critical', color: 'var(--status-danger)' },
+  { id: 'high', label: 'High', color: 'var(--status-warning)' },
+  { id: 'medium', label: 'Medium', color: 'var(--accent-primary)' },
+  { id: 'low', label: 'Low', color: 'var(--text-muted)' },
 ];
 
-const STATUSES: { id: GoalStatus; label: string; badgeClass: string }[] = [
-  { id: 'not-started', label: 'Not Started', badgeClass: 'badge-secondary' },
-  { id: 'in-progress', label: 'In Progress', badgeClass: 'badge-primary' },
-  { id: 'on-track', label: 'On Track', badgeClass: 'badge-success' },
-  { id: 'at-risk', label: 'At Risk', badgeClass: 'badge-danger' },
-  { id: 'completed', label: 'Completed', badgeClass: 'badge-success' },
-  { id: 'paused', label: 'Paused', badgeClass: 'badge-warning' },
-  { id: 'abandoned', label: 'Abandoned', badgeClass: 'badge-secondary' },
+const STATUSES: { id: GoalStatus; label: string }[] = [
+  { id: 'not-started', label: 'Not Started' },
+  { id: 'in-progress', label: 'In Progress' },
+  { id: 'on-track', label: 'On Track' },
+  { id: 'at-risk', label: 'At Risk' },
+  { id: 'completed', label: 'Completed' },
+  { id: 'paused', label: 'Paused' },
+  { id: 'abandoned', label: 'Abandoned' },
 ];
 
 export default function GoalModal({ isOpen = true, goal, editingGoal, onClose }: GoalModalProps) {
@@ -96,28 +100,33 @@ export default function GoalModal({ isOpen = true, goal, editingGoal, onClose }:
   const targetGoal = goal || editingGoal;
   const addGoal = useStore((s) => s.addGoal);
   const updateGoal = useStore((s) => s.updateGoal);
+  const addTask = useStore((s) => s.addTask);
   const habits = useStore((s) => s.habits);
+  const settings = useStore((s) => s.settings);
+  const addToast = useStore((s) => s.addToast);
 
-  // Tabs for structured editing
-  const [activeTab, setActiveTab] = useState<'basics' | 'targets' | 'planning' | 'notes'>('basics');
-
-  // Form State
+  // Primary simple fields (always visible)
   const [title, setTitle] = useState(targetGoal?.title || '');
   const [description, setDescription] = useState(targetGoal?.description || '');
+  const [targetDate, setTargetDate] = useState(targetGoal?.targetDate || '');
+
+  // Progressive disclosure ("More options")
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
+  const [advancedTab, setAdvancedTab] = useState<'classification' | 'targets' | 'planning' | 'notes'>('classification');
+
+  // Optional / auto-inferred state
+  const [manualCategoryTouched, setManualCategoryTouched] = useState(Boolean(targetGoal));
   const [lifeArea, setLifeArea] = useState<LifeArea>(targetGoal?.lifeArea || 'personal');
-  const [category, setCategory] = useState(targetGoal?.category || 'Career & Work');
+  const [category, setCategory] = useState(targetGoal?.category || 'Personal Growth');
   const [priority, setPriority] = useState<Priority>(targetGoal?.priority || 'medium');
   const [type, setType] = useState<GoalType>(targetGoal?.type || 'short-term');
   const [status, setStatus] = useState<GoalStatus>(targetGoal?.status || 'not-started');
   const [statusOverride, setStatusOverride] = useState<boolean>(targetGoal?.statusOverride || false);
-
   const [startDate, setStartDate] = useState(targetGoal?.startDate || todayLocal());
-  const [targetDate, setTargetDate] = useState(targetGoal?.targetDate || '');
 
-  // Measurement State
   const [measurementType, setMeasurementType] = useState<GoalMeasurementType>(
     targetGoal?.measurementType ||
-      (targetGoal?.milestones && targetGoal.milestones.length > 0 ? 'milestone-based' : 'numeric')
+      (targetGoal?.milestones && targetGoal.milestones.length > 0 ? 'milestone-based' : 'completion')
   );
   const [targetValue, setTargetValue] = useState<string>(
     targetGoal?.targetValue !== undefined ? String(targetGoal.targetValue) : ''
@@ -128,44 +137,40 @@ export default function GoalModal({ isOpen = true, goal, editingGoal, onClose }:
   const [unit, setUnit] = useState<string>(targetGoal?.unit || '');
   const [linkedHabitIds, setLinkedHabitIds] = useState<string[]>(targetGoal?.linkedHabitIds || []);
 
-  // Milestones State
   const [milestones, setMilestones] = useState<Milestone[]>(targetGoal?.milestones || []);
   const [newMilestoneTitle, setNewMilestoneTitle] = useState('');
   const [newMilestoneDueDate, setNewMilestoneDueDate] = useState('');
-  const [newMilestoneDesc, setNewMilestoneDesc] = useState('');
 
-  // Planning State
   const [whyItMatters, setWhyItMatters] = useState(targetGoal?.whyItMatters || '');
   const [desiredOutcome, setDesiredOutcome] = useState(targetGoal?.desiredOutcome || '');
   const [nextAction, setNextAction] = useState(targetGoal?.nextAction || '');
   const [obstacles, setObstacles] = useState(targetGoal?.obstacles || '');
   const [notes, setNotes] = useState(targetGoal?.notes || '');
   const [tagsInput, setTagsInput] = useState((targetGoal?.tags || []).join(', '));
-
-  // Visuals State
   const [coverImage, setCoverImage] = useState<string | undefined>(targetGoal?.coverImage);
   const [customUrl, setCustomUrl] = useState('');
   const [showCustomUrl, setShowCustomUrl] = useState(false);
 
-  // Handlers
+  // Post-create optional AI step breakdown
+  const [createdGoal, setCreatedGoal] = useState<Goal | null>(null);
+  const [aiStepsLoading, setAiStepsLoading] = useState(false);
+  const [suggestedSteps, setSuggestedSteps] = useState<GoalStepSuggestion[] | null>(null);
+  const [stepsSource, setStepsSource] = useState<'gemini' | 'local' | null>(null);
+
   const handleAddMilestone = () => {
     if (!newMilestoneTitle.trim()) return;
-    const newM: Milestone = {
-      id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
-      title: newMilestoneTitle.trim(),
-      description: newMilestoneDesc.trim() || undefined,
-      dueDate: newMilestoneDueDate || undefined,
-      isCompleted: false,
-      order: milestones.length,
-    };
-    setMilestones([...milestones, newM]);
+    setMilestones((prev) => [
+      ...prev,
+      {
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        title: newMilestoneTitle.trim(),
+        dueDate: newMilestoneDueDate || undefined,
+        isCompleted: false,
+        order: prev.length,
+      },
+    ]);
     setNewMilestoneTitle('');
-    setNewMilestoneDesc('');
     setNewMilestoneDueDate('');
-  };
-
-  const handleRemoveMilestone = (id: string) => {
-    setMilestones(milestones.filter((m) => m.id !== id));
   };
 
   const handleMoveMilestone = (index: number, direction: 'up' | 'down') => {
@@ -178,17 +183,15 @@ export default function GoalModal({ isOpen = true, goal, editingGoal, onClose }:
     setMilestones(updated.map((m, idx) => ({ ...m, order: idx })));
   };
 
-  const toggleLinkedHabit = (habitId: string) => {
-    if (linkedHabitIds.includes(habitId)) {
-      setLinkedHabitIds(linkedHabitIds.filter((id) => id !== habitId));
-    } else {
-      setLinkedHabitIds([...linkedHabitIds, habitId]);
-    }
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
+
+    const inferred = inferGoalDefaults(title.trim(), targetDate || undefined);
+    const resolvedLifeArea = manualCategoryTouched ? lifeArea : inferred.lifeArea;
+    const resolvedCategory = manualCategoryTouched ? category : inferred.category;
+    const resolvedType = manualCategoryTouched ? type : inferred.type;
+    const resolvedPriority = manualCategoryTouched ? priority : inferred.priority;
 
     const parsedTargetVal = targetValue ? parseFloat(targetValue) : undefined;
     const parsedCurrentVal = currentValue ? parseFloat(currentValue) : 0;
@@ -197,18 +200,23 @@ export default function GoalModal({ isOpen = true, goal, editingGoal, onClose }:
       .map((t) => t.trim())
       .filter(Boolean);
 
+    const resolvedMeasurement: GoalMeasurementType =
+      milestones.length > 0 && measurementType === 'completion'
+        ? 'milestone-based'
+        : measurementType;
+
     const goalPayload = {
       title: title.trim(),
       description: description.trim(),
-      priority,
-      type,
-      category,
-      lifeArea,
+      priority: resolvedPriority,
+      type: resolvedType,
+      category: resolvedCategory,
+      lifeArea: resolvedLifeArea,
       startDate: startDate || undefined,
       targetDate: targetDate || undefined,
       status,
       statusOverride,
-      measurementType,
+      measurementType: resolvedMeasurement,
       targetValue: parsedTargetVal,
       currentValue: parsedCurrentVal,
       unit: unit.trim() || undefined,
@@ -225,9 +233,77 @@ export default function GoalModal({ isOpen = true, goal, editingGoal, onClose }:
 
     if (targetGoal) {
       await updateGoal(targetGoal.id, goalPayload);
-    } else {
-      await addGoal(goalPayload);
+      onClose();
+      return;
     }
+
+    const saved = await addGoal(goalPayload);
+    setCreatedGoal(saved);
+  };
+
+  const handleGenerateGoalSteps = async () => {
+    if (!createdGoal || aiStepsLoading) return;
+    setAiStepsLoading(true);
+    try {
+      const res = await generateGoalSteps(
+        {
+          title: createdGoal.title,
+          description: createdGoal.description,
+          targetDate: createdGoal.targetDate,
+        },
+        settings.geminiApiKey
+      );
+      setSuggestedSteps(res.steps);
+      setStepsSource(res.source);
+    } finally {
+      setAiStepsLoading(false);
+    }
+  };
+
+  const handleSaveSuggestedSteps = async () => {
+    if (!createdGoal || !suggestedSteps) return;
+    const chosen = suggestedSteps.filter((s) => s.selected && s.title.trim());
+    if (chosen.length === 0) {
+      onClose();
+      return;
+    }
+
+    const newMilestones: Milestone[] = chosen
+      .filter((s) => s.kind === 'milestone')
+      .map((s, idx) => ({
+        id: crypto.randomUUID ? crypto.randomUUID() : `ms-${Date.now()}-${idx}`,
+        title: s.title.trim(),
+        dueDate: s.dueDate,
+        isCompleted: false,
+        order: (createdGoal.milestones?.length || 0) + idx,
+      }));
+
+    if (newMilestones.length > 0) {
+      await updateGoal(createdGoal.id, {
+        milestones: [...(createdGoal.milestones || []), ...newMilestones],
+        measurementType: 'milestone-based',
+      });
+    }
+
+    const taskSteps = chosen.filter((s) => s.kind === 'task');
+    for (const step of taskSteps) {
+      await addTask({
+        title: step.title.trim(),
+        priority: createdGoal.priority || 'medium',
+        category: createdGoal.category || 'General',
+        status: 'todo',
+        dueDate: step.dueDate,
+        estimatedDuration: step.estimatedDuration,
+        goalId: createdGoal.id,
+        subtasks: [],
+      });
+    }
+
+    addToast({
+      type: 'success',
+      title: 'Steps Added to Goal',
+      message: `Added ${newMilestones.length} milestone(s) and ${taskSteps.length} task(s) to "${createdGoal.title}".`,
+    });
     onClose();
   };
 
@@ -236,7 +312,7 @@ export default function GoalModal({ isOpen = true, goal, editingGoal, onClose }:
       <div
         className="modal"
         style={{
-          maxWidth: '680px',
+          maxWidth: showMoreOptions ? '640px' : '500px',
           width: '92vw',
           maxHeight: '90vh',
           display: 'flex',
@@ -249,840 +325,581 @@ export default function GoalModal({ isOpen = true, goal, editingGoal, onClose }:
         {/* Header */}
         <div
           style={{
-            padding: '16px 22px',
+            padding: '14px 20px',
             borderBottom: '1px solid var(--border-default)',
             display: 'flex',
             justifyContent: 'space-between',
             alignItems: 'center',
-            background: 'var(--bg-elevated)',
+            backgroundColor: 'var(--bg-elevated)',
           }}
         >
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '18px' }}>🎯</span>
-              <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                {targetGoal ? 'Edit Strategic Goal' : 'Establish New Goal'}
-              </h2>
-            </div>
-            <p style={{ margin: '2px 0 0 0', fontSize: '12px', color: 'var(--text-muted)' }}>
-              Transform ambition into a structured, measurable milestone trajectory.
-            </p>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Target size={16} color="var(--accent-light)" />
+            <h2 className="modal-title" style={{ margin: 0, fontSize: '15.5px', fontWeight: 700, color: 'var(--text-primary)' }}>
+              {createdGoal
+                ? 'Goal Created'
+                : targetGoal
+                ? 'Edit Goal'
+                : 'New Goal'}
+            </h2>
           </div>
-          <button
-            type="button"
-            className="btn btn-ghost btn-icon"
-            onClick={onClose}
-            aria-label="Close modal"
-          >
+          <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close modal">
             <X size={18} />
           </button>
         </div>
 
-        {/* Tab Navigation */}
-        <div
-          style={{
-            display: 'flex',
-            borderBottom: '1px solid var(--border-default)',
-            background: 'var(--bg-surface)',
-            padding: '0 16px',
-            gap: '8px',
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => setActiveTab('basics')}
-            className={`btn btn-sm ${activeTab === 'basics' ? 'btn-primary' : 'btn-ghost'}`}
-            style={{ borderRadius: '6px 6px 0 0', borderBottom: 'none', padding: '8px 14px' }}
-          >
-            <Layers size={13} /> 1. Essentials
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('targets')}
-            className={`btn btn-sm ${activeTab === 'targets' ? 'btn-primary' : 'btn-ghost'}`}
-            style={{ borderRadius: '6px 6px 0 0', borderBottom: 'none', padding: '8px 14px' }}
-          >
-            <Target size={13} /> 2. Targets &amp; Milestones ({milestones.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('planning')}
-            className={`btn btn-sm ${activeTab === 'planning' ? 'btn-primary' : 'btn-ghost'}`}
-            style={{ borderRadius: '6px 6px 0 0', borderBottom: 'none', padding: '8px 14px' }}
-          >
-            <Sparkles size={13} /> 3. Strategic Execution
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('notes')}
-            className={`btn btn-sm ${activeTab === 'notes' ? 'btn-primary' : 'btn-ghost'}`}
-            style={{ borderRadius: '6px 6px 0 0', borderBottom: 'none', padding: '8px 14px' }}
-          >
-            <FileText size={13} /> 4. Cover &amp; Notes
-          </button>
-        </div>
+        {/* Post-Create Optional AI Action */}
+        {createdGoal ? (
+          <div style={{ padding: '20px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            <div
+              style={{
+                padding: '12px 14px',
+                borderRadius: '10px',
+                backgroundColor: 'var(--accent-subtle)',
+                border: '1px solid var(--accent-border)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+              }}
+            >
+              <CheckCircle2 size={18} color="var(--status-success)" />
+              <div style={{ fontSize: '13px' }}>
+                <strong>{createdGoal.title}</strong> is saved.
+                {createdGoal.targetDate ? ` Target date: ${createdGoal.targetDate}.` : ''}
+              </div>
+            </div>
 
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflowY: 'auto' }}>
-          <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '18px', flex: 1 }}>
-
-            {/* TAB 1: ESSENTIALS */}
-            {activeTab === 'basics' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }} className="animate-in">
-                {/* Title */}
-                <div>
-                  <label className="label" style={{ fontWeight: 600 }}>Goal Title *</label>
-                  <input
-                    type="text"
-                    className="input"
-                    placeholder="e.g. Master Full-Stack Distributed Systems or Save ₹1,00,000"
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    autoFocus
-                    required
-                    style={{ fontSize: '14px', fontWeight: 500 }}
-                  />
+            {!suggestedSteps ? (
+              <div
+                style={{
+                  padding: '14px',
+                  borderRadius: '10px',
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-default)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ fontSize: '13px', fontWeight: 600 }}>
+                  Want help planning how to achieve this?
+                </div>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                  Generate editable starter milestones and tasks, or finish now and add steps anytime later.
+                </div>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
+                  <button
+                    type="button"
+                    onClick={handleGenerateGoalSteps}
+                    disabled={aiStepsLoading}
+                    className="btn btn-primary btn-sm"
+                  >
+                    <Sparkles size={13} />
+                    {aiStepsLoading ? 'Generating suggestions...' : 'Break this goal into smaller steps'}
+                  </button>
+                  <button type="button" onClick={onClose} className="btn btn-secondary btn-sm">
+                    Done
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '12.5px', fontWeight: 700 }}>
+                    Suggested Steps ({stepsSource === 'gemini' ? 'Gemini AI' : 'Smart Template'})
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    onClick={() =>
+                      setSuggestedSteps((prev) =>
+                        prev
+                          ? [
+                              ...prev,
+                              {
+                                id: `gs-manual-${Date.now()}`,
+                                kind: 'task',
+                                title: 'New custom step',
+                                dueDate: createdGoal.targetDate,
+                                estimatedDuration: 30,
+                                selected: true,
+                              },
+                            ]
+                          : prev
+                      )
+                    }
+                  >
+                    <Plus size={12} /> Add Step
+                  </button>
                 </div>
 
-                {/* Description */}
-                <div>
-                  <label className="label">Core Intent &amp; Desired Outcome</label>
-                  <textarea
-                    className="input"
-                    rows={2}
-                    placeholder="What does tangible success look like when this goal is conquered?"
-                    value={description}
-                    onChange={(e) => setDescription(e.target.value)}
-                  />
-                </div>
-
-                {/* Life Area Grid */}
-                <div>
-                  <label className="label">Life Area Domain</label>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '8px' }}>
-                    {LIFE_AREAS.map((area) => {
-                      const isSelected = lifeArea === area.id;
-                      return (
-                        <button
-                          key={area.id}
-                          type="button"
-                          onClick={() => {
-                            setLifeArea(area.id);
-                            if (CATEGORY_PRESETS[area.id]?.[0]) {
-                              setCategory(CATEGORY_PRESETS[area.id][0]);
-                            }
-                          }}
-                          style={{
-                            padding: '8px 10px',
-                            borderRadius: '8px',
-                            border: isSelected ? '2px solid var(--palette-brick)' : '1px solid var(--border-default)',
-                            background: isSelected ? 'var(--palette-brick-subtle)' : 'var(--bg-secondary)',
-                            color: isSelected ? 'var(--palette-brick)' : 'var(--text-primary)',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            textAlign: 'left',
-                            fontSize: '12px',
-                            fontWeight: isSelected ? 600 : 500,
-                          }}
-                        >
-                          <span style={{ fontSize: '14px' }}>{area.icon}</span>
-                          <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            {area.label}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Category Preset or Custom */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                  <div>
-                    <label className="label">Category Preset</label>
+                {suggestedSteps.map((step, idx) => (
+                  <div
+                    key={step.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      padding: '8px 10px',
+                      borderRadius: '8px',
+                      backgroundColor: 'var(--bg-elevated)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={step.selected}
+                      onChange={(e) =>
+                        setSuggestedSteps((prev) =>
+                          prev
+                            ? prev.map((s, i) => (i === idx ? { ...s, selected: e.target.checked } : s))
+                            : prev
+                        )
+                      }
+                      aria-label={`Select step ${step.title}`}
+                    />
                     <select
                       className="input"
-                      value={category}
-                      onChange={(e) => setCategory(e.target.value)}
+                      style={{ width: 'auto', fontSize: '11px', padding: '3px 6px' }}
+                      value={step.kind}
+                      onChange={(e) =>
+                        setSuggestedSteps((prev) =>
+                          prev
+                            ? prev.map((s, i) =>
+                                i === idx ? { ...s, kind: e.target.value as 'milestone' | 'task' } : s
+                              )
+                            : prev
+                        )
+                      }
                     >
-                      {(CATEGORY_PRESETS[lifeArea] || []).map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
-                      ))}
-                      <option value="Custom">Custom Category...</option>
+                      <option value="milestone">Milestone</option>
+                      <option value="task">Task</option>
                     </select>
-                  </div>
-
-                  <div>
-                    <label className="label">Specific Category / Focus Tag</label>
                     <input
                       type="text"
                       className="input"
-                      value={category}
-                      onChange={(e) => setCategory(e.target.value)}
-                      placeholder="e.g. Distributed Systems"
+                      value={step.title}
+                      onChange={(e) =>
+                        setSuggestedSteps((prev) =>
+                          prev
+                            ? prev.map((s, i) => (i === idx ? { ...s, title: e.target.value } : s))
+                            : prev
+                        )
+                      }
+                      style={{ flex: 1, fontSize: '12px', padding: '4px 8px' }}
                     />
                   </div>
-                </div>
+                ))}
 
-                {/* Priority Selector */}
-                <div>
-                  <label className="label">Intelligent Strategic Priority</label>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
-                    {PRIORITIES.map((p) => {
-                      const isSelected = priority === p.id;
-                      return (
-                        <button
-                          key={p.id}
-                          type="button"
-                          onClick={() => setPriority(p.id)}
-                          style={{
-                            padding: '10px 8px',
-                            borderRadius: '8px',
-                            border: isSelected ? `2px solid ${p.color}` : '1px solid var(--border-default)',
-                            background: isSelected ? 'var(--bg-surface)' : 'var(--bg-secondary)',
-                            color: 'var(--text-primary)',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            gap: '4px',
-                          }}
-                        >
-                          <span style={{ fontSize: '16px' }}>{p.icon}</span>
-                          <span style={{ fontSize: '11.5px', fontWeight: 700 }}>{p.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Time Horizon, Start Date, Target Date */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
-                  <div>
-                    <label className="label">Time Horizon</label>
-                    <select
-                      className="input"
-                      value={type}
-                      onChange={(e) => setType(e.target.value as GoalType)}
-                    >
-                      <option value="short-term">Short-Term (&lt; 3 mos)</option>
-                      <option value="medium-term">Medium-Term (3-12 mos)</option>
-                      <option value="long-term">Long-Term (1+ yrs)</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="label">Start Date</label>
-                    <input
-                      type="date"
-                      className="input"
-                      value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                    />
-                  </div>
-
-                  <div>
-                    <label className="label">Target Deadline</label>
-                    <input
-                      type="date"
-                      className="input"
-                      value={targetDate}
-                      onChange={(e) => setTargetDate(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                {/* Lifecycle Status & Override */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '12px', alignItems: 'center' }}>
-                  <div>
-                    <label className="label">Lifecycle Status</label>
-                    <select
-                      className="input"
-                      value={status}
-                      onChange={(e) => {
-                        setStatus(e.target.value as GoalStatus);
-                        setStatusOverride(true);
-                      }}
-                    >
-                      {STATUSES.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div style={{ paddingTop: '18px' }}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '12px', color: 'var(--text-secondary)' }}>
-                      <input
-                        type="checkbox"
-                        checked={statusOverride}
-                        onChange={(e) => setStatusOverride(e.target.checked)}
-                      />
-                      Lock Manual Status Override
-                    </label>
-                  </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' }}>
+                  <button type="button" onClick={onClose} className="btn btn-secondary btn-sm">
+                    Ignore &amp; Close
+                  </button>
+                  <button type="button" onClick={handleSaveSuggestedSteps} className="btn btn-primary btn-sm">
+                    Accept Selected Steps
+                  </button>
                 </div>
               </div>
             )}
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflowY: 'auto' }}>
+            <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '14px', flex: 1 }}>
+              {/* Minimal Required View: Title + Optional Description + Optional Target Date */}
+              <div>
+                <label className="label" htmlFor="goal-title-input" style={{ fontWeight: 600 }}>
+                  Goal Title *
+                </label>
+                <input
+                  id="goal-title-input"
+                  type="text"
+                  className="input"
+                  placeholder="e.g. Save ₹1,00,000 or Ship Portfolio App"
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  autoFocus
+                  required
+                  style={{ fontSize: '14px' }}
+                />
+              </div>
 
-            {/* TAB 2: TARGETS & MILESTONES */}
-            {activeTab === 'targets' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }} className="animate-in">
-                {/* Measurement Type */}
-                <div>
-                  <label className="label" style={{ fontWeight: 600 }}>Measurement Methodology</label>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
-                    {MEASUREMENT_TYPES.map((m) => {
-                      const isSelected = measurementType === m.id;
+              <div>
+                <label className="label" htmlFor="goal-desc-input">Description (optional)</label>
+                <textarea
+                  id="goal-desc-input"
+                  className="input"
+                  rows={2}
+                  placeholder="What does achieving this goal look like?"
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </div>
+
+              <div>
+                <label className="label" htmlFor="goal-date-input">Target Date (optional)</label>
+                <input
+                  id="goal-date-input"
+                  type="date"
+                  className="input"
+                  value={targetDate}
+                  onChange={(e) => setTargetDate(e.target.value)}
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowMoreOptions((p) => !p)}
+                className="btn btn-ghost btn-sm"
+                style={{ alignSelf: 'flex-start', padding: '2px 4px', fontSize: '12px', color: 'var(--text-secondary)' }}
+              >
+                {showMoreOptions ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                More options
+              </button>
+
+              {/* Progressive Disclosure Advanced Options */}
+              {showMoreOptions && (
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '14px',
+                    padding: '12px',
+                    borderRadius: '10px',
+                    backgroundColor: 'var(--bg-elevated)',
+                    border: '1px solid var(--border-default)',
+                  }}
+                >
+                  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', borderBottom: '1px solid var(--border-subtle)', paddingBottom: '8px' }}>
+                    {(
+                      [
+                        { id: 'classification', label: 'Category & Priority', icon: Layers },
+                        { id: 'targets', label: `Milestones & Targets (${milestones.length})`, icon: Target },
+                        { id: 'planning', label: 'Planning', icon: Sparkles },
+                        { id: 'notes', label: 'Cover & Notes', icon: FileText },
+                      ] as const
+                    ).map((t) => {
+                      const Icon = t.icon;
                       return (
-                        <div
-                          key={m.id}
-                          onClick={() => setMeasurementType(m.id)}
-                          style={{
-                            padding: '10px 12px',
-                            borderRadius: '8px',
-                            border: isSelected ? '2px solid var(--palette-brick)' : '1px solid var(--border-default)',
-                            background: isSelected ? 'var(--palette-brick-subtle)' : 'var(--bg-secondary)',
-                            cursor: 'pointer',
-                            display: 'flex',
-                            gap: '10px',
-                            alignItems: 'flex-start',
-                          }}
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setAdvancedTab(t.id)}
+                          className={`btn btn-sm ${advancedTab === t.id ? 'btn-primary' : 'btn-ghost'}`}
+                          style={{ fontSize: '11.5px', padding: '4px 10px' }}
                         >
-                          <span style={{ fontSize: '18px', lineHeight: 1 }}>{m.icon}</span>
-                          <div>
-                            <div style={{ fontSize: '12.5px', fontWeight: 600, color: isSelected ? 'var(--palette-brick)' : 'var(--text-primary)' }}>
-                              {m.label}
-                            </div>
-                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.35, marginTop: '2px' }}>
-                              {m.desc}
-                            </div>
-                          </div>
-                        </div>
+                          <Icon size={12} /> {t.label}
+                        </button>
                       );
                     })}
                   </div>
-                </div>
 
-                {/* Numeric Target Configuration */}
-                {measurementType === 'numeric' && (
-                  <div
-                    style={{
-                      padding: '14px 16px',
-                      background: 'var(--bg-surface)',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-default)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '12px',
-                    }}
-                  >
-                    <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--palette-brick)' }}>
-                      Numeric Target Parameters
-                    </span>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px' }}>
-                      <div>
-                        <label className="label">Target Value *</label>
-                        <input
-                          type="number"
-                          step="any"
-                          className="input"
-                          placeholder="e.g. 50000"
-                          value={targetValue}
-                          onChange={(e) => setTargetValue(e.target.value)}
-                          required={measurementType === 'numeric'}
-                        />
+                  {advancedTab === 'classification' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                        <div>
+                          <label className="label">Life Area</label>
+                          <select
+                            className="input"
+                            value={lifeArea}
+                            onChange={(e) => {
+                              const next = e.target.value as LifeArea;
+                              setLifeArea(next);
+                              setManualCategoryTouched(true);
+                              if (CATEGORY_PRESETS[next]?.[0]) setCategory(CATEGORY_PRESETS[next][0]);
+                            }}
+                          >
+                            {LIFE_AREAS.map((area) => (
+                              <option key={area.id} value={area.id}>
+                                {area.icon} {area.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div>
+                          <label className="label">Category</label>
+                          <input
+                            type="text"
+                            className="input"
+                            value={category}
+                            onChange={(e) => {
+                              setCategory(e.target.value);
+                              setManualCategoryTouched(true);
+                            }}
+                          />
+                        </div>
                       </div>
 
-                      <div>
-                        <label className="label">Current Value</label>
-                        <input
-                          type="number"
-                          step="any"
-                          className="input"
-                          placeholder="e.g. 15000"
-                          value={currentValue}
-                          onChange={(e) => setCurrentValue(e.target.value)}
-                        />
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
+                        {PRIORITIES.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => {
+                              setPriority(p.id);
+                              setManualCategoryTouched(true);
+                            }}
+                            style={{
+                              padding: '6px',
+                              borderRadius: '6px',
+                              border: priority === p.id ? `2px solid ${p.color}` : '1px solid var(--border-default)',
+                              backgroundColor: priority === p.id ? 'var(--bg-surface)' : 'transparent',
+                              fontSize: '11.5px',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              color: 'var(--text-primary)',
+                            }}
+                          >
+                            {p.label}
+                          </button>
+                        ))}
                       </div>
 
-                      <div>
-                        <label className="label">Unit of Measure</label>
-                        <input
-                          type="text"
-                          className="input"
-                          placeholder="e.g. ₹, problems, books, CGPA"
-                          value={unit}
-                          onChange={(e) => setUnit(e.target.value)}
-                        />
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+                        <div>
+                          <label className="label">Horizon</label>
+                          <select
+                            className="input"
+                            value={type}
+                            onChange={(e) => {
+                              setType(e.target.value as GoalType);
+                              setManualCategoryTouched(true);
+                            }}
+                          >
+                            <option value="short-term">Short-Term</option>
+                            <option value="medium-term">Medium-Term</option>
+                            <option value="long-term">Long-Term</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="label">Start Date</label>
+                          <input
+                            type="date"
+                            className="input"
+                            value={startDate}
+                            onChange={(e) => setStartDate(e.target.value)}
+                          />
+                        </div>
+                        <div>
+                          <label className="label">Status</label>
+                          <select
+                            className="input"
+                            value={status}
+                            onChange={(e) => {
+                              setStatus(e.target.value as GoalStatus);
+                              setStatusOverride(true);
+                            }}
+                          >
+                            {STATUSES.map((s) => (
+                              <option key={s.id} value={s.id}>
+                                {s.label}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                )}
+                  )}
 
-                {/* Habit-Based Linked Habits */}
-                {measurementType === 'habit-based' && (
-                  <div
-                    style={{
-                      padding: '14px 16px',
-                      background: 'var(--bg-surface)',
-                      borderRadius: '8px',
-                      border: '1px solid var(--border-default)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '10px',
-                    }}
-                  >
-                    <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--palette-brick)' }}>
-                      Connect Recurring Daily Habit Loops
-                    </span>
-                    <p style={{ margin: 0, fontSize: '11.5px', color: 'var(--text-muted)' }}>
-                      Progress will dynamically synthesize the 30-day consistency rate of linked habits.
-                    </p>
-                    {habits.length === 0 ? (
-                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                        No habits configured yet. Create habits in the Habits tab to link them here.
+                  {advancedTab === 'targets' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
+                        {MEASUREMENT_TYPES.map((m) => (
+                          <button
+                            key={m.id}
+                            type="button"
+                            onClick={() => setMeasurementType(m.id)}
+                            style={{
+                              padding: '8px',
+                              borderRadius: '8px',
+                              border: measurementType === m.id ? '2px solid var(--accent-primary)' : '1px solid var(--border-default)',
+                              backgroundColor: measurementType === m.id ? 'var(--accent-subtle)' : 'var(--bg-surface)',
+                              textAlign: 'left',
+                              cursor: 'pointer',
+                              color: 'var(--text-primary)',
+                            }}
+                          >
+                            <div style={{ fontSize: '12px', fontWeight: 600 }}>{m.icon} {m.label}</div>
+                            <div style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>{m.desc}</div>
+                          </button>
+                        ))}
                       </div>
-                    ) : (
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px' }}>
-                        {habits.map((h) => {
-                          const isLinked = linkedHabitIds.includes(h.id);
-                          return (
-                            <div
-                              key={h.id}
-                              onClick={() => toggleLinkedHabit(h.id)}
-                              style={{
-                                padding: '8px 10px',
-                                borderRadius: '6px',
-                                border: isLinked ? '2px solid var(--palette-brick)' : '1px solid var(--border-default)',
-                                background: isLinked ? 'var(--palette-brick-subtle)' : 'var(--bg-secondary)',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '8px',
-                                fontSize: '12px',
-                              }}
-                            >
-                              <input type="checkbox" checked={isLinked} readOnly />
-                              <span style={{ fontWeight: 500 }}>{h.name}</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
 
-                {/* Milestones Roadmap Builder */}
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <label className="label" style={{ margin: 0, fontWeight: 600 }}>
-                      Actionable Milestones ({milestones.length})
-                    </label>
-                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                      Sequence checkpoints in chronological order
-                    </span>
-                  </div>
-
-                  {/* Add Milestone Inline Bar */}
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1.8fr 1fr auto',
-                      gap: '8px',
-                      background: 'var(--bg-secondary)',
-                      padding: '10px',
-                      borderRadius: '8px',
-                      marginBottom: '10px',
-                    }}
-                  >
-                    <input
-                      type="text"
-                      className="input"
-                      placeholder="Milestone title (e.g. Complete System Design Mock Interview)"
-                      value={newMilestoneTitle}
-                      onChange={(e) => setNewMilestoneTitle(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleAddMilestone();
-                        }
-                      }}
-                      style={{ fontSize: '12.5px' }}
-                    />
-                    <input
-                      type="date"
-                      className="input"
-                      value={newMilestoneDueDate}
-                      onChange={(e) => setNewMilestoneDueDate(e.target.value)}
-                      title="Milestone deadline"
-                      style={{ fontSize: '12px' }}
-                    />
-                    <button
-                      type="button"
-                      className="btn btn-secondary btn-sm"
-                      onClick={handleAddMilestone}
-                      style={{ whiteSpace: 'nowrap' }}
-                    >
-                      <Plus size={14} /> Add
-                    </button>
-                  </div>
-
-                  {/* Milestones List */}
-                  {milestones.length === 0 ? (
-                    <div
-                      style={{
-                        padding: '18px',
-                        textAlign: 'center',
-                        background: 'var(--bg-surface)',
-                        borderRadius: '8px',
-                        border: '1px dashed var(--border-default)',
-                        fontSize: '12px',
-                        color: 'var(--text-muted)',
-                      }}
-                    >
-                      No milestones defined yet. Break down this goal into 3–6 concrete milestone stages.
-                    </div>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '200px', overflowY: 'auto' }}>
-                      {milestones.map((m, idx) => (
-                        <div
-                          key={m.id}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            padding: '8px 12px',
-                            borderRadius: '6px',
-                            background: 'var(--bg-surface)',
-                            border: '1px solid var(--border-default)',
-                            fontSize: '12.5px',
-                            gap: '8px',
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <span
-                              style={{
-                                width: '18px',
-                                height: '18px',
-                                borderRadius: '50%',
-                                background: m.isCompleted ? 'var(--status-success)' : 'var(--bg-elevated)',
-                                color: m.isCompleted ? '#fff' : 'var(--text-muted)',
-                                fontSize: '10px',
-                                fontWeight: 700,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                              }}
-                            >
-                              {idx + 1}
-                            </span>
-                            <span style={{ fontWeight: 500, color: m.isCompleted ? 'var(--text-muted)' : 'var(--text-primary)', textDecoration: m.isCompleted ? 'line-through' : 'none' }}>
-                              {m.title}
-                            </span>
+                      {measurementType === 'numeric' && (
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+                          <div>
+                            <label className="label">Current</label>
+                            <input type="number" className="input" value={currentValue} onChange={(e) => setCurrentValue(e.target.value)} />
                           </div>
+                          <div>
+                            <label className="label">Target</label>
+                            <input type="number" className="input" value={targetValue} onChange={(e) => setTargetValue(e.target.value)} />
+                          </div>
+                          <div>
+                            <label className="label">Unit</label>
+                            <input type="text" className="input" placeholder="₹, pages, kg" value={unit} onChange={(e) => setUnit(e.target.value)} />
+                          </div>
+                        </div>
+                      )}
 
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            {m.dueDate && (
-                              <span style={{ fontSize: '11px', color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                                <Calendar size={11} /> {m.dueDate}
-                              </span>
-                            )}
-                            <button
-                              type="button"
-                              onClick={() => handleMoveMilestone(idx, 'up')}
-                              disabled={idx === 0}
-                              className="btn btn-ghost"
-                              style={{ padding: '2px 4px', opacity: idx === 0 ? 0.3 : 1 }}
-                              title="Move Up"
-                            >
+                      {measurementType === 'habit-based' && habits.length > 0 && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          <label className="label">Link Habits</label>
+                          {habits.map((h) => (
+                            <label key={h.id} style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px' }}>
+                              <input
+                                type="checkbox"
+                                checked={linkedHabitIds.includes(h.id)}
+                                onChange={() =>
+                                  setLinkedHabitIds((prev) =>
+                                    prev.includes(h.id) ? prev.filter((id) => id !== h.id) : [...prev, h.id]
+                                  )
+                                }
+                              />
+                              {h.name}
+                            </label>
+                          ))}
+                        </div>
+                      )}
+
+                      <div>
+                        <label className="label">Milestones</label>
+                        <div style={{ display: 'flex', gap: '6px', marginBottom: '8px' }}>
+                          <input
+                            type="text"
+                            className="input"
+                            placeholder="Add milestone..."
+                            value={newMilestoneTitle}
+                            onChange={(e) => setNewMilestoneTitle(e.target.value)}
+                          />
+                          <input
+                            type="date"
+                            className="input"
+                            style={{ width: '135px' }}
+                            value={newMilestoneDueDate}
+                            onChange={(e) => setNewMilestoneDueDate(e.target.value)}
+                          />
+                          <button type="button" onClick={handleAddMilestone} className="btn btn-secondary btn-sm">
+                            <Plus size={13} />
+                          </button>
+                        </div>
+                        {milestones.map((m, idx) => (
+                          <div key={m.id} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '4px 0', fontSize: '12px' }}>
+                            <span style={{ flex: 1 }}>{m.title}</span>
+                            <button type="button" onClick={() => handleMoveMilestone(idx, 'up')} className="btn btn-ghost btn-icon">
                               <ChevronUp size={12} />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleMoveMilestone(idx, 'down')}
-                              disabled={idx === milestones.length - 1}
-                              className="btn btn-ghost"
-                              style={{ padding: '2px 4px', opacity: idx === milestones.length - 1 ? 0.3 : 1 }}
-                              title="Move Down"
-                            >
+                            <button type="button" onClick={() => handleMoveMilestone(idx, 'down')} className="btn btn-ghost btn-icon">
                               <ChevronDown size={12} />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveMilestone(m.id)}
-                              className="btn btn-ghost"
-                              style={{ padding: '2px 4px', color: 'var(--status-danger)' }}
-                              title="Delete Milestone"
-                            >
+                            <button type="button" onClick={() => setMilestones((prev) => prev.filter((x) => x.id !== m.id))} className="btn btn-ghost btn-icon">
                               <Trash2 size={12} />
                             </button>
                           </div>
-                        </div>
-                      ))}
+                        ))}
+                      </div>
                     </div>
                   )}
-                </div>
-              </div>
-            )}
 
-            {/* TAB 3: STRATEGIC EXECUTION */}
-            {activeTab === 'planning' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }} className="animate-in">
-                {/* Why It Matters */}
-                <div>
-                  <label className="label" style={{ fontWeight: 600 }}>Why This Goal Matters (Primary Motivation)</label>
-                  <textarea
-                    className="input"
-                    rows={2}
-                    placeholder="Why is conquering this goal essential to your long-term personal or professional evolution?"
-                    value={whyItMatters}
-                    onChange={(e) => setWhyItMatters(e.target.value)}
-                  />
-                </div>
+                  {advancedTab === 'planning' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      <div>
+                        <label className="label">Why this matters</label>
+                        <input type="text" className="input" value={whyItMatters} onChange={(e) => setWhyItMatters(e.target.value)} />
+                      </div>
+                      <div>
+                        <label className="label">Desired Outcome</label>
+                        <input type="text" className="input" value={desiredOutcome} onChange={(e) => setDesiredOutcome(e.target.value)} />
+                      </div>
+                      <div>
+                        <label className="label">Immediate Next Action</label>
+                        <input type="text" className="input" value={nextAction} onChange={(e) => setNextAction(e.target.value)} />
+                      </div>
+                      <div>
+                        <label className="label">Potential Obstacles</label>
+                        <input type="text" className="input" value={obstacles} onChange={(e) => setObstacles(e.target.value)} />
+                      </div>
+                    </div>
+                  )}
 
-                {/* Desired Outcome */}
-                <div>
-                  <label className="label">Tangible Definition of Done</label>
-                  <textarea
-                    className="input"
-                    rows={2}
-                    placeholder="What specific evidence proves this objective has been completed without ambiguity?"
-                    value={desiredOutcome}
-                    onChange={(e) => setDesiredOutcome(e.target.value)}
-                  />
-                </div>
-
-                {/* Immediate Next Action */}
-                <div>
-                  <label className="label" style={{ fontWeight: 600, color: 'var(--palette-brick)' }}>
-                    Immediate Next Action Required
-                  </label>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <ArrowRight size={14} color="var(--palette-brick)" />
-                    <input
-                      type="text"
-                      className="input"
-                      placeholder="What is the single next task you must execute this week?"
-                      value={nextAction}
-                      onChange={(e) => setNextAction(e.target.value)}
-                    />
-                  </div>
-                </div>
-
-                {/* Obstacles & Mitigation Strategy */}
-                <div>
-                  <label className="label">Anticipated Obstacles &amp; Countermeasures</label>
-                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                    <AlertTriangle size={14} color="var(--status-warning)" style={{ marginTop: '8px', flexShrink: 0 }} />
-                    <textarea
-                      className="input"
-                      rows={2}
-                      placeholder="What bottlenecks could stall momentum (e.g. time constraints, cognitive fatigue), and how will you bypass them?"
-                      value={obstacles}
-                      onChange={(e) => setObstacles(e.target.value)}
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* TAB 4: COVER & NOTES */}
-            {activeTab === 'notes' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }} className="animate-in">
-                {/* Cover Image Selector */}
-                <div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                    <label className="label" style={{ margin: 0, fontWeight: 600 }}>Cover Visual Asset</label>
-                    {coverImage && (
-                      <button
-                        type="button"
-                        onClick={() => setCoverImage(undefined)}
-                        className="btn btn-ghost btn-sm"
-                        style={{ color: 'var(--status-danger)', fontSize: '11px', padding: '2px 6px' }}
-                      >
-                        Remove Cover
-                      </button>
-                    )}
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginBottom: '8px' }}>
-                    {COVER_PRESETS.map((preset) => {
-                      const isSelected = coverImage === preset.path || coverImage === preset.id;
-                      return (
-                        <div
-                          key={preset.id}
-                          onClick={() => setCoverImage(preset.path)}
-                          style={{
-                            position: 'relative',
-                            height: '64px',
-                            borderRadius: '6px',
-                            overflow: 'hidden',
-                            cursor: 'pointer',
-                            border: isSelected ? '2px solid var(--palette-brick)' : '1px solid var(--border-default)',
-                            boxShadow: isSelected ? '0 2px 8px var(--accent-border)' : 'none',
-                          }}
-                        >
-                          <img
-                            src={preset.path}
-                            alt={preset.label}
-                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                          />
-                          <div
+                  {advancedTab === 'notes' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+                        {COVER_PRESETS.map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            onClick={() => setCoverImage(preset.path)}
                             style={{
-                              position: 'absolute',
-                              inset: 0,
-                              background: 'linear-gradient(180deg, transparent 20%, rgba(9, 9, 11, 0.82) 100%)',
-                              display: 'flex',
-                              alignItems: 'flex-end',
-                              padding: '4px 6px',
+                              padding: '4px',
+                              borderRadius: '6px',
+                              border: coverImage === preset.path ? '2px solid var(--accent-primary)' : '1px solid var(--border-default)',
+                              backgroundColor: 'var(--bg-surface)',
+                              fontSize: '10.5px',
+                              cursor: 'pointer',
+                              color: 'var(--text-primary)',
                             }}
                           >
-                            <span style={{ fontSize: '10px', color: '#fff', fontWeight: 600 }}>{preset.label}</span>
-                          </div>
-                          {isSelected && (
-                            <div
-                              style={{
-                                position: 'absolute',
-                                top: '4px',
-                                right: '4px',
-                                background: 'var(--palette-brick)',
-                                color: '#ffffff',
-                                width: '16px',
-                                height: '16px',
-                                borderRadius: '50%',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontSize: '10px',
-                                fontWeight: 700,
-                              }}
-                            >
-                              ✓
-                            </div>
-                          )}
+                            {preset.label}
+                          </button>
+                        ))}
+                      </div>
+                      {!showCustomUrl ? (
+                        <button type="button" onClick={() => setShowCustomUrl(true)} className="btn btn-ghost btn-sm" style={{ alignSelf: 'flex-start', padding: 0 }}>
+                          <ImageIcon size={12} /> Custom image URL...
+                        </button>
+                      ) : (
+                        <div style={{ display: 'flex', gap: '6px' }}>
+                          <input type="url" className="input" value={customUrl} onChange={(e) => setCustomUrl(e.target.value)} placeholder="https://..." />
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() => {
+                              if (customUrl.trim()) {
+                                setCoverImage(customUrl.trim());
+                                setCustomUrl('');
+                                setShowCustomUrl(false);
+                              }
+                            }}
+                          >
+                            Apply
+                          </button>
                         </div>
-                      );
-                    })}
-                  </div>
-
-                  {!showCustomUrl ? (
-                    <button
-                      type="button"
-                      onClick={() => setShowCustomUrl(true)}
-                      className="btn btn-ghost btn-sm"
-                      style={{ color: 'var(--palette-brick)', fontSize: '11.5px', padding: 0 }}
-                    >
-                      <ImageIcon size={12} /> Custom external image URL...
-                    </button>
-                  ) : (
-                    <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }}>
-                      <input
-                        type="url"
-                        className="input"
-                        placeholder="https://images.unsplash.com/..."
-                        value={customUrl}
-                        onChange={(e) => setCustomUrl(e.target.value)}
-                        style={{ fontSize: '12px', padding: '5px 8px' }}
-                      />
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-secondary"
-                        onClick={() => {
-                          if (customUrl.trim()) {
-                            setCoverImage(customUrl.trim());
-                            setCustomUrl('');
-                            setShowCustomUrl(false);
-                          }
-                        }}
-                      >
-                        Apply
-                      </button>
+                      )}
+                      <div>
+                        <label className="label">Tags</label>
+                        <input type="text" className="input" value={tagsInput} onChange={(e) => setTagsInput(e.target.value)} placeholder="comma separated" />
+                      </div>
+                      <div>
+                        <label className="label">Notes</label>
+                        <textarea className="input" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
+                      </div>
                     </div>
                   )}
                 </div>
-
-                {/* Tags */}
-                <div>
-                  <label className="label">Tags &amp; Taxonomy</label>
-                  <input
-                    type="text"
-                    className="input"
-                    placeholder="Comma separated: deep-work, financial-freedom, q1-sprint"
-                    value={tagsInput}
-                    onChange={(e) => setTagsInput(e.target.value)}
-                  />
-                </div>
-
-                {/* Personal Notes */}
-                <div>
-                  <label className="label">Personal Notes &amp; References</label>
-                  <textarea
-                    className="input"
-                    rows={4}
-                    placeholder="Keep strategic observations, book citations, or execution reflections here..."
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Footer Controls */}
-          <div
-            style={{
-              padding: '14px 24px',
-              borderTop: '1px solid var(--border-default)',
-              background: 'var(--bg-elevated)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-            }}
-          >
-            <div style={{ display: 'flex', gap: '8px' }}>
-              {activeTab !== 'basics' && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => {
-                    if (activeTab === 'notes') setActiveTab('planning');
-                    else if (activeTab === 'planning') setActiveTab('targets');
-                    else if (activeTab === 'targets') setActiveTab('basics');
-                  }}
-                >
-                  Back
-                </button>
-              )}
-              {activeTab !== 'notes' && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => {
-                    if (activeTab === 'basics') setActiveTab('targets');
-                    else if (activeTab === 'targets') setActiveTab('planning');
-                    else if (activeTab === 'planning') setActiveTab('notes');
-                  }}
-                >
-                  Next Step
-                </button>
               )}
             </div>
 
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <button type="button" className="btn btn-secondary" onClick={onClose}>
+            {/* Footer */}
+            <div
+              style={{
+                padding: '12px 20px',
+                borderTop: '1px solid var(--border-default)',
+                backgroundColor: 'var(--bg-elevated)',
+                display: 'flex',
+                justifyContent: 'flex-end',
+                gap: '8px',
+              }}
+            >
+              <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
                 Cancel
               </button>
-              <button type="submit" className="btn btn-primary" style={{ padding: '8px 20px', fontWeight: 600 }}>
-                {targetGoal ? 'Save Changes' : 'Create Strategic Goal'}
+              <button type="submit" disabled={!title.trim()} className="btn btn-primary btn-sm">
+                {targetGoal ? 'Save Changes' : 'Create Goal'}
               </button>
             </div>
-          </div>
-        </form>
+          </form>
+        )}
       </div>
     </div>
   );

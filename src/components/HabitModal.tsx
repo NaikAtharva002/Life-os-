@@ -2,16 +2,14 @@
 import { todayLocal } from '../lib/dates';
 import {
   X,
-  Sparkles,
-  Calendar,
-  Target,
-  Shield,
+  ChevronDown,
+  ChevronRight,
+  Bell,
+  CheckCircle2,
   Hash,
   Timer,
   Repeat,
-  Layers,
-  Bell,
-  CheckCircle2,
+  Shield,
 } from 'lucide-react';
 import type { Habit, HabitType, HabitScheduleType } from '../types';
 import useStore from '../store/useStore';
@@ -34,37 +32,33 @@ const CATEGORY_OPTIONS = [
   'Personal',
 ];
 
-const EMOJI_OPTIONS = [
-  '⚡', '🏃', '🧘', '💧', '📚', '💪', '🍎', '😴',
-  '🎯', '🧠', '✍️', '🎵', '🚴', '💻', '🌿', '☕',
-  '🎨', '🛡️', '🥗', '🚶', '🔋', '📖', '🏊', '🍳'
-];
+const EMOJI_OPTIONS = ['⚡', '🏃', '🧘', '💧', '📚', '💪', '🍎', '😴', '🎯', '🧠', '✍️', '🎵'];
 
 const COLOR_OPTIONS = [
-  '#6366F1', // Electric Indigo
-  '#3B82F6', // Cobalt Blue
-  '#10B981', // Emerald
-  '#F59E0B', // Amber Momentum
-  '#F43F5E', // Rose
-  '#8B5CF6', // Violet
-  '#06B6D4', // Cyan
-  '#64748B', // Slate
+  '#6366F1',
+  '#3B82F6',
+  '#10B981',
+  '#F59E0B',
+  '#F43F5E',
+  '#8B5CF6',
+  '#06B6D4',
+  '#64748B',
 ];
 
 const TRACKING_TYPES: { id: HabitType; label: string; desc: string; icon: React.ReactNode }[] = [
-  { id: 'boolean', label: 'Checkoff', desc: 'Simple completed / missed toggle', icon: <CheckCircle2 size={16} /> },
-  { id: 'numeric', label: 'Numeric', desc: 'Count with target & unit (e.g. 20 pages)', icon: <Hash size={16} /> },
-  { id: 'duration', label: 'Duration', desc: 'Minutes spent in focus (e.g. 30 mins)', icon: <Timer size={16} /> },
-  { id: 'frequency', label: 'Repetitions', desc: 'Repetitions per day (e.g. 3 walks)', icon: <Repeat size={16} /> },
-  { id: 'negative', label: 'Avoidance', desc: 'Non-shame tracking (0 is a victory)', icon: <Shield size={16} /> },
+  { id: 'boolean', label: 'Checkoff', desc: 'Simple completed / missed toggle', icon: <CheckCircle2 size={14} /> },
+  { id: 'numeric', label: 'Numeric', desc: 'Count with target (e.g. 20 pages)', icon: <Hash size={14} /> },
+  { id: 'duration', label: 'Duration', desc: 'Minutes spent (e.g. 30 mins)', icon: <Timer size={14} /> },
+  { id: 'frequency', label: 'Repetitions', desc: 'Times per day (e.g. 3 walks)', icon: <Repeat size={14} /> },
+  { id: 'negative', label: 'Avoidance', desc: '0 incidents = full success', icon: <Shield size={14} /> },
 ];
 
-const SCHEDULE_TYPES: { id: HabitScheduleType; label: string; desc: string }[] = [
-  { id: 'daily', label: 'Daily', desc: 'Scheduled all 7 days' },
-  { id: 'weekdays', label: 'Weekdays', desc: 'Specific chosen days' },
-  { id: 'weekly_target', label: 'Weekly Target', desc: 'X times per week' },
-  { id: 'monthly_dates', label: 'Monthly Dates', desc: 'Specific days of month' },
-  { id: 'custom_interval', label: 'Interval', desc: 'Every X days' },
+const SCHEDULE_TYPES: { id: HabitScheduleType; label: string }[] = [
+  { id: 'daily', label: 'Daily' },
+  { id: 'weekdays', label: 'Specific Days' },
+  { id: 'weekly_target', label: 'Weekly Goal' },
+  { id: 'monthly_dates', label: 'Monthly' },
+  { id: 'custom_interval', label: 'Interval' },
 ];
 
 export default function HabitModal({ habit, onClose }: HabitModalProps) {
@@ -74,35 +68,39 @@ export default function HabitModal({ habit, onClose }: HabitModalProps) {
   const allGoals = useStore((s) => s.goals);
   const goals = useMemo(() => allGoals.filter((g) => !g.isArchived), [allGoals]);
 
-  const [activeTab, setActiveTab] = useState<'basics' | 'tracking' | 'schedule' | 'integration'>('basics');
-
-  // Basics
+  // Minimal Primary Fields: Name, Frequency, Optional Reminder
   const [name, setName] = useState(habit?.name || '');
+  const [scheduleType, setScheduleType] = useState<HabitScheduleType>(
+    habit?.scheduleType || (habit?.frequency === 'weekly' ? 'weekly_target' : 'daily')
+  );
+  const [scheduleDays, setScheduleDays] = useState<number[]>(
+    habit?.scheduleDays || (habit?.targetDays?.length ? habit.targetDays : [1, 2, 3, 4, 5])
+  );
+  const [weeklyTargetCount, setWeeklyTargetCount] = useState<number>(habit?.weeklyTargetCount || 3);
+  const [monthlyDates, setMonthlyDates] = useState<string>(
+    habit?.monthlyDates ? habit.monthlyDates.join(', ') : '1, 15'
+  );
+  const [customIntervalDays, setCustomIntervalDays] = useState<number>(habit?.customIntervalDays || 2);
+  const [reminderEnabled, setReminderEnabled] = useState(habit?.reminderEnabled || false);
+  const [reminderTime, setReminderTime] = useState(habit?.reminderTime || '08:00');
+
+  // Progressive Disclosure ("More options")
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
   const [description, setDescription] = useState(habit?.description || '');
   const [category, setCategory] = useState(habit?.category || 'Productivity');
   const [icon, setIcon] = useState(habit?.icon || '⚡');
   const [color, setColor] = useState(habit?.color || '#6366F1');
   const [routineId, setRoutineId] = useState(habit?.routineId || '');
-
-  // Tracking
   const [type, setType] = useState<HabitType>(habit?.type || 'boolean');
-  const [targetValue, setTargetValue] = useState<number>(habit?.targetValue || (habit?.type === 'duration' ? 30 : habit?.type === 'numeric' ? 10 : 1));
-  const [unit, setUnit] = useState<string>(habit?.unit || (habit?.type === 'duration' ? 'mins' : habit?.type === 'numeric' ? 'pages' : 'times'));
-
-  // Schedule
-  const [scheduleType, setScheduleType] = useState<HabitScheduleType>(habit?.scheduleType || (habit?.frequency === 'weekly' ? 'weekly_target' : 'daily'));
-  const [scheduleDays, setScheduleDays] = useState<number[]>(habit?.scheduleDays || (habit?.targetDays?.length ? habit.targetDays : [1, 2, 3, 4, 5]));
-  const [targetDays, setTargetDays] = useState<number[]>(habit?.targetDays || [0, 1, 2, 3, 4, 5, 6]);
-  const [weeklyTargetCount, setWeeklyTargetCount] = useState<number>(habit?.weeklyTargetCount || 3);
-  const [monthlyDates, setMonthlyDates] = useState<string>(habit?.monthlyDates ? habit.monthlyDates.join(', ') : '1, 15');
-  const [customIntervalDays, setCustomIntervalDays] = useState<number>(habit?.customIntervalDays || 2);
+  const [targetValue, setTargetValue] = useState<number>(
+    habit?.targetValue || (habit?.type === 'duration' ? 30 : habit?.type === 'numeric' ? 10 : 1)
+  );
+  const [unit, setUnit] = useState<string>(
+    habit?.unit || (habit?.type === 'duration' ? 'mins' : habit?.type === 'numeric' ? 'pages' : 'times')
+  );
   const [startDate, setStartDate] = useState(habit?.startDate || todayLocal());
   const [endDate, setEndDate] = useState(habit?.endDate || '');
-
-  // Integration & Reminders
   const [goalId, setGoalId] = useState(habit?.goalId || '');
-  const [reminderEnabled, setReminderEnabled] = useState(habit?.reminderEnabled || false);
-  const [reminderTime, setReminderTime] = useState(habit?.reminderTime || '08:00');
   const [notes, setNotes] = useState(habit?.notes || '');
 
   const toggleScheduleDay = (dayIndex: number) => {
@@ -115,29 +113,16 @@ export default function HabitModal({ habit, onClose }: HabitModalProps) {
     }
   };
 
-  const setWeekdayPreset = (preset: 'all' | 'workdays' | 'weekends') => {
-    if (preset === 'all') setScheduleDays([0, 1, 2, 3, 4, 5, 6]);
-    else if (preset === 'workdays') setScheduleDays([1, 2, 3, 4, 5]);
-    else if (preset === 'weekends') setScheduleDays([0, 6]);
-  };
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
 
-    // Parse monthly dates
     const parsedMonthlyDates = monthlyDates
       .split(',')
       .map((d) => parseInt(d.trim(), 10))
       .filter((n) => !isNaN(n) && n >= 1 && n <= 31);
 
-    // Synchronize targetDays for backward-compatibility with dashboard
-    let computedTargetDays: number[];
-    if (scheduleType === 'weekdays') {
-      computedTargetDays = scheduleDays;
-    } else {
-      computedTargetDays = [0, 1, 2, 3, 4, 5, 6];
-    }
+    const computedTargetDays = scheduleType === 'weekdays' ? scheduleDays : [0, 1, 2, 3, 4, 5, 6];
 
     const habitPayload: Partial<Habit> = {
       name: name.trim(),
@@ -187,309 +172,276 @@ export default function HabitModal({ habit, onClose }: HabitModalProps) {
       <div
         className="modal"
         style={{
-          maxWidth: '620px',
-          width: '95%',
+          maxWidth: showMoreOptions ? '600px' : '480px',
+          width: '94vw',
           maxHeight: '90vh',
           display: 'flex',
           flexDirection: 'column',
-          borderRadius: '16px',
-          boxShadow: '0 24px 60px rgba(9, 9, 11, 0.35)',
+          borderRadius: '14px',
           overflow: 'hidden',
-          backgroundColor: 'var(--bg-card)',
-          border: '1px solid var(--border)',
+          backgroundColor: 'var(--bg-surface)',
+          border: '1px solid var(--border-default)',
+          padding: 0,
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Modal Header */}
         <div
-          className="modal-header"
           style={{
-            padding: '20px 24px 16px',
-            borderBottom: '1px solid var(--border)',
+            padding: '14px 20px',
+            borderBottom: '1px solid var(--border-default)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            background: 'linear-gradient(180deg, var(--bg-secondary) 0%, var(--bg-card) 100%)',
+            backgroundColor: 'var(--bg-elevated)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div
-              style={{
-                width: '42px',
-                height: '42px',
-                borderRadius: '12px',
-                backgroundColor: color,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '22px',
-                boxShadow: `0 4px 14px ${color}40`,
-              }}
-            >
-              {icon}
-            </div>
-            <div>
-              <h2 className="modal-title" style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                {habit ? 'Refine Habit Protocol' : 'Architect New Habit'}
-              </h2>
-              <p style={{ margin: '2px 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                Habit Tracking 2.0 • Atomic identity and behavioral consistency
-              </p>
-            </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ fontSize: '18px' }}>{icon}</span>
+            <h2 className="modal-title" style={{ fontSize: '15.5px', fontWeight: 700, margin: 0 }}>
+              {habit ? 'Edit Habit' : 'New Habit'}
+            </h2>
           </div>
-          <button
-            type="button"
-            className="btn btn-ghost btn-icon"
-            onClick={onClose}
-            aria-label="Close"
-            style={{ borderRadius: '50%', padding: '8px' }}
-          >
-            <X size={20} />
+          <button type="button" className="btn btn-ghost btn-icon" onClick={onClose} aria-label="Close">
+            <X size={18} />
           </button>
         </div>
 
-        {/* Tab Switcher */}
-        <div
-          style={{
-            display: 'flex',
-            borderBottom: '1px solid var(--border)',
-            backgroundColor: 'var(--bg-secondary)',
-            padding: '0 16px',
-            gap: '8px',
-          }}
-        >
-          {[
-            { id: 'basics', label: 'Identity & Cue', icon: <Sparkles size={14} /> },
-            { id: 'tracking', label: 'Tracking & Targets', icon: <Target size={14} /> },
-            { id: 'schedule', label: 'Schedule & Rhythms', icon: <Calendar size={14} /> },
-            { id: 'integration', label: 'Goal & Routine', icon: <Layers size={14} /> },
-          ].map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id as any)}
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflowY: 'auto' }}>
+          <div style={{ padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: '14px', flex: 1 }}>
+            {/* 1. Habit Name */}
+            <div>
+              <label className="label" htmlFor="habit-name-input" style={{ fontWeight: 600 }}>
+                Habit Name *
+              </label>
+              <input
+                id="habit-name-input"
+                type="text"
+                className="input"
+                placeholder="e.g. Read 20 pages, Morning walk, Drink 2L water"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                autoFocus
+                required
+                style={{ fontSize: '14px' }}
+              />
+            </div>
+
+            {/* 2. Frequency */}
+            <div>
+              <label className="label" style={{ fontWeight: 600 }}>Frequency</label>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                {SCHEDULE_TYPES.map((st) => {
+                  const isSelected = scheduleType === st.id;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      onClick={() => setScheduleType(st.id)}
+                      className={`btn btn-sm ${isSelected ? 'btn-primary' : 'btn-secondary'}`}
+                      style={{ fontSize: '12px' }}
+                    >
+                      {st.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {scheduleType === 'weekdays' && (
+                <div style={{ display: 'flex', gap: '5px', marginTop: '10px' }}>
+                  {daysLabels.map((d) => {
+                    const isSelected = scheduleDays.includes(d.idx);
+                    return (
+                      <button
+                        key={d.idx}
+                        type="button"
+                        onClick={() => toggleScheduleDay(d.idx)}
+                        style={{
+                          flex: 1,
+                          padding: '6px 0',
+                          fontSize: '11.5px',
+                          fontWeight: 700,
+                          borderRadius: '6px',
+                          border: isSelected ? '1px solid var(--accent-primary)' : '1px solid var(--border-default)',
+                          backgroundColor: isSelected ? 'var(--accent-primary)' : 'var(--bg-elevated)',
+                          color: isSelected ? '#fff' : 'var(--text-secondary)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {d.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {scheduleType === 'weekly_target' && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', fontSize: '12.5px' }}>
+                  <input
+                    type="number"
+                    min="1"
+                    max="7"
+                    className="input"
+                    style={{ width: '80px' }}
+                    value={weeklyTargetCount}
+                    onChange={(e) => setWeeklyTargetCount(Math.min(7, Math.max(1, parseInt(e.target.value, 10) || 1)))}
+                  />
+                  <span style={{ color: 'var(--text-secondary)' }}>times per week</span>
+                </div>
+              )}
+
+              {scheduleType === 'monthly_dates' && (
+                <input
+                  type="text"
+                  className="input"
+                  style={{ marginTop: '10px' }}
+                  placeholder="Days of month, e.g. 1, 15"
+                  value={monthlyDates}
+                  onChange={(e) => setMonthlyDates(e.target.value)}
+                />
+              )}
+
+              {scheduleType === 'custom_interval' && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px', fontSize: '12.5px' }}>
+                  <span>Every</span>
+                  <input
+                    type="number"
+                    min="2"
+                    className="input"
+                    style={{ width: '80px' }}
+                    value={customIntervalDays}
+                    onChange={(e) => setCustomIntervalDays(Math.max(2, parseInt(e.target.value, 10) || 2))}
+                  />
+                  <span>days</span>
+                </div>
+              )}
+            </div>
+
+            {/* 3. Optional Reminder */}
+            <div
+              style={{
+                padding: '10px 12px',
+                borderRadius: '8px',
+                backgroundColor: 'var(--bg-elevated)',
+                border: '1px solid var(--border-subtle)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                gap: '10px',
+                flexWrap: 'wrap',
+              }}
+            >
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '12.5px', fontWeight: 500 }}>
+                <input
+                  type="checkbox"
+                  checked={reminderEnabled}
+                  onChange={(e) => setReminderEnabled(e.target.checked)}
+                />
+                <Bell size={14} color="var(--accent-light)" />
+                Daily reminder (optional)
+              </label>
+              {reminderEnabled && (
+                <input
+                  type="time"
+                  aria-label="Habit reminder time"
+                  className="input"
+                  style={{ width: '130px', padding: '4px 8px' }}
+                  value={reminderTime}
+                  onChange={(e) => setReminderTime(e.target.value)}
+                />
+              )}
+            </div>
+
+            {/* Expandable More Options */}
+            <button
+              type="button"
+              onClick={() => setShowMoreOptions((p) => !p)}
+              className="btn btn-ghost btn-sm"
+              style={{ alignSelf: 'flex-start', padding: '2px 4px', fontSize: '12px', color: 'var(--text-secondary)' }}
+            >
+              {showMoreOptions ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+              More options
+            </button>
+
+            {showMoreOptions && (
+              <div
                 style={{
                   display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '12px 14px',
-                  border: 'none',
-                  borderBottom: isActive ? '2px solid var(--accent)' : '2px solid transparent',
-                  background: 'none',
-                  color: isActive ? 'var(--text-primary)' : 'var(--text-muted)',
-                  fontWeight: isActive ? 600 : 500,
-                  fontSize: '0.82rem',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
+                  flexDirection: 'column',
+                  gap: '12px',
+                  padding: '12px',
+                  borderRadius: '10px',
+                  backgroundColor: 'var(--bg-elevated)',
+                  border: '1px solid var(--border-default)',
                 }}
               >
-                {tab.icon}
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
-          <div
-            className="modal-body"
-            style={{
-              flex: 1,
-              overflowY: 'auto',
-              padding: '20px 24px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '18px',
-            }}
-          >
-            {/* TAB 1: BASICS */}
-            {activeTab === 'basics' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div>
-                  <label className="label" style={{ fontWeight: 600, fontSize: '0.85rem' }}>
-                    Habit Name <span style={{ color: 'var(--accent)' }}>*</span>
-                  </label>
+                  <label className="label">Cue / Description</label>
                   <input
                     type="text"
                     className="input"
-                    placeholder="e.g. Read 20 Pages Non-Fiction, 100 Pushups, Deep Hydration"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    autoFocus
-                    required
-                    style={{ fontSize: '0.95rem', padding: '10px 14px' }}
-                  />
-                </div>
-
-                <div>
-                  <label className="label" style={{ fontWeight: 600, fontSize: '0.85rem' }}>
-                    Behavioral Cue / Implementation Intention
-                  </label>
-                  <input
-                    type="text"
-                    className="input"
-                    placeholder="e.g. 'After morning pour-over, sit in reading chair with Kindle'"
+                    placeholder="e.g. After morning coffee"
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
                   />
-                  <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
-                    Habit stacking formula: <em>After [CURRENT HABIT], I will [NEW HABIT].</em>
-                  </span>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
                   <div>
-                    <label className="label" style={{ fontWeight: 600, fontSize: '0.85rem' }}>Category</label>
-                    <select
-                      className="input"
-                      value={category}
-                      onChange={(e) => setCategory(e.target.value)}
-                    >
+                    <label className="label">Category</label>
+                    <select className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
                       {CATEGORY_OPTIONS.map((cat) => (
                         <option key={cat} value={cat}>{cat}</option>
                       ))}
                     </select>
                   </div>
-
                   <div>
-                    <label className="label" style={{ fontWeight: 600, fontSize: '0.85rem' }}>Routine Stack</label>
-                    <select
-                      className="input"
-                      value={routineId}
-                      onChange={(e) => setRoutineId(e.target.value)}
-                    >
+                    <label className="label">Routine Stack</label>
+                    <select className="input" value={routineId} onChange={(e) => setRoutineId(e.target.value)}>
                       <option value="">None (Standalone)</option>
                       {habitRoutines.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.timeOfDay === 'morning' ? '🌅 ' : r.timeOfDay === 'afternoon' ? '☀️ ' : '🌙 '}
-                          {r.title}
-                        </option>
+                        <option key={r.id} value={r.id}>{r.title}</option>
                       ))}
                     </select>
                   </div>
                 </div>
 
-                {/* Emoji Selection */}
                 <div>
-                  <label className="label" style={{ fontWeight: 600, fontSize: '0.85rem' }}>Emoji Emblem</label>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                    {EMOJI_OPTIONS.map((e) => (
+                  <label className="label">Tracking Type</label>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '6px' }}>
+                    {TRACKING_TYPES.map((t) => (
                       <button
-                        key={e}
+                        key={t.id}
                         type="button"
-                        onClick={() => setIcon(e)}
+                        onClick={() => {
+                          setType(t.id);
+                          if (t.id === 'duration' && unit === 'pages') setUnit('mins');
+                          if (t.id === 'numeric' && unit === 'mins') setUnit('units');
+                        }}
                         style={{
-                          fontSize: '18px',
-                          width: '38px',
-                          height: '38px',
+                          padding: '6px 8px',
+                          borderRadius: '6px',
+                          border: type === t.id ? '2px solid var(--accent-primary)' : '1px solid var(--border-default)',
+                          backgroundColor: type === t.id ? 'var(--accent-subtle)' : 'var(--bg-surface)',
+                          color: 'var(--text-primary)',
+                          fontSize: '11.5px',
+                          cursor: 'pointer',
+                          textAlign: 'left',
                           display: 'flex',
                           alignItems: 'center',
-                          justifyContent: 'center',
-                          borderRadius: '8px',
-                          border: icon === e ? '2px solid var(--accent)' : '1px solid var(--border)',
-                          background: icon === e ? 'var(--bg-secondary)' : 'transparent',
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease',
+                          gap: '5px',
                         }}
                       >
-                        {e}
+                        {t.icon}
+                        <span>{t.label}</span>
                       </button>
                     ))}
                   </div>
                 </div>
 
-                {/* Color Selection */}
-                <div>
-                  <label className="label" style={{ fontWeight: 600, fontSize: '0.85rem' }}>Accent Brand Palette</label>
-                  <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                    {COLOR_OPTIONS.map((c) => (
-                      <button
-                        key={c}
-                        type="button"
-                        onClick={() => setColor(c)}
-                        style={{
-                          width: '30px',
-                          height: '30px',
-                          borderRadius: '50%',
-                          background: c,
-                          border: color === c ? '3px solid #fff' : '2px solid transparent',
-                          cursor: 'pointer',
-                          outline: color === c ? `2px solid ${c}` : 'none',
-                          boxShadow: color === c ? `0 2px 8px ${c}60` : 'none',
-                          transition: 'transform 0.1s ease',
-                        }}
-                      />
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* TAB 2: TRACKING & TARGETS */}
-            {activeTab === 'tracking' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                <div>
-                  <label className="label" style={{ fontWeight: 600, fontSize: '0.85rem' }}>Tracking Modality</label>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px' }}>
-                    {TRACKING_TYPES.map((t) => {
-                      const isSelected = type === t.id;
-                      return (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => {
-                            setType(t.id);
-                            if (t.id === 'duration' && unit === 'pages') setUnit('mins');
-                            if (t.id === 'numeric' && unit === 'mins') setUnit('units');
-                          }}
-                          style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'flex-start',
-                            padding: '12px',
-                            borderRadius: '10px',
-                            border: isSelected ? '2px solid var(--accent)' : '1px solid var(--border)',
-                            background: isSelected ? 'var(--accent-subtle)' : 'var(--bg-secondary)',
-                            cursor: 'pointer',
-                            textAlign: 'left',
-                            transition: 'all 0.15s ease',
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: isSelected ? 'var(--accent)' : 'var(--text-primary)', fontWeight: 600, fontSize: '0.85rem' }}>
-                            {t.icon}
-                            {t.label}
-                          </div>
-                          <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', marginTop: '4px', lineHeight: 1.3 }}>
-                            {t.desc}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Dynamic Target Inputs */}
-                {type === 'boolean' && (
-                  <div style={{ padding: '14px', borderRadius: '8px', background: 'var(--bg-secondary)', border: '1px solid var(--border)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-primary)', fontWeight: 600, fontSize: '0.85rem' }}>
-                      <CheckCircle2 size={16} color="var(--accent)" />
-                      Binary Completion Mode
-                    </div>
-                    <p style={{ margin: '6px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                      Quick 1-click checkoff from dashboard, mobile view, or checklist cards. Ideal for habits like "Morning Meditation" or "Take Vitamins".
-                    </p>
-                  </div>
-                )}
-
                 {(type === 'numeric' || type === 'duration' || type === 'frequency') && (
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', padding: '16px', borderRadius: '10px', background: 'var(--bg-secondary)', border: '1px solid var(--border)' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                     <div>
-                      <label className="label" style={{ fontWeight: 600, fontSize: '0.85rem' }}>
-                        {type === 'duration' ? 'Target Minutes' : type === 'frequency' ? 'Daily Repetitions' : 'Target Value'}
-                      </label>
+                      <label className="label">Daily Target</label>
                       <input
                         type="number"
                         min="1"
@@ -498,294 +450,100 @@ export default function HabitModal({ habit, onClose }: HabitModalProps) {
                         onChange={(e) => setTargetValue(Math.max(1, parseInt(e.target.value, 10) || 1))}
                       />
                     </div>
-
                     <div>
-                      <label className="label" style={{ fontWeight: 600, fontSize: '0.85rem' }}>Measurement Unit</label>
-                      <input
-                        type="text"
-                        className="input"
-                        placeholder={type === 'duration' ? 'mins' : type === 'frequency' ? 'times' : 'pages, ml, reps'}
-                        value={unit}
-                        onChange={(e) => setUnit(e.target.value)}
-                      />
-                    </div>
-                    <div style={{ gridColumn: 'span 2' }}>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                        Allows incremental progress logging throughout the day (e.g. logging 10 of 20 pages updates adherence).
-                      </span>
+                      <label className="label">Unit</label>
+                      <input type="text" className="input" value={unit} onChange={(e) => setUnit(e.target.value)} />
                     </div>
                   </div>
                 )}
 
-                {type === 'negative' && (
-                  <div style={{ padding: '16px', borderRadius: '10px', background: 'rgba(78, 99, 45, 0.08)', border: '1px solid rgba(78, 99, 45, 0.25)' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--status-success)', fontWeight: 600, fontSize: '0.88rem' }}>
-                      <Shield size={18} />
-                      Non-Judgmental Avoidance Protocol
-                    </div>
-                    <p style={{ margin: '8px 0 0', fontSize: '0.8rem', color: 'var(--text-primary)', lineHeight: 1.4 }}>
-                      Designed for negative habit reduction (e.g. "Zero Sugar", "No Nicotine", "Limit Social Media").
-                      Logging <strong>0 incidents</strong> counts as a full 100% adherence victory. Any setback is captured with empathetic recovery notes without shaming.
-                    </p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* TAB 3: SCHEDULE & RHYTHMS */}
-            {activeTab === 'schedule' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
                 <div>
-                  <label className="label" style={{ fontWeight: 600, fontSize: '0.85rem' }}>Schedule Frequency</label>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '8px' }}>
-                    {SCHEDULE_TYPES.map((st) => {
-                      const isSelected = scheduleType === st.id;
-                      return (
-                        <button
-                          key={st.id}
-                          type="button"
-                          onClick={() => setScheduleType(st.id)}
-                          style={{
-                            padding: '10px 8px',
-                            borderRadius: '8px',
-                            border: isSelected ? '2px solid var(--accent)' : '1px solid var(--border)',
-                            background: isSelected ? 'var(--accent-subtle)' : 'var(--bg-secondary)',
-                            cursor: 'pointer',
-                            textAlign: 'center',
-                            fontSize: '0.82rem',
-                            fontWeight: isSelected ? 700 : 500,
-                            color: isSelected ? 'var(--accent)' : 'var(--text-primary)',
-                          }}
-                        >
-                          {st.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Weekdays picker */}
-                {scheduleType === 'weekdays' && (
-                  <div style={{ padding: '16px', borderRadius: '10px', background: 'var(--bg-secondary)', border: '1px solid var(--border)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                      <label className="label" style={{ margin: 0, fontWeight: 600, fontSize: '0.85rem' }}>Selected Active Days</label>
-                      <div style={{ display: 'flex', gap: '6px' }}>
-                        <button type="button" className="btn btn-ghost" style={{ fontSize: '0.72rem', padding: '2px 8px' }} onClick={() => setWeekdayPreset('workdays')}>
-                          Mon-Fri
-                        </button>
-                        <button type="button" className="btn btn-ghost" style={{ fontSize: '0.72rem', padding: '2px 8px' }} onClick={() => setWeekdayPreset('weekends')}>
-                          Weekends
-                        </button>
-                        <button type="button" className="btn btn-ghost" style={{ fontSize: '0.72rem', padding: '2px 8px' }} onClick={() => setWeekdayPreset('all')}>
-                          All
-                        </button>
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', gap: '6px' }}>
-                      {daysLabels.map((d) => {
-                        const isSelected = scheduleDays.includes(d.idx);
-                        return (
-                          <button
-                            key={d.idx}
-                            type="button"
-                            onClick={() => toggleScheduleDay(d.idx)}
-                            style={{
-                              flex: 1,
-                              padding: '8px 0',
-                              fontSize: '12px',
-                              fontWeight: 700,
-                              borderRadius: '6px',
-                              border: isSelected ? '1px solid var(--accent)' : '1px solid var(--border)',
-                              background: isSelected ? 'var(--accent)' : 'var(--bg-card)',
-                              color: isSelected ? '#fff' : 'var(--text-secondary)',
-                              cursor: 'pointer',
-                              transition: 'all 0.12s ease',
-                            }}
-                          >
-                            {d.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '8px', display: 'block' }}>
-                      Streaks only count scheduled days! Non-scheduled days never break your streak.
-                    </span>
-                  </div>
-                )}
-
-                {/* Weekly target count */}
-                {scheduleType === 'weekly_target' && (
-                  <div style={{ padding: '16px', borderRadius: '10px', background: 'var(--bg-secondary)', border: '1px solid var(--border)' }}>
-                    <label className="label" style={{ fontWeight: 600, fontSize: '0.85rem' }}>Times Per Week Target</label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <input
-                        type="number"
-                        min="1"
-                        max="7"
-                        className="input"
-                        style={{ maxWidth: '120px' }}
-                        value={weeklyTargetCount}
-                        onChange={(e) => setWeeklyTargetCount(Math.min(7, Math.max(1, parseInt(e.target.value, 10) || 1)))}
-                      />
-                      <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>completions / week</span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Monthly dates */}
-                {scheduleType === 'monthly_dates' && (
-                  <div style={{ padding: '16px', borderRadius: '10px', background: 'var(--bg-secondary)', border: '1px solid var(--border)' }}>
-                    <label className="label" style={{ fontWeight: 600, fontSize: '0.85rem' }}>Days of the Month (Comma-separated)</label>
-                    <input
-                      type="text"
-                      className="input"
-                      placeholder="e.g. 1, 15, 30"
-                      value={monthlyDates}
-                      onChange={(e) => setMonthlyDates(e.target.value)}
-                    />
-                    <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
-                      Ideal for recurring monthly rituals, reviews, or financial budgeting audits.
-                    </span>
-                  </div>
-                )}
-
-                {/* Custom interval */}
-                {scheduleType === 'custom_interval' && (
-                  <div style={{ padding: '16px', borderRadius: '10px', background: 'var(--bg-secondary)', border: '1px solid var(--border)' }}>
-                    <label className="label" style={{ fontWeight: 600, fontSize: '0.85rem' }}>Repeat Frequency</label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Every</span>
-                      <input
-                        type="number"
-                        min="2"
-                        className="input"
-                        style={{ maxWidth: '100px' }}
-                        value={customIntervalDays}
-                        onChange={(e) => setCustomIntervalDays(Math.max(2, parseInt(e.target.value, 10) || 2))}
-                      />
-                      <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>days</span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Timeline dates */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
-                  <div>
-                    <label className="label" style={{ fontWeight: 600, fontSize: '0.85rem' }}>Start Date</label>
-                    <input
-                      type="date"
-                      className="input"
-                      value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                    />
-                  </div>
-                  <div>
-                    <label className="label" style={{ fontWeight: 600, fontSize: '0.85rem' }}>End Date (Optional)</label>
-                    <input
-                      type="date"
-                      className="input"
-                      value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* TAB 4: INTEGRATION & ROUTINE */}
-            {activeTab === 'integration' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                {/* Linked Goal */}
-                <div>
-                  <label className="label" style={{ fontWeight: 600, fontSize: '0.85rem' }}>Connect to Goal</label>
-                  <select
-                    className="input"
-                    value={goalId}
-                    onChange={(e) => setGoalId(e.target.value)}
-                  >
-                    <option value="">No Direct Goal Link</option>
-                    {goals.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.category ? `[${g.category}] ` : ''}{g.title} ({g.progress}% done)
-                      </option>
+                  <label className="label">Icon &amp; Accent</label>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '6px' }}>
+                    {EMOJI_OPTIONS.map((em) => (
+                      <button
+                        key={em}
+                        type="button"
+                        onClick={() => setIcon(em)}
+                        style={{
+                          width: '30px',
+                          height: '30px',
+                          borderRadius: '6px',
+                          border: icon === em ? '2px solid var(--accent-primary)' : '1px solid var(--border-default)',
+                          backgroundColor: 'var(--bg-surface)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        {em}
+                      </button>
                     ))}
-                  </select>
-                  <span style={{ fontSize: '0.74rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
-                    When linked to a habit-based goal, completions automatically update 30-day goal adherence!
-                  </span>
-                </div>
-
-                {/* Daily Reminder */}
-                <div style={{ padding: '16px', borderRadius: '10px', background: 'var(--bg-secondary)', border: '1px solid var(--border)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <Bell size={18} color="var(--accent)" />
-                      <div>
-                        <div style={{ fontWeight: 600, fontSize: '0.85rem', color: 'var(--text-primary)' }}>Daily Reminder Notification</div>
-                        <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Trigger cue notification at designated time</div>
-                      </div>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={reminderEnabled}
-                      onChange={(e) => setReminderEnabled(e.target.checked)}
-                      style={{ width: '18px', height: '18px', cursor: 'pointer' }}
-                    />
                   </div>
-                  {reminderEnabled && (
-                    <div style={{ marginTop: '12px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                      <input
-                        type="time"
-                        className="input"
-                        style={{ maxWidth: '140px' }}
-                        value={reminderTime}
-                        onChange={(e) => setReminderTime(e.target.value)}
+                  <div style={{ display: 'flex', gap: '6px' }}>
+                    {COLOR_OPTIONS.map((c) => (
+                      <button
+                        key={c}
+                        type="button"
+                        onClick={() => setColor(c)}
+                        style={{
+                          width: '22px',
+                          height: '22px',
+                          borderRadius: '50%',
+                          backgroundColor: c,
+                          border: color === c ? '2px solid #fff' : 'none',
+                          cursor: 'pointer',
+                        }}
                       />
-                      <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)' }}>Daily trigger time</span>
-                    </div>
-                  )}
+                    ))}
+                  </div>
                 </div>
 
-                {/* Additional Strategy Notes */}
+                {goals.length > 0 && (
+                  <div>
+                    <label className="label">Link to Goal</label>
+                    <select className="input" value={goalId} onChange={(e) => setGoalId(e.target.value)}>
+                      <option value="">No Goal Link</option>
+                      {goals.map((g) => (
+                        <option key={g.id} value={g.id}>{g.title}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <div>
+                    <label className="label">Start Date</label>
+                    <input type="date" className="input" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="label">End Date (optional)</label>
+                    <input type="date" className="input" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+                  </div>
+                </div>
+
                 <div>
-                  <label className="label" style={{ fontWeight: 600, fontSize: '0.85rem' }}>Implementation Notes & Strategy</label>
-                  <textarea
-                    className="input"
-                    rows={3}
-                    placeholder="e.g. Keep workout gear by bed. Friction reduction: kindle placed on pillow before leaving for work."
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    style={{ resize: 'vertical' }}
-                  />
+                  <label className="label">Notes</label>
+                  <textarea className="input" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
                 </div>
               </div>
             )}
           </div>
 
-          {/* Modal Footer */}
           <div
-            className="modal-footer"
             style={{
               display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              padding: '16px 24px',
-              borderTop: '1px solid var(--border)',
-              backgroundColor: 'var(--bg-secondary)',
+              justifyContent: 'flex-end',
+              gap: '8px',
+              padding: '12px 20px',
+              borderTop: '1px solid var(--border-default)',
+              backgroundColor: 'var(--bg-elevated)',
             }}
           >
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-              Step {activeTab === 'basics' ? '1' : activeTab === 'tracking' ? '2' : activeTab === 'schedule' ? '3' : '4'} of 4
-            </div>
-            <div style={{ display: 'flex', gap: '10px' }}>
-              <button type="button" className="btn btn-secondary" onClick={onClose}>
-                Cancel
-              </button>
-              <button type="submit" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Sparkles size={16} />
-                {habit ? 'Save Habit Protocol' : 'Deploy Habit Protocol'}
-              </button>
-            </div>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+              Cancel
+            </button>
+            <button type="submit" disabled={!name.trim()} className="btn btn-primary btn-sm">
+              {habit ? 'Save Changes' : 'Create Habit'}
+            </button>
           </div>
         </form>
       </div>
