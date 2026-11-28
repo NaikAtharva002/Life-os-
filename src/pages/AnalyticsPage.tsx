@@ -19,15 +19,33 @@ function escapeCsvCell(value: string | number | undefined): string {
 }
 
 export default function AnalyticsPage() {
-  const goals = useStore((s) => s.goals);
-  const tasks = useStore((s) => s.tasks);
-  const habits = useStore((s) => s.habits);
-  const habitEntries = useStore((s) => s.habitEntries);
-  const financeTransactions = useStore((s) => s.financeTransactions);
-  const workoutSessions = useStore((s) => s.workoutSessions);
-  const academicSubjects = useStore((s) => s.academicSubjects);
-  const careerApplications = useStore((s) => s.careerApplications);
+  const rawGoals = useStore((s) => s.goals);
+  const rawTasks = useStore((s) => s.tasks);
+  const rawHabits = useStore((s) => s.habits);
+  const rawHabitEntries = useStore((s) => s.habitEntries);
+  const rawFinanceTransactions = useStore((s) => s.financeTransactions);
+  const rawWorkoutSessions = useStore((s) => s.workoutSessions);
+  const rawBodyMetrics = useStore((s) => s.bodyMetrics);
+  const rawAcademicSubjects = useStore((s) => s.academicSubjects);
+  const rawCareerApplications = useStore((s) => s.careerApplications);
   const settings = useStore((s) => s.settings);
+
+  const isDemoMode = Boolean(settings.isDemoMode);
+  const keepVisible = <T extends { isDemo?: boolean; deletedAt?: string | null }>(items: T[]) =>
+    items.filter((item) => !item.deletedAt && (isDemoMode || item.isDemo !== true));
+
+  const goals = useMemo(() => keepVisible(rawGoals), [rawGoals, isDemoMode]);
+  const tasks = useMemo(() => keepVisible(rawTasks), [rawTasks, isDemoMode]);
+  const habits = useMemo(() => keepVisible(rawHabits), [rawHabits, isDemoMode]);
+  const habitEntries = useMemo(() => keepVisible(rawHabitEntries), [rawHabitEntries, isDemoMode]);
+  const financeTransactions = useMemo(
+    () => keepVisible(rawFinanceTransactions),
+    [rawFinanceTransactions, isDemoMode]
+  );
+  const workoutSessions = useMemo(() => keepVisible(rawWorkoutSessions), [rawWorkoutSessions, isDemoMode]);
+  const bodyMetrics = useMemo(() => keepVisible(rawBodyMetrics), [rawBodyMetrics, isDemoMode]);
+  const academicSubjects = useMemo(() => keepVisible(rawAcademicSubjects), [rawAcademicSubjects, isDemoMode]);
+  const careerApplications = useMemo(() => keepVisible(rawCareerApplications), [rawCareerApplications, isDemoMode]);
 
   const currency = settings.currencySymbol || '₹';
   const todayStr = todayLocal();
@@ -43,7 +61,8 @@ export default function AnalyticsPage() {
     });
     const expectedEntries = habits.length * 14;
     const actualEntries = habitEntries.filter((e) => past14Days.includes(e.date) && e.completed).length;
-    const habitRate = expectedEntries > 0 ? Math.min(100, Math.round((actualEntries / expectedEntries) * 100)) : 0;
+    const habitRate =
+      expectedEntries > 0 ? Math.min(100, Math.round((actualEntries / expectedEntries) * 100)) : 0;
 
     const activeGoals = goals.filter((g) => !g.isArchived);
     const avgGoalProgress =

@@ -14,6 +14,7 @@ export const APP_ROUTES: AppRouteMeta[] = [
   { id: 'finance', path: '/finance', title: 'Finance', section: 'Student Hub' },
   { id: 'fitness', path: '/fitness', title: 'Fitness', section: 'Student Hub' },
   { id: 'career', path: '/career', title: 'Career', section: 'Student Hub' },
+  { id: 'lifestyle', path: '/lifestyle', title: 'Lifestyle', section: 'Student Hub' },
   { id: 'obsidian', path: '/notes', title: 'Notes', section: 'Student Hub' },
   { id: 'focus', path: '/focus', title: 'Deep Focus', section: 'Cadence' },
   { id: 'review', path: '/review', title: 'Evening Review', section: 'Cadence' },

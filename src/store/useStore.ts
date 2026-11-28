@@ -47,6 +47,8 @@ import type {
   CustomGraphNode,
   CustomGraphEdge,
   GraphPreferences,
+  LifestyleItem,
+  RitMemoryItem,
 } from '../types';
 
 export const DEFAULT_GRAPH_PREFERENCES: GraphPreferences = {
@@ -204,9 +206,22 @@ interface StoreState {
 
   // 10. AI Assistant (RIT)
   assistantMessages: AssistantMessage[];
-  addAssistantMessage: (msg: Omit<AssistantMessage, 'id' | 'timestamp'>) => void;
+  addAssistantMessage: (msg: Omit<AssistantMessage, 'id' | 'timestamp'>) => string;
   updateAssistantMessage: (id: string, updates: Partial<AssistantMessage>) => void;
   clearAssistantChat: () => void;
+
+  // 10b. Lifestyle & RIT Personal Memory
+  lifestyleItems: LifestyleItem[];
+  saveLifestyleItem: (
+    item: Omit<LifestyleItem, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
+  ) => Promise<LifestyleItem>;
+  deleteLifestyleItem: (id: string) => Promise<void>;
+  ritMemories: RitMemoryItem[];
+  saveRitMemory: (
+    memory: Omit<RitMemoryItem, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }
+  ) => Promise<RitMemoryItem>;
+  togglePinRitMemory: (id: string) => Promise<void>;
+  deleteRitMemory: (id: string) => Promise<void>;
 
   // 11. Settings & Nav
   settings: AppSettings;
@@ -675,14 +690,17 @@ export const useStore = create<StoreState>((set, get) => ({
   obsidianNotes: [],
   graphNodes: [],
   graphEdges: [],
+  lifestyleItems: [],
+  ritMemories: [],
   assistantMessages: [
     {
       id: 'msg-init',
       role: 'assistant',
       content:
-        '### Meet RIT — Harmony, Structure and Order.\n*Bring your life into rhythm.*\n\nI connect directly to your live Tasks, Goals, Habits, Finance, Fitness, Academics, Career, and Analytics. Ask me to plan your day, audit overdue work, track consistency, or schedule tasks with confirmation.',
+        '### Meet RIT — Harmony, Structure and Order.\n*Bring your life into rhythm.*\n\nI connect directly to your live Tasks, Goals, Habits, Finance, Fitness, Academics, Career, Lifestyle, Campus, and Analytics. Ask me to plan your day, audit overdue work, track consistency, or schedule tasks with confirmation.',
       timestamp: new Date().toISOString(),
       source: 'local',
+      provider: 'local',
     },
   ],
   isOnboardingOpen: false,
@@ -2771,12 +2789,14 @@ export const useStore = create<StoreState>((set, get) => ({
   // AI ASSISTANT (RIT)
   // ----------------------------------------------------
   addAssistantMessage: (msg) => {
+    const id = uuidv4();
     const newMsg: AssistantMessage = {
       ...msg,
-      id: uuidv4(),
+      id,
       timestamp: new Date().toISOString(),
     };
     set((s) => ({ assistantMessages: [...s.assistantMessages, newMsg] }));
+    return id;
   },
 
   updateAssistantMessage: (id, updates) => {
@@ -2797,9 +2817,79 @@ export const useStore = create<StoreState>((set, get) => ({
             '### Workspace Slate Reset\nReady when you are. Ask RIT to plan your day, check overdue tasks, or summarize your rhythm.',
           timestamp: new Date().toISOString(),
           source: 'local',
+          provider: 'local',
         },
       ],
     });
+  },
+
+  // ----------------------------------------------------
+  // LIFESTYLE & RIT PERSONAL MEMORY
+  // ----------------------------------------------------
+  saveLifestyleItem: async (itemData) => {
+    const now = new Date().toISOString();
+    const existing = itemData.id
+      ? get().lifestyleItems.find((i) => i.id === itemData.id)
+      : undefined;
+    const item: LifestyleItem = {
+      ...itemData,
+      id: itemData.id || uuidv4(),
+      createdAt: existing?.createdAt || now,
+      updatedAt: now,
+      isDemo: get().settings.isDemoMode ? true : false,
+    };
+    await LifeOSRepository.saveLifestyleItem(item);
+    set((s) => ({
+      lifestyleItems: [item, ...s.lifestyleItems.filter((i) => i.id !== item.id)],
+    }));
+    return item;
+  },
+
+  deleteLifestyleItem: async (id) => {
+    await LifeOSRepository.deleteLifestyleItem(id);
+    set((s) => ({
+      lifestyleItems: s.lifestyleItems.filter((i) => i.id !== id),
+    }));
+  },
+
+  saveRitMemory: async (memoryData) => {
+    const now = new Date().toISOString();
+    const existing = memoryData.id
+      ? get().ritMemories.find((m) => m.id === memoryData.id)
+      : undefined;
+    const memory: RitMemoryItem = {
+      ...memoryData,
+      id: memoryData.id || uuidv4(),
+      createdAt: existing?.createdAt || now,
+      updatedAt: now,
+      isDemo: get().settings.isDemoMode ? true : false,
+    };
+    await LifeOSRepository.saveRitMemory(memory);
+    set((s) => ({
+      ritMemories: [memory, ...s.ritMemories.filter((m) => m.id !== memory.id)],
+    }));
+    return memory;
+  },
+
+  togglePinRitMemory: async (id) => {
+    const existing = get().ritMemories.find((m) => m.id === id);
+    if (!existing) return;
+    const updated: RitMemoryItem = {
+      ...existing,
+      pinned: !existing.pinned,
+      updatedAt: new Date().toISOString(),
+    };
+    await LifeOSRepository.saveRitMemory(updated);
+    set((s) => ({
+      ritMemories: s.ritMemories.map((m) => (m.id === id ? updated : m)),
+    }));
+  },
+
+  deleteRitMemory: async (id) => {
+    await LifeOSRepository.deleteRitMemory(id);
+    set((s) => ({
+      ritMemories: s.ritMemories.filter((m) => m.id !== id),
+    }));
   },
 
   // ----------------------------------------------------
@@ -2970,6 +3060,8 @@ export const useStore = create<StoreState>((set, get) => ({
       obsidianNotes: [],
       graphNodes: [],
       graphEdges: [],
+      lifestyleItems: [],
+      ritMemories: [],
       isOnboardingOpen: true,
       activeView: 'dashboard',
     });

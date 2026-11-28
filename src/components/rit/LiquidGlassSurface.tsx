@@ -202,7 +202,7 @@ export const LiquidGlassSurface: React.FC<LiquidGlassSurfaceProps> = ({
       setShaderActive(false);
       if (mountedLens) {
         try {
-          mountedLens.destroy();
+          mountedLens.destroy?.();
         } catch {
           // Ignore teardown errors if DOM node already detached
         }

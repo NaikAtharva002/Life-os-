@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Settings, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { Brain, Check, Pin, Settings, SlidersHorizontal, Trash2, X } from 'lucide-react';
 import useStore from '../store/useStore';
 import { getSessionNvidiaKey } from '../lib/pwa';
 import {
@@ -18,7 +18,7 @@ import { RitAvatar } from '../components/rit/RitAvatar';
 import { LiquidGlassSurface } from '../components/rit/LiquidGlassSurface';
 import { RitCommandBar, type RitSuggestionItem } from '../components/rit/RitCommandBar';
 import { RitResponseCard } from '../components/rit/RitResponseCard';
-import type { RitPendingAction } from '../types';
+import type { RitMemoryCategory, RitPendingAction } from '../types';
 import '../components/rit/rit-glass.css';
 
 function inferSuggestedViewsForPrompt(query: string): Array<{ viewId: string; label: string }> {
@@ -79,6 +79,11 @@ export default function AssistantPage() {
   const careerApplications = useStore((s) => s.careerApplications);
   const careerSkills = useStore((s) => s.careerSkills);
   const eveningReviews = useStore((s) => s.eveningReviews);
+  const lifestyleItems = useStore((s) => s.lifestyleItems);
+  const ritMemories = useStore((s) => s.ritMemories);
+  const saveRitMemory = useStore((s) => s.saveRitMemory);
+  const togglePinRitMemory = useStore((s) => s.togglePinRitMemory);
+  const deleteRitMemory = useStore((s) => s.deleteRitMemory);
 
   const messages = useStore((s) => s.assistantMessages);
   const addAssistantMessage = useStore((s) => s.addAssistantMessage);
@@ -98,6 +103,9 @@ export default function AssistantPage() {
   const [engineBadge, setEngineBadge] = useState('Local Rhythm Engine');
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [memoriesOpen, setMemoriesOpen] = useState(false);
+  const [memoryDraft, setMemoryDraft] = useState('');
+  const [memoryCategory, setMemoryCategory] = useState<RitMemoryCategory>('preference');
 
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -151,6 +159,7 @@ export default function AssistantPage() {
     () => ({
       userName: settings.userName || 'Student',
       currency,
+      isDemoMode: Boolean(settings.isDemoMode),
       tasks,
       goals,
       habits,
@@ -167,9 +176,12 @@ export default function AssistantPage() {
       careerApplications,
       careerSkills,
       eveningReviews,
+      lifestyleItems,
+      ritMemories,
     }),
     [
       settings.userName,
+      settings.isDemoMode,
       currency,
       tasks,
       goals,
@@ -187,6 +199,8 @@ export default function AssistantPage() {
       careerApplications,
       careerSkills,
       eveningReviews,
+      lifestyleItems,
+      ritMemories,
     ]
   );
 
@@ -425,6 +439,30 @@ export default function AssistantPage() {
     setIsThinking(false);
   };
 
+  useEffect(() => {
+    try {
+      const pendingPrompt = sessionStorage.getItem('lifeos_rit_pending_prompt');
+      if (pendingPrompt && pendingPrompt.trim()) {
+        sessionStorage.removeItem('lifeos_rit_pending_prompt');
+        void handleSend(pendingPrompt.trim());
+      }
+    } catch {
+      // Ignore restricted sessionStorage
+    }
+  }, []);
+
+  const handleSaveMemory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!memoryDraft.trim()) return;
+    await saveRitMemory({
+      content: memoryDraft.trim(),
+      category: memoryCategory,
+      source: 'user',
+      pinned: true,
+    });
+    setMemoryDraft('');
+  };
+
   const handleSelectModel = async (modelId: string) => {
     setMenuOpen(false);
     await updateSettings({ nvidiaModel: modelId });
@@ -471,6 +509,16 @@ export default function AssistantPage() {
             </div>
 
             <div className="rit-header-controls" ref={menuAnchorRef}>
+              <button
+                type="button"
+                className="rit-glass-btn"
+                onClick={() => setMemoriesOpen((prev) => !prev)}
+                aria-expanded={memoriesOpen}
+              >
+                <Brain size={12} />
+                <span>Memory ({ritMemories.length})</span>
+              </button>
+
               <button
                 type="button"
                 className="rit-glass-btn"
@@ -542,6 +590,88 @@ export default function AssistantPage() {
 
       {/* Scrollable Chat Canvas */}
       <div className="rit-chat-viewport">
+        {memoriesOpen && (
+          <LiquidGlassSurface variant="panel" theme={theme} enableShader={false} className="rit-modal-card" style={{ marginBottom: '14px' }}>
+            <div className="rit-modal-content" style={{ gap: '10px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <strong style={{ fontSize: '13px' }}>RIT Personal Memory ({ritMemories.length})</strong>
+                <button
+                  type="button"
+                  className="rit-cancel-btn"
+                  onClick={() => setMemoriesOpen(false)}
+                  aria-label="Close memory drawer"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+              <form onSubmit={handleSaveMemory} style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <input
+                  type="text"
+                  className="input"
+                  value={memoryDraft}
+                  onChange={(e) => setMemoryDraft(e.target.value)}
+                  placeholder="E.g. I do deep coding best between 7–10 AM"
+                  style={{ flex: 1, minWidth: '180px' }}
+                />
+                <select
+                  className="select"
+                  value={memoryCategory}
+                  onChange={(e) => setMemoryCategory(e.target.value as RitMemoryCategory)}
+                  aria-label="Memory category"
+                  style={{ width: 'auto' }}
+                >
+                  <option value="preference">Preference</option>
+                  <option value="routine">Routine</option>
+                  <option value="goal">Goal</option>
+                  <option value="constraint">Constraint</option>
+                  <option value="context">Context</option>
+                </select>
+                <button type="submit" className="rit-confirm-btn">
+                  Save Memory
+                </button>
+              </form>
+              {ritMemories.length > 0 && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {ritMemories.map((mem) => (
+                    <div
+                      key={mem.id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        padding: '6px 10px',
+                        borderRadius: '8px',
+                        background: 'var(--bg-subtle)',
+                        fontSize: '12px',
+                      }}
+                    >
+                      <span>{mem.content}</span>
+                      <div style={{ display: 'flex', gap: '4px' }}>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-icon"
+                          onClick={() => togglePinRitMemory(mem.id)}
+                          aria-label={mem.pinned ? 'Unpin memory' : 'Pin memory'}
+                        >
+                          <Pin size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-icon"
+                          onClick={() => deleteRitMemory(mem.id)}
+                          aria-label="Delete memory"
+                        >
+                          <X size={12} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </LiquidGlassSurface>
+        )}
         {isFreshConversation && (
           <section className="rit-hero-overview" aria-label="RIT Productivity Overview">
             <RitAvatar size={56} shape="squircle" thinking={isThinking} />

@@ -370,7 +370,7 @@ export default function SettingsPage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '12px 14px', borderRadius: '8px', background: 'var(--bg-subtle)', border: '1px solid var(--border-default)' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                <Sparkles size={13} color="var(--accent-primary)" /> Astra Copilot Engine (NVIDIA NIM)
+                <Sparkles size={13} color="var(--accent-primary)" /> RIT Intelligence Engine (NVIDIA NIM)
               </span>
               <span
                 className={`badge ${

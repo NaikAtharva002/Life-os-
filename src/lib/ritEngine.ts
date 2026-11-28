@@ -15,7 +15,9 @@ import type {
   Habit,
   HabitEntry,
   JobApplication,
+  LifestyleItem,
   Priority,
+  RitMemoryItem,
   RitPendingAction,
   SkillItem,
   Task,
@@ -26,6 +28,7 @@ import type {
 export interface RitWorkspaceState {
   userName: string;
   currency: string;
+  isDemoMode?: boolean;
   tasks: Task[];
   goals: Goal[];
   habits: Habit[];
@@ -42,6 +45,15 @@ export interface RitWorkspaceState {
   careerApplications: JobApplication[];
   careerSkills: SkillItem[];
   eveningReviews: EveningReview[];
+  lifestyleItems?: LifestyleItem[];
+  ritMemories?: RitMemoryItem[];
+}
+
+export function visibleRitItems<T extends { isDemo?: boolean; deletedAt?: string | null }>(
+  items: T[] | undefined,
+  isDemoMode: boolean
+): T[] {
+  return (items || []).filter((item) => !item.deletedAt && (isDemoMode || item.isDemo !== true));
 }
 
 export interface RitMetricsSnapshot {
@@ -77,7 +89,33 @@ export interface RitLocalReply {
   pendingAction?: RitPendingAction;
 }
 
-export function buildRitMetricsSnapshot(state: RitWorkspaceState): RitMetricsSnapshot {
+export function sanitizeRitState(rawState: RitWorkspaceState): RitWorkspaceState {
+  const isDemoMode = Boolean(rawState.isDemoMode);
+  return {
+    ...rawState,
+    tasks: visibleRitItems(rawState.tasks, isDemoMode),
+    goals: visibleRitItems(rawState.goals, isDemoMode),
+    habits: visibleRitItems(rawState.habits, isDemoMode),
+    habitEntries: visibleRitItems(rawState.habitEntries, isDemoMode),
+    financeTransactions: visibleRitItems(rawState.financeTransactions, isDemoMode),
+    financeBudgets: visibleRitItems(rawState.financeBudgets, isDemoMode),
+    workoutSessions: visibleRitItems(rawState.workoutSessions, isDemoMode),
+    fitnessGoals: visibleRitItems(rawState.fitnessGoals, isDemoMode),
+    academicSubjects: visibleRitItems(rawState.academicSubjects, isDemoMode),
+    academicAssignments: visibleRitItems(rawState.academicAssignments, isDemoMode),
+    academicExams: visibleRitItems(rawState.academicExams, isDemoMode),
+    timetableSlots: visibleRitItems(rawState.timetableSlots, isDemoMode),
+    careerProjects: visibleRitItems(rawState.careerProjects, isDemoMode),
+    careerApplications: visibleRitItems(rawState.careerApplications, isDemoMode),
+    careerSkills: visibleRitItems(rawState.careerSkills, isDemoMode),
+    eveningReviews: visibleRitItems(rawState.eveningReviews, isDemoMode),
+    lifestyleItems: visibleRitItems(rawState.lifestyleItems, isDemoMode),
+    ritMemories: visibleRitItems(rawState.ritMemories, isDemoMode),
+  };
+}
+
+export function buildRitMetricsSnapshot(rawState: RitWorkspaceState): RitMetricsSnapshot {
+  const state = sanitizeRitState(rawState);
   const todayStr = todayLocal();
   const curMonth = todayStr.substring(0, 7);
   const weekCutoffStr = toLocalDateString(new Date(Date.now() - 6 * 86400000));
@@ -313,8 +351,9 @@ function inferCategoryFromText(text: string, fallback: string): string {
 
 export function detectRitActionIntent(
   rawQuery: string,
-  state: RitWorkspaceState
+  rawState: RitWorkspaceState
 ): RitLocalReply | null {
+  const state = sanitizeRitState(rawState);
   const trimmed = rawQuery.trim();
   if (!trimmed) return null;
   const todayStr = todayLocal();
@@ -459,8 +498,9 @@ export function detectRitActionIntent(
 
 export function generateRitLocalResponse(
   query: string,
-  state: RitWorkspaceState
+  rawState: RitWorkspaceState
 ): RitLocalReply {
+  const state = sanitizeRitState(rawState);
   const actionIntent = detectRitActionIntent(query, state);
   if (actionIntent) return actionIntent;
 
