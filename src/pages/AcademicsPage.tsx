@@ -1,6 +1,6 @@
 ﻿import React, { useState, useMemo } from 'react';
 import useStore from '../store/useStore';
-import { todayLocal } from '../lib/dates';
+import { filterVisible, todayLocal } from '../lib/dates';
 import {
   GraduationCap,
   Calendar,
@@ -25,11 +25,23 @@ import ClassModal from '../components/ClassModal';
 import type { TimetableSlot } from '../types';
 
 export default function AcademicsPage() {
-  const semesters = useStore((s) => s.academicSemesters);
-  const subjects = useStore((s) => s.academicSubjects);
-  const assignments = useStore((s) => s.academicAssignments);
-  const exams = useStore((s) => s.academicExams);
-  const timetableSlots = useStore((s) => s.timetableSlots);
+  const isDemoMode = useStore((s) => s.settings.isDemoMode);
+  const rawSemesters = useStore((s) => s.academicSemesters);
+  const rawSubjects = useStore((s) => s.academicSubjects);
+  const rawAssignments = useStore((s) => s.academicAssignments);
+  const rawExams = useStore((s) => s.academicExams);
+  const rawTimetableSlots = useStore((s) => s.timetableSlots);
+  const semesters = useMemo(() => filterVisible(rawSemesters, isDemoMode), [rawSemesters, isDemoMode]);
+  const subjects = useMemo(() => filterVisible(rawSubjects, isDemoMode), [rawSubjects, isDemoMode]);
+  const assignments = useMemo(
+    () => filterVisible(rawAssignments, isDemoMode),
+    [rawAssignments, isDemoMode]
+  );
+  const exams = useMemo(() => filterVisible(rawExams, isDemoMode), [rawExams, isDemoMode]);
+  const timetableSlots = useMemo(
+    () => filterVisible(rawTimetableSlots, isDemoMode),
+    [rawTimetableSlots, isDemoMode]
+  );
   const deleteTimetableSlot = useStore((s) => s.deleteTimetableSlot);
   const addSubject = useStore((s) => s.addSubject);
   const updateSubjectAttendance = useStore((s) => s.updateSubjectAttendance);

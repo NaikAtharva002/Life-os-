@@ -1,6 +1,6 @@
 ﻿import React, { useState, useMemo } from 'react';
 import useStore from '../store/useStore';
-import { todayLocal } from '../lib/dates';
+import { filterVisible, todayLocal } from '../lib/dates';
 import {
   DollarSign,
   TrendingUp,
@@ -21,9 +21,19 @@ import type { TransactionType } from '../types';
 
 export default function FinancePage() {
   const settings = useStore((s) => s.settings);
-  const transactions = useStore((s) => s.financeTransactions);
-  const budgets = useStore((s) => s.financeBudgets);
-  const savingsGoals = useStore((s) => s.savingsGoals);
+  const isDemoMode = settings.isDemoMode;
+  const rawTransactions = useStore((s) => s.financeTransactions);
+  const rawBudgets = useStore((s) => s.financeBudgets);
+  const rawSavingsGoals = useStore((s) => s.savingsGoals);
+  const transactions = useMemo(
+    () => filterVisible(rawTransactions, isDemoMode),
+    [rawTransactions, isDemoMode]
+  );
+  const budgets = useMemo(() => filterVisible(rawBudgets, isDemoMode), [rawBudgets, isDemoMode]);
+  const savingsGoals = useMemo(
+    () => filterVisible(rawSavingsGoals, isDemoMode),
+    [rawSavingsGoals, isDemoMode]
+  );
   const addTransaction = useStore((s) => s.addTransaction);
   const deleteTransaction = useStore((s) => s.deleteTransaction);
   const saveBudget = useStore((s) => s.saveBudget);

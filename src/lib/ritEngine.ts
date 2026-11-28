@@ -22,7 +22,7 @@ import type {
   Task,
   WorkoutSession,
 } from '../types';
-import { todayLocal } from './dates';
+import { todayLocal, toLocalDateString } from './dates';
 import { parseQuickTaskInput } from './quickAddParser';
 
 export interface RitStoreSnapshot {
@@ -121,7 +121,7 @@ function addDaysISO(baseDateStr: string, days: number): string {
 
 export function buildRitContext(snapshot: RitStoreSnapshot): RitContextSummary {
   const isDemoMode = Boolean(snapshot.settings?.isDemoMode);
-  const todayStr = todayLocal();
+  const todayStr = todayLocal(snapshot.settings?.dayStartHour ?? 4);
   const sevenDaysAgo = addDaysISO(todayStr, -7);
   const next14Days = addDaysISO(todayStr, 14);
   const next21Days = addDaysISO(todayStr, 21);
@@ -146,7 +146,10 @@ export function buildRitContext(snapshot: RitStoreSnapshot): RitContextSummary {
   const todayTasks = openTasks.filter((t) => t.dueDate === todayStr);
   const overdueTasks = openTasks.filter((t) => t.dueDate && t.dueDate < todayStr);
   const completedLast7Days = tasks.filter(
-    (t) => t.isCompleted && t.completedAt && t.completedAt.slice(0, 10) >= sevenDaysAgo
+    (t) =>
+      t.isCompleted &&
+      t.completedAt &&
+      toLocalDateString(t.completedAt) >= sevenDaysAgo
   ).length;
 
   const activeGoals = goals.filter((g) => !g.isArchived && g.status !== 'completed');

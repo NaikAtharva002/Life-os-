@@ -134,12 +134,25 @@ export default function SettingsPage() {
       if (content) {
         const success = await LifeOSRepository.importEntireDatabaseJSON(content);
         if (success) {
-          alert('Backup restored successfully! The application will now reload to hydrate all modules.');
-          window.location.reload();
+          await useStore.getState().initializeFromDB();
+          setStatusMessage('Backup restored and modules hydrated from local database.');
+          setTimeout(() => setStatusMessage(null), 4000);
+          useStore.getState().addToast({
+            type: 'success',
+            title: 'Backup Restored',
+            message: 'All Life OS modules hydrated cleanly from your backup file.',
+          });
         } else {
-          alert('Failed to parse or restore backup file. Please ensure it is a valid Life OS JSON export.');
+          setStatusMessage('Failed to restore backup. Please verify the Life OS JSON file.');
+          setTimeout(() => setStatusMessage(null), 4000);
+          useStore.getState().addToast({
+            type: 'error',
+            title: 'Backup Import Failed',
+            message: 'Could not validate or restore backup JSON. Existing data is unchanged.',
+          });
         }
       }
+      e.target.value = '';
     };
     reader.readAsText(file);
   };

@@ -1,4 +1,4 @@
-import { toLocalDateString } from './dates';
+import { filterVisible, isSameLocalDate, toLocalDateString } from './dates';
 import { isHabitScheduledOnDate } from '../store/useStore';
 import type {
   AcademicAssignment,
@@ -56,31 +56,20 @@ function addDays(baseDateStr: string, offsetDays: number): string {
   return toLocalDateString(dt);
 }
 
-function visibleOnly<T extends { isDemo?: boolean; deletedAt?: string | null }>(
-  items: T[],
-  isDemoMode: boolean
-): T[] {
-  return (items || []).filter((item) => {
-    if (item.deletedAt) return false;
-    if (!isDemoMode && item.isDemo === true) return false;
-    return true;
-  });
-}
-
 export function buildDashboardViewModel(input: DashboardViewModelInput) {
   const { isDemoMode, todayStr } = input;
-  const tasks = visibleOnly(input.tasks, isDemoMode);
-  const goals = visibleOnly(input.goals, isDemoMode);
-  const habits = visibleOnly(input.habits, isDemoMode);
-  const habitEntries = visibleOnly(input.habitEntries, isDemoMode);
-  const financeTransactions = visibleOnly(input.financeTransactions, isDemoMode);
-  const academicSubjects = visibleOnly(input.academicSubjects, isDemoMode);
-  const academicAssignments = visibleOnly(input.academicAssignments, isDemoMode);
-  const academicExams = visibleOnly(input.academicExams, isDemoMode);
-  const timetableSlots = visibleOnly(input.timetableSlots, isDemoMode);
-  const workoutSessions = visibleOnly(input.workoutSessions, isDemoMode);
-  const eveningReviews = visibleOnly(input.eveningReviews, isDemoMode);
-  const lifestyleItems = visibleOnly(input.lifestyleItems, isDemoMode);
+  const tasks = filterVisible(input.tasks, isDemoMode);
+  const goals = filterVisible(input.goals, isDemoMode);
+  const habits = filterVisible(input.habits, isDemoMode);
+  const habitEntries = filterVisible(input.habitEntries, isDemoMode);
+  const financeTransactions = filterVisible(input.financeTransactions, isDemoMode);
+  const academicSubjects = filterVisible(input.academicSubjects, isDemoMode);
+  const academicAssignments = filterVisible(input.academicAssignments, isDemoMode);
+  const academicExams = filterVisible(input.academicExams, isDemoMode);
+  const timetableSlots = filterVisible(input.timetableSlots, isDemoMode);
+  const workoutSessions = filterVisible(input.workoutSessions, isDemoMode);
+  const eveningReviews = filterVisible(input.eveningReviews, isDemoMode);
+  const lifestyleItems = filterVisible(input.lifestyleItems, isDemoMode);
 
   const todayTasks = tasks
     .filter((t) => !t.isCompleted && !t.isArchived && t.dueDate === todayStr)
@@ -96,7 +85,7 @@ export function buildDashboardViewModel(input: DashboardViewModelInput) {
     .sort((a, b) => PRIORITY_RANK[a.priority] - PRIORITY_RANK[b.priority]);
 
   const completedTodayCount = tasks.filter(
-    (t) => t.isCompleted && t.completedAt?.startsWith(todayStr)
+    (t) => t.isCompleted && isSameLocalDate(t.completedAt, todayStr)
   ).length;
 
   const habitsToday = habits.filter((h) => isHabitScheduledOnDate(h, todayStr));

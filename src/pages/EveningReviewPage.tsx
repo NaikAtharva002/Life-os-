@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Moon,
   Sparkles,
@@ -19,20 +19,33 @@ import {
 } from 'lucide-react';
 import useStore from '../store/useStore';
 import type { Priority, EveningReview, Task } from '../types';
-import { todayLocal, tomorrowLocal } from '../lib/dates';
+import { filterVisible, isSameLocalDate, todayLocal, tomorrowLocal } from '../lib/dates';
 
 export default function EveningReviewPage() {
-  const tasks = useStore((s) => s.tasks);
-  const habits = useStore((s) => s.habits);
-  const habitEntries = useStore((s) => s.habitEntries);
-  const goals = useStore((s) => s.goals);
+  const isDemoMode = useStore((s) => s.settings.isDemoMode);
+  const rawTasks = useStore((s) => s.tasks);
+  const rawHabits = useStore((s) => s.habits);
+  const rawHabitEntries = useStore((s) => s.habitEntries);
+  const rawGoals = useStore((s) => s.goals);
   const completeTask = useStore((s) => s.completeTask);
   const rescheduleTask = useStore((s) => s.rescheduleTask);
   const toggleHabitEntry = useStore((s) => s.toggleHabitEntry);
   const updateGoal = useStore((s) => s.updateGoal);
   const saveEveningReview = useStore((s) => s.saveEveningReview);
-  const eveningReviews = useStore((s) => s.eveningReviews);
+  const rawEveningReviews = useStore((s) => s.eveningReviews);
   const setActiveView = useStore((s) => s.setActiveView);
+
+  const tasks = useMemo(() => filterVisible(rawTasks, isDemoMode), [rawTasks, isDemoMode]);
+  const habits = useMemo(() => filterVisible(rawHabits, isDemoMode), [rawHabits, isDemoMode]);
+  const habitEntries = useMemo(
+    () => filterVisible(rawHabitEntries, isDemoMode),
+    [rawHabitEntries, isDemoMode]
+  );
+  const goals = useMemo(() => filterVisible(rawGoals, isDemoMode), [rawGoals, isDemoMode]);
+  const eveningReviews = useMemo(
+    () => filterVisible(rawEveningReviews, isDemoMode),
+    [rawEveningReviews, isDemoMode]
+  );
 
   const todayStr = todayLocal();
   const [selectedDate, setSelectedDate] = useState(todayStr);
@@ -70,7 +83,7 @@ export default function EveningReviewPage() {
 
   // Tasks calculations for the date
   const completedTasksToday = tasks.filter(
-    (t) => t.isCompleted && (t.completedAt?.startsWith(selectedDate) || t.dueDate === selectedDate)
+    (t) => t.isCompleted && (isSameLocalDate(t.completedAt, selectedDate) || t.dueDate === selectedDate)
   );
 
   const pendingAndOverdueTasks = tasks.filter(

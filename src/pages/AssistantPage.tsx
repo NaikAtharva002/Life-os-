@@ -374,13 +374,13 @@ export default function AssistantPage() {
             </button>
           </form>
 
-          {ritMemories.length === 0 ? (
+          {(ritMemories || []).length === 0 ? (
             <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', padding: '6px 0' }}>
               No personal memories saved yet. Add one above or ask RIT "Remember that ...".
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {ritMemories.map((mem) => (
+              {(ritMemories || []).map((mem) => (
                 <div
                   key={mem.id}
                   style={{
@@ -446,7 +446,7 @@ export default function AssistantPage() {
             gap: '14px',
           }}
         >
-          {assistantMessages.map((msg) => {
+          {(assistantMessages || []).map((msg) => {
             const isUser = msg.role === 'user';
             return (
               <div

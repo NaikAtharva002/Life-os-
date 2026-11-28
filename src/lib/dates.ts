@@ -99,3 +99,29 @@ export function formatCurrencyINR(amount: number, fractionDigits: number = 0): s
     minimumFractionDigits: fractionDigits,
   }).format(amount);
 }
+
+/**
+ * Checks whether a timestamp or Date falls on the target local YYYY-MM-DD calendar date.
+ */
+export function isSameLocalDate(
+  dateInput?: Date | string | number | null,
+  targetLocalDate?: string
+): boolean {
+  if (!dateInput || !targetLocalDate) return false;
+  return toLocalDateString(dateInput) === targetLocalDate;
+}
+
+/**
+ * Filters out soft-deleted records and hides demo fixtures unless Demo Mode is enabled.
+ */
+export function filterVisible<T>(
+  items: T[] | undefined | null,
+  isDemoMode: boolean = false
+): T[] {
+  return (items || []).filter((item) => {
+    const rec = item as { isDemo?: boolean; deletedAt?: string | null };
+    if (rec.deletedAt) return false;
+    if (!isDemoMode && rec.isDemo === true) return false;
+    return true;
+  });
+}

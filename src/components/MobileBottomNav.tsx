@@ -1,7 +1,7 @@
 import React from 'react';
 import { Sun, CheckSquare, CalendarDays, Target, Menu, Plus } from 'lucide-react';
 import useStore from '../store/useStore';
-import { todayLocal } from '../lib/dates';
+import { filterVisible, todayLocal } from '../lib/dates';
 
 export interface MobileBottomNavProps {
   onOpenMenu: () => void;
@@ -11,11 +11,12 @@ export interface MobileBottomNavProps {
 export default function MobileBottomNav({ onOpenMenu, onQuickCreate }: MobileBottomNavProps) {
   const activeView = useStore((s) => s.activeView);
   const setActiveView = useStore((s) => s.setActiveView);
-  const tasks = useStore((s) => s.tasks);
+  const rawTasks = useStore((s) => s.tasks);
+  const isDemoMode = useStore((s) => s.settings.isDemoMode);
 
   const todayStr = todayLocal();
-  const overdueCount = tasks.filter(
-    (t) => !t.isCompleted && (t.isOverdue || (t.dueDate && t.dueDate < todayStr))
+  const overdueCount = filterVisible(rawTasks, isDemoMode).filter(
+    (t) => !t.isCompleted && !t.isArchived && (t.isOverdue || (t.dueDate && t.dueDate < todayStr))
   ).length;
 
   const isMoreActive = !['dashboard', 'tasks', 'planner'].includes(activeView);

@@ -24,7 +24,7 @@ import TaskCalendarView from '../components/TaskCalendarView';
 import { EmptyState, PageHeader } from '../components/ui';
 import ContextualTipBanner from '../components/ContextualTipBanner';
 import type { Task, Priority, TaskStatus } from '../types';
-import { todayLocal } from '../lib/dates';
+import { filterVisible, isSameLocalDate, todayLocal } from '../lib/dates';
 
 const PRIORITY_ORDER: Record<Priority, number> = {
   critical: 0,
@@ -34,10 +34,13 @@ const PRIORITY_ORDER: Record<Priority, number> = {
 };
 
 export default function TasksPage() {
-  const tasks = useStore((s) => s.tasks);
+  const isDemoMode = useStore((s) => s.settings.isDemoMode);
+  const rawTasks = useStore((s) => s.tasks);
   const addTask = useStore((s) => s.addTask);
   const deleteTask = useStore((s) => s.deleteTask);
-  const goals = useStore((s) => s.goals);
+  const rawGoals = useStore((s) => s.goals);
+  const tasks = useMemo(() => filterVisible(rawTasks, isDemoMode), [rawTasks, isDemoMode]);
+  const goals = useMemo(() => filterVisible(rawGoals, isDemoMode), [rawGoals, isDemoMode]);
 
   // View mode: List vs Kanban vs Calendar (persisted to localStorage)
   const [viewMode, setViewMode] = useState<'list' | 'kanban' | 'calendar'>(() => {
@@ -102,13 +105,15 @@ export default function TasksPage() {
   // Overall counts and stats
   const stats = useMemo(() => {
     const active = tasks.filter((t) => !t.isArchived);
+    const isTaskOverdue = (t: Task) =>
+      !t.isCompleted && (t.isOverdue || Boolean(t.dueDate && t.dueDate < todayStr));
     return {
       today: active.filter((t) => !t.isCompleted && (t.dueDate === todayStr || (!t.dueDate && !t.isOverdue))).length,
       upcoming: active.filter((t) => !t.isCompleted && t.dueDate && t.dueDate > todayStr).length,
       inbox: active.filter((t) => !t.isCompleted && (!t.dueDate || t.status === 'backlog')).length,
-      overdue: active.filter((t) => !t.isCompleted && t.isOverdue).length,
+      overdue: active.filter(isTaskOverdue).length,
       completed: active.filter((t) => t.isCompleted).length,
-      completedToday: active.filter((t) => t.isCompleted && t.completedAt?.startsWith(todayStr)).length,
+      completedToday: active.filter((t) => t.isCompleted && isSameLocalDate(t.completedAt, todayStr)).length,
       allActive: active.filter((t) => !t.isCompleted).length,
     };
   }, [tasks, todayStr]);
@@ -150,6 +155,7 @@ export default function TasksPage() {
   // Filter tasks for List view
   const filteredTasks = useMemo(() => {
     return tasks
+      .filter((t) => !t.isArchived)
       .filter((t) => {
         // Tab routing
         if (activeTab === 'today') {
@@ -162,7 +168,7 @@ export default function TasksPage() {
           return !t.isCompleted && (!t.dueDate || t.status === 'backlog');
         }
         if (activeTab === 'overdue') {
-          return !t.isCompleted && t.isOverdue;
+          return !t.isCompleted && (t.isOverdue || Boolean(t.dueDate && t.dueDate < todayStr));
         }
         if (activeTab === 'completed') {
           return t.isCompleted;

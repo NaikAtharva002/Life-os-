@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import useStore from '../store/useStore';
-import { todayLocal, toLocalDateString } from '../lib/dates';
+import { filterVisible, todayLocal, toLocalDateString } from '../lib/dates';
 import {
   Briefcase,
   Code2,
@@ -20,11 +20,32 @@ import { EmptyState, PageHeader } from '../components/ui';
 import ContextualTipBanner from '../components/ContextualTipBanner';
 
 export default function CareerPage() {
-  const careerGoals = useStore((s) => s.careerGoals);
-  const careerSkills = useStore((s) => s.careerSkills);
-  const careerProjects = useStore((s) => s.careerProjects);
-  const careerApplications = useStore((s) => s.careerApplications);
-  const careerDocuments = useStore((s) => s.careerDocuments);
+  const isDemoMode = useStore((s) => s.settings.isDemoMode);
+  const rawCareerGoals = useStore((s) => s.careerGoals);
+  const rawCareerSkills = useStore((s) => s.careerSkills);
+  const rawCareerProjects = useStore((s) => s.careerProjects);
+  const rawCareerApplications = useStore((s) => s.careerApplications);
+  const rawCareerDocuments = useStore((s) => s.careerDocuments);
+  const careerGoals = useMemo(
+    () => filterVisible(rawCareerGoals, isDemoMode),
+    [rawCareerGoals, isDemoMode]
+  );
+  const careerSkills = useMemo(
+    () => filterVisible(rawCareerSkills, isDemoMode),
+    [rawCareerSkills, isDemoMode]
+  );
+  const careerProjects = useMemo(
+    () => filterVisible(rawCareerProjects, isDemoMode),
+    [rawCareerProjects, isDemoMode]
+  );
+  const careerApplications = useMemo(
+    () => filterVisible(rawCareerApplications, isDemoMode),
+    [rawCareerApplications, isDemoMode]
+  );
+  const careerDocuments = useMemo(
+    () => filterVisible(rawCareerDocuments, isDemoMode),
+    [rawCareerDocuments, isDemoMode]
+  );
 
   const addCareerGoal = useStore((s) => s.addCareerGoal);
   const toggleCareerMilestone = useStore((s) => s.toggleCareerMilestone);

@@ -14,7 +14,7 @@ import {
   Plus,
 } from 'lucide-react';
 import useStore from '../store/useStore';
-import { todayLocal, toLocalDateString } from '../lib/dates';
+import { filterVisible, getEffectiveDate, todayLocal, toLocalDateString } from '../lib/dates';
 import type { Task } from '../types';
 import { EmptyState, PageHeader } from '../components/ui';
 import TaskModal from '../components/TaskModal';
@@ -63,19 +63,28 @@ export default function PlannerPage() {
   const todayStr = todayLocal(settings.dayStartHour);
   const [viewMode, setViewMode] = useState<PlannerViewMode>('week');
   const [domainFilter, setDomainFilter] = useState<DomainFilter>('all');
-  const [cursorDate, setCursorDate] = useState<Date>(() => new Date());
+  const [cursorDate, setCursorDate] = useState<Date>(() =>
+    getEffectiveDate(new Date(), settings.dayStartHour ?? 4)
+  );
   const [taskModalInit, setTaskModalInit] = useState<{ dueDate?: string; title?: string } | null>(null);
   const [editingTask, setEditingTask] = useState<Task | undefined>(undefined);
 
   const isDemoMode = Boolean(settings.isDemoMode);
-  const visible = <T extends { isDemo?: boolean; deletedAt?: string | null }>(list: T[]) =>
-    (list || []).filter((item) => !item.deletedAt && (isDemoMode || item.isDemo !== true));
 
-  const visibleTasks = useMemo(() => visible(tasks).filter((t) => !t.isArchived), [tasks, isDemoMode]);
-  const visibleSlots = useMemo(() => visible(timetableSlots), [timetableSlots, isDemoMode]);
-  const visibleAssignments = useMemo(() => visible(academicAssignments), [academicAssignments, isDemoMode]);
-  const visibleExams = useMemo(() => visible(academicExams), [academicExams, isDemoMode]);
-  const visibleLifestyle = useMemo(() => visible(lifestyleItems), [lifestyleItems, isDemoMode]);
+  const visibleTasks = useMemo(
+    () => filterVisible(tasks, isDemoMode).filter((t) => !t.isArchived),
+    [tasks, isDemoMode]
+  );
+  const visibleSlots = useMemo(() => filterVisible(timetableSlots, isDemoMode), [timetableSlots, isDemoMode]);
+  const visibleAssignments = useMemo(
+    () => filterVisible(academicAssignments, isDemoMode),
+    [academicAssignments, isDemoMode]
+  );
+  const visibleExams = useMemo(() => filterVisible(academicExams, isDemoMode), [academicExams, isDemoMode]);
+  const visibleLifestyle = useMemo(
+    () => filterVisible(lifestyleItems, isDemoMode),
+    [lifestyleItems, isDemoMode]
+  );
 
   const cursorDateStr = toLocalDateString(cursorDate);
   const monday = useMemo(() => getMondayOfWeek(cursorDate), [cursorDate]);
@@ -324,7 +333,11 @@ export default function PlannerPage() {
           <button type="button" className="btn btn-secondary btn-icon" aria-label="Previous period" onClick={() => handleStepDate(-1)}>
             <ChevronLeft size={15} />
           </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setCursorDate(new Date())}>
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setCursorDate(getEffectiveDate(new Date(), settings.dayStartHour ?? 4))}
+          >
             Today
           </button>
           <button type="button" className="btn btn-secondary btn-icon" aria-label="Next period" onClick={() => handleStepDate(1)}>

@@ -64,6 +64,20 @@ export const DEFAULT_GRAPH_PREFERENCES: GraphPreferences = {
   activeMode: 'full',
 };
 
+function splitHabitDateEntries(entries: HabitEntry[], habitId: string, date: string) {
+  const matching = entries.filter((e) => e.habitId === habitId && e.date === date);
+  const existing = matching[0];
+  const duplicateIds = new Set(matching.slice(1).map((e) => e.id));
+  const cleanedEntries =
+    duplicateIds.size > 0 ? entries.filter((e) => !duplicateIds.has(e.id)) : entries;
+  return {
+    matching,
+    existing,
+    duplicates: matching.slice(1),
+    cleanedEntries,
+  };
+}
+
 let inFlightInitialize: Promise<void> | null = null;
 
 interface StoreState {
@@ -720,6 +734,7 @@ export const useStore = create<StoreState>((set, get) => ({
     theme: 'dark',
     userName: '',
     currencySymbol: '₹',
+    dayStartHour: 4,
     reminder: {
       enabled: false,
       time: '21:30',
@@ -788,9 +803,13 @@ export const useStore = create<StoreState>((set, get) => ({
             ];
         const activeWorkspaceId = data.settings?.activeWorkspaceId || 'workspace-default';
 
+        const { assistantMessages: loadedAssistantMessages, ...restData } = data;
         set({
-          ...data,
+          ...restData,
           habits: habitsWithEntries,
+          ...(Array.isArray(loadedAssistantMessages) && loadedAssistantMessages.length > 0
+            ? { assistantMessages: loadedAssistantMessages }
+            : {}),
           workspaces: loadedWorkspaces,
           activeWorkspaceId,
           isLoaded: true,
@@ -1722,7 +1741,8 @@ export const useStore = create<StoreState>((set, get) => ({
   },
 
   startTaskFocusSession: (taskId: string) => {
-    set({ activeFocusTaskId: taskId, activeView: 'focus' });
+    set({ activeFocusTaskId: taskId });
+    get().setActiveView('focus');
   },
 
   recordTaskFocusDuration: async (taskId: string, minutes: number) => {
@@ -1733,7 +1753,7 @@ export const useStore = create<StoreState>((set, get) => ({
   },
 
   markOverdueTasks: async () => {
-    const todayStr = todayLocal();
+    const todayStr = todayLocal(get().settings.dayStartHour);
     const now = new Date().toISOString();
     const tasksToUpdate: Task[] = [];
 
@@ -1741,6 +1761,11 @@ export const useStore = create<StoreState>((set, get) => ({
       tasks: s.tasks.map((t) => {
         if (!t.isCompleted && t.dueDate && t.dueDate < todayStr && !t.isOverdue) {
           const updated = { ...t, isOverdue: true, updatedAt: now };
+          tasksToUpdate.push(updated);
+          return updated;
+        }
+        if (!t.isCompleted && t.isOverdue && (!t.dueDate || t.dueDate >= todayStr)) {
+          const updated = { ...t, isOverdue: false, updatedAt: now };
           tasksToUpdate.push(updated);
           return updated;
         }
@@ -1937,17 +1962,22 @@ export const useStore = create<StoreState>((set, get) => ({
   },
 
   toggleHabitEntry: async (habitId, date) => {
-    const entries = get().habitEntries;
-    const existing = entries.find((e) => e.habitId === habitId && e.date === date);
+    const { matching, existing, duplicates, cleanedEntries } = splitHabitDateEntries(
+      get().habitEntries,
+      habitId,
+      date
+    );
     const habit = get().habits.find((h) => h.id === habitId);
     let nextEntries: HabitEntry[];
+    let entryToPersist: HabitEntry | null = null;
+    const entriesToDelete: HabitEntry[] = [...duplicates];
     let wasCompleted = false;
 
     if (existing) {
       if (existing.completed || existing.status === 'completed') {
-        // Undo completion
-        nextEntries = entries.filter((e) => e.id !== existing.id);
-        await LifeOSRepository.deleteHabitEntry(existing.id);
+        // Undo completion (remove all entries for this habit+date pair)
+        nextEntries = cleanedEntries.filter((e) => !(e.habitId === habitId && e.date === date));
+        entriesToDelete.splice(0, entriesToDelete.length, ...matching);
       } else {
         // Was partial or skipped -> complete it
         const updated: HabitEntry = {
@@ -1957,14 +1987,14 @@ export const useStore = create<StoreState>((set, get) => ({
           value: habit?.targetValue || 1,
           loggedAt: new Date().toISOString(),
         };
-        nextEntries = entries.map((e) => (e.id === existing.id ? updated : e));
-        await LifeOSRepository.saveHabitEntry(updated);
+        nextEntries = cleanedEntries.map((e) => (e.id === existing.id ? updated : e));
+        entryToPersist = updated;
         wasCompleted = true;
       }
     } else {
-      // New completion entry
+      const canonicalId = `he-${habitId}-${date}`;
       const newEntry: HabitEntry = {
-        id: `he-${uuidv4()}`,
+        id: canonicalId,
         habitId,
         date,
         completed: true,
@@ -1974,8 +2004,8 @@ export const useStore = create<StoreState>((set, get) => ({
         unit: habit?.unit || 'times',
         loggedAt: new Date().toISOString(),
       };
-      nextEntries = [...entries, newEntry];
-      await LifeOSRepository.saveHabitEntry(newEntry);
+      nextEntries = [...cleanedEntries.filter((e) => e.id !== canonicalId), newEntry];
+      entryToPersist = newEntry;
       wasCompleted = true;
     }
 
@@ -1994,6 +2024,12 @@ export const useStore = create<StoreState>((set, get) => ({
         habits: s.habits.map((h) => (h.id === habitId ? updatedHabit : h)),
       }));
 
+      for (const dup of entriesToDelete) {
+        await LifeOSRepository.deleteHabitEntry(dup.id);
+      }
+      if (entryToPersist) {
+        await LifeOSRepository.saveHabitEntry(entryToPersist);
+      }
       await LifeOSRepository.saveHabit(updatedHabit);
 
       // Recompute linked goal progress if habit-based
@@ -2010,11 +2046,17 @@ export const useStore = create<StoreState>((set, get) => ({
         get().addToast({
           type: 'success',
           title: 'Habit Logged',
-          message: `${habit.name} recorded! 🔥 ${streakInfo.streak}d streak maintained.`,
+          message: `${habit.name} recorded! ${streakInfo.streak}d streak maintained.`,
         });
       }
     } else {
       set({ habitEntries: nextEntries });
+      for (const dup of entriesToDelete) {
+        await LifeOSRepository.deleteHabitEntry(dup.id);
+      }
+      if (entryToPersist) {
+        await LifeOSRepository.saveHabitEntry(entryToPersist);
+      }
     }
   },
 
@@ -2022,8 +2064,11 @@ export const useStore = create<StoreState>((set, get) => ({
     const habit = get().habits.find((h) => h.id === habitId);
     if (!habit) return;
 
-    const entries = get().habitEntries;
-    const existing = entries.find((e) => e.habitId === habitId && e.date === date);
+    const { existing, duplicates, cleanedEntries } = splitHabitDateEntries(
+      get().habitEntries,
+      habitId,
+      date
+    );
     const target = habit.targetValue || 1;
 
     let isCompleted = false;
@@ -2042,9 +2087,6 @@ export const useStore = create<StoreState>((set, get) => ({
       if (value >= target) {
         isCompleted = true;
         status = 'completed';
-      } else if (value > 0) {
-        isCompleted = false;
-        status = 'partial';
       } else {
         isCompleted = false;
         status = 'partial';
@@ -2052,8 +2094,9 @@ export const useStore = create<StoreState>((set, get) => ({
     }
 
     let nextEntries: HabitEntry[];
+    let entryToPersist: HabitEntry;
     if (existing) {
-      const updated: HabitEntry = {
+      entryToPersist = {
         ...existing,
         completed: isCompleted,
         status,
@@ -2061,11 +2104,11 @@ export const useStore = create<StoreState>((set, get) => ({
         notes: notes !== undefined ? notes : existing.notes,
         loggedAt: new Date().toISOString(),
       };
-      nextEntries = entries.map((e) => (e.id === existing.id ? updated : e));
-      await LifeOSRepository.saveHabitEntry(updated);
+      nextEntries = cleanedEntries.map((e) => (e.id === existing.id ? entryToPersist : e));
     } else {
-      const newEntry: HabitEntry = {
-        id: `he-${uuidv4()}`,
+      const canonicalId = `he-${habitId}-${date}`;
+      entryToPersist = {
+        id: canonicalId,
         habitId,
         date,
         completed: isCompleted,
@@ -2076,8 +2119,7 @@ export const useStore = create<StoreState>((set, get) => ({
         notes,
         loggedAt: new Date().toISOString(),
       };
-      nextEntries = [...entries, newEntry];
-      await LifeOSRepository.saveHabitEntry(newEntry);
+      nextEntries = [...cleanedEntries.filter((e) => e.id !== canonicalId), entryToPersist];
     }
 
     const streakInfo = computeHabitStreak(habit, nextEntries);
@@ -2094,6 +2136,10 @@ export const useStore = create<StoreState>((set, get) => ({
       habits: s.habits.map((h) => (h.id === habitId ? updatedHabit : h)),
     }));
 
+    for (const dup of duplicates) {
+      await LifeOSRepository.deleteHabitEntry(dup.id);
+    }
+    await LifeOSRepository.saveHabitEntry(entryToPersist);
     await LifeOSRepository.saveHabit(updatedHabit);
 
     if (habit.goalId) {
@@ -2116,23 +2162,27 @@ export const useStore = create<StoreState>((set, get) => ({
     const habit = get().habits.find((h) => h.id === habitId);
     if (!habit) return;
 
-    const entries = get().habitEntries;
-    const existing = entries.find((e) => e.habitId === habitId && e.date === date);
+    const { existing, duplicates, cleanedEntries } = splitHabitDateEntries(
+      get().habitEntries,
+      habitId,
+      date
+    );
 
     let nextEntries: HabitEntry[];
+    let entryToPersist: HabitEntry;
     if (existing) {
-      const updated: HabitEntry = {
+      entryToPersist = {
         ...existing,
         completed: false,
         status: 'skipped',
         notes: notes || 'Scheduled rest / recovery day',
         loggedAt: new Date().toISOString(),
       };
-      nextEntries = entries.map((e) => (e.id === existing.id ? updated : e));
-      await LifeOSRepository.saveHabitEntry(updated);
+      nextEntries = cleanedEntries.map((e) => (e.id === existing.id ? entryToPersist : e));
     } else {
-      const newEntry: HabitEntry = {
-        id: `he-${uuidv4()}`,
+      const canonicalId = `he-${habitId}-${date}`;
+      entryToPersist = {
+        id: canonicalId,
         habitId,
         date,
         completed: false,
@@ -2140,8 +2190,7 @@ export const useStore = create<StoreState>((set, get) => ({
         notes: notes || 'Scheduled rest / recovery day',
         loggedAt: new Date().toISOString(),
       };
-      nextEntries = [...entries, newEntry];
-      await LifeOSRepository.saveHabitEntry(newEntry);
+      nextEntries = [...cleanedEntries.filter((e) => e.id !== canonicalId), entryToPersist];
     }
 
     const streakInfo = computeHabitStreak(habit, nextEntries);
@@ -2158,12 +2207,16 @@ export const useStore = create<StoreState>((set, get) => ({
       habits: s.habits.map((h) => (h.id === habitId ? updatedHabit : h)),
     }));
 
+    for (const dup of duplicates) {
+      await LifeOSRepository.deleteHabitEntry(dup.id);
+    }
+    await LifeOSRepository.saveHabitEntry(entryToPersist);
     await LifeOSRepository.saveHabit(updatedHabit);
 
     get().addToast({
       type: 'info',
       title: 'Habit Skipped',
-      message: `${habit.name} skipped for today. Streak preserved! 🛡️`,
+      message: `${habit.name} skipped for today. Streak preserved!`,
     });
   },
 
@@ -2794,31 +2847,33 @@ export const useStore = create<StoreState>((set, get) => ({
       id,
       timestamp: new Date().toISOString(),
     };
-    set((s) => ({ assistantMessages: [...s.assistantMessages, newMsg] }));
+    const nextMessages = [...get().assistantMessages, newMsg];
+    set({ assistantMessages: nextMessages });
+    void LifeOSRepository.saveAssistantMessages(nextMessages);
     return id;
   },
 
   updateAssistantMessage: (id, updates) => {
-    set((s) => ({
-      assistantMessages: s.assistantMessages.map((m) =>
-        m.id === id ? { ...m, ...updates } : m
-      ),
-    }));
+    const nextMessages = get().assistantMessages.map((m) =>
+      m.id === id ? { ...m, ...updates } : m
+    );
+    set({ assistantMessages: nextMessages });
+    void LifeOSRepository.saveAssistantMessages(nextMessages);
   },
 
   clearAssistantChat: () => {
-    set({
-      assistantMessages: [
-        {
-          id: uuidv4(),
-          role: 'assistant',
-          content:
-            'Conversation reset. I am RIT, ready to align your day, academics, career, finance, health, and lifestyle.',
-          timestamp: new Date().toISOString(),
-          provider: 'local',
-        },
-      ],
-    });
+    const resetMessages: AssistantMessage[] = [
+      {
+        id: uuidv4(),
+        role: 'assistant',
+        content:
+          'Conversation reset. I am RIT, ready to align your day, academics, career, finance, health, and lifestyle.',
+        timestamp: new Date().toISOString(),
+        provider: 'local',
+      },
+    ];
+    set({ assistantMessages: resetMessages });
+    void LifeOSRepository.saveAssistantMessages(resetMessages);
   },
 
   // ----------------------------------------------------
@@ -3045,21 +3100,54 @@ export const useStore = create<StoreState>((set, get) => ({
       localStorage.removeItem('lifeos_onboarding_completed');
       localStorage.removeItem('lifeos_onboarding_draft');
     } catch {}
+    const nextSettings: AppSettings = {
+      ...get().settings,
+      isDemoMode: false,
+      onboardingCompleted: false,
+    };
+    await LifeOSRepository.saveSettings(nextSettings);
+    const defaultMessages: AssistantMessage[] = [
+      {
+        id: 'msg-init',
+        role: 'assistant',
+        content:
+          'I am RIT, your Life OS intelligence layer. Bring your life into rhythm. Ask me to plan your day, review academic deadlines, audit spending, log memories, or organize what matters next.',
+        timestamp: new Date().toISOString(),
+        provider: 'local',
+      },
+    ];
     set({
       goals: [],
       tasks: [],
       habits: [],
       habitEntries: [],
+      habitRoutines: [],
       financeTransactions: [],
+      financeBudgets: [],
+      savingsGoals: [],
+      exercises: [],
       workoutSessions: [],
+      bodyMetrics: [],
+      fitnessGoals: [],
+      academicSemesters: [],
       academicSubjects: [],
+      academicAssignments: [],
+      academicExams: [],
+      timetableSlots: [],
+      careerGoals: [],
+      careerSkills: [],
       careerProjects: [],
       careerApplications: [],
+      careerDocuments: [],
+      eveningReviews: [],
       obsidianNotes: [],
       graphNodes: [],
       graphEdges: [],
       lifestyleItems: [],
       ritMemories: [],
+      assistantMessages: defaultMessages,
+      settings: nextSettings,
+      activeFocusTaskId: undefined,
       isOnboardingOpen: true,
       activeView: 'dashboard',
     });

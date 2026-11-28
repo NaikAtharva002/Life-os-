@@ -30,6 +30,7 @@ import type {
   CustomGraphEdge,
   LifestyleItem,
   RitMemoryItem,
+  AssistantMessage,
   AppSettings,
 } from '../types';
 
@@ -65,6 +66,7 @@ export class LifeOSRepository {
     graphEdges: CustomGraphEdge[];
     lifestyleItems: LifestyleItem[];
     ritMemories: RitMemoryItem[];
+    assistantMessages?: AssistantMessage[];
     settings: AppSettings;
   }> {
     const isInitialized = await db.appMeta.get('initialized');
@@ -164,6 +166,7 @@ export class LifeOSRepository {
       lifestyleItems,
       ritMemories,
       savedSettings,
+      savedAssistantMessages,
     ] = await Promise.all([
       db.goals.toArray(),
       db.tasks.toArray(),
@@ -193,6 +196,7 @@ export class LifeOSRepository {
       db.lifestyleItems.toArray(),
       db.ritMemories.toArray(),
       db.appMeta.get('settings'),
+      db.appMeta.get('ritMessages'),
     ]);
 
     const active = <T extends { deletedAt?: string | null }>(items: T[]): T[] =>
@@ -241,6 +245,9 @@ export class LifeOSRepository {
       graphEdges: active(graphEdges),
       lifestyleItems: active(lifestyleItems),
       ritMemories: active(ritMemories),
+      ...(Array.isArray(savedAssistantMessages?.value) && savedAssistantMessages.value.length > 0
+        ? { assistantMessages: savedAssistantMessages.value as AssistantMessage[] }
+        : {}),
       settings: mergedSettings,
     };
   }
@@ -453,14 +460,28 @@ export class LifeOSRepository {
     await db.ritMemories.delete(id);
   }
 
-  // --- SETTINGS ---
+  // --- SETTINGS & ASSISTANT CHAT ---
   static async saveSettings(settings: AppSettings) {
     await db.appMeta.put({ key: 'settings', value: settings });
+  }
+  static async saveAssistantMessages(messages: AssistantMessage[]) {
+    await db.appMeta.put({ key: 'ritMessages', value: messages });
   }
 
   // --- BACKUP & RESTORE ---
   static async exportEntireDatabaseJSON(): Promise<string> {
     const settingsRecord = await db.appMeta.get('settings');
+    const rawSettings = settingsRecord?.value ?? settingsRecord;
+    const sanitizedSettings =
+      rawSettings && typeof rawSettings === 'object'
+        ? (() => {
+            const { geminiApiKey: _redactedKey, ...safeSettings } = rawSettings as AppSettings & {
+              geminiApiKey?: string;
+            };
+            return safeSettings;
+          })()
+        : rawSettings;
+
     const data = {
       version: 2,
       exportedAt: new Date().toISOString(),
@@ -492,7 +513,7 @@ export class LifeOSRepository {
       graphEdges: await db.graphEdges.toArray(),
       lifestyleItems: await db.lifestyleItems.toArray(),
       ritMemories: await db.ritMemories.toArray(),
-      settings: settingsRecord?.value ?? settingsRecord,
+      settings: sanitizedSettings,
     };
     return JSON.stringify(data, null, 2);
   }
@@ -655,6 +676,7 @@ export class LifeOSRepository {
         db.graphEdges,
         db.lifestyleItems,
         db.ritMemories,
+        db.appMeta,
       ],
       async () => {
         await db.goals.clear();
@@ -684,6 +706,7 @@ export class LifeOSRepository {
         await db.graphEdges.clear();
         await db.lifestyleItems.clear();
         await db.ritMemories.clear();
+        await db.appMeta.delete('ritMessages');
       }
     );
   }

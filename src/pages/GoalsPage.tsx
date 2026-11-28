@@ -29,7 +29,7 @@ import {
   Compass,
 } from 'lucide-react';
 import useStore from '../store/useStore';
-import { todayLocal, toLocalDateString } from '../lib/dates';
+import { filterVisible, todayLocal, toLocalDateString } from '../lib/dates';
 import GoalModal from '../components/GoalModal';
 import GoalDetailModal from '../components/GoalDetailModal';
 import TaskModal from '../components/TaskModal';
@@ -58,8 +58,11 @@ const LIFE_AREAS: { id: LifeArea; label: string; icon: string }[] = [
 ];
 
 export default function GoalsPage() {
-  const goals = useStore((s) => s.goals);
-  const tasks = useStore((s) => s.tasks);
+  const isDemoMode = useStore((s) => s.settings.isDemoMode);
+  const rawGoals = useStore((s) => s.goals);
+  const rawTasks = useStore((s) => s.tasks);
+  const goals = useMemo(() => filterVisible(rawGoals, isDemoMode), [rawGoals, isDemoMode]);
+  const tasks = useMemo(() => filterVisible(rawTasks, isDemoMode), [rawTasks, isDemoMode]);
   const deleteGoal = useStore((s) => s.deleteGoal);
   const toggleMilestone = useStore((s) => s.toggleMilestone);
   const setGoalStatus = useStore((s) => s.setGoalStatus);

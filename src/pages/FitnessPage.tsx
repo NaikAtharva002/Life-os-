@@ -1,6 +1,6 @@
 ﻿import React, { useState, useMemo } from 'react';
 import useStore from '../store/useStore';
-import { todayLocal } from '../lib/dates';
+import { filterVisible, todayLocal } from '../lib/dates';
 import {
   Dumbbell,
   Calendar,
@@ -18,10 +18,24 @@ import { EmptyState } from '../components/ui';
 import ContextualTipBanner from '../components/ContextualTipBanner';
 
 export default function FitnessPage() {
-  const exercises = useStore((s) => s.exercises);
-  const workoutSessions = useStore((s) => s.workoutSessions);
-  const bodyMetrics = useStore((s) => s.bodyMetrics);
-  const fitnessGoals = useStore((s) => s.fitnessGoals);
+  const isDemoMode = useStore((s) => s.settings.isDemoMode);
+  const rawExercises = useStore((s) => s.exercises);
+  const rawWorkoutSessions = useStore((s) => s.workoutSessions);
+  const rawBodyMetrics = useStore((s) => s.bodyMetrics);
+  const rawFitnessGoals = useStore((s) => s.fitnessGoals);
+  const exercises = useMemo(() => filterVisible(rawExercises, isDemoMode), [rawExercises, isDemoMode]);
+  const workoutSessions = useMemo(
+    () => filterVisible(rawWorkoutSessions, isDemoMode),
+    [rawWorkoutSessions, isDemoMode]
+  );
+  const bodyMetrics = useMemo(
+    () => filterVisible(rawBodyMetrics, isDemoMode),
+    [rawBodyMetrics, isDemoMode]
+  );
+  const fitnessGoals = useMemo(
+    () => filterVisible(rawFitnessGoals, isDemoMode),
+    [rawFitnessGoals, isDemoMode]
+  );
   const addWorkoutSession = useStore((s) => s.addWorkoutSession);
   const deleteWorkoutSession = useStore((s) => s.deleteWorkoutSession);
   const addExercise = useStore((s) => s.addExercise);

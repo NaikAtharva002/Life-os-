@@ -28,7 +28,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import useStore from '../store/useStore';
-import { todayLocal } from '../lib/dates';
+import { filterVisible, todayLocal } from '../lib/dates';
 import { BrandMark } from './BrandMark';
 
 interface SidebarProps {
@@ -56,26 +56,34 @@ export default function Sidebar({
 }: SidebarProps) {
   const activeView = useStore((s) => s.activeView);
   const setActiveView = useStore((s) => s.setActiveView);
-  const tasks = useStore((s) => s.tasks);
-  const goals = useStore((s) => s.goals);
-  const academicSubjects = useStore((s) => s.academicSubjects);
+  const rawTasks = useStore((s) => s.tasks);
+  const rawGoals = useStore((s) => s.goals);
+  const rawSubjects = useStore((s) => s.academicSubjects);
   const settings = useStore((s) => s.settings);
   const setTheme = useStore((s) => s.setTheme);
+
+  const isDemoMode = settings.isDemoMode;
+  const tasks = useMemo(() => filterVisible(rawTasks, isDemoMode), [rawTasks, isDemoMode]);
+  const goals = useMemo(() => filterVisible(rawGoals, isDemoMode), [rawGoals, isDemoMode]);
+  const academicSubjects = useMemo(
+    () => filterVisible(rawSubjects, isDemoMode),
+    [rawSubjects, isDemoMode]
+  );
 
   const [hubExpanded, setHubExpanded] = useState(true);
   const [cadenceExpanded, setCadenceExpanded] = useState(true);
 
-  const todayStr = todayLocal();
+  const todayStr = todayLocal(settings.dayStartHour);
   const overdueCount = useMemo(
     () =>
       tasks.filter(
-        (t) => !t.isCompleted && (t.isOverdue || (t.dueDate && t.dueDate < todayStr))
+        (t) => !t.isCompleted && !t.isArchived && (t.isOverdue || (t.dueDate && t.dueDate < todayStr))
       ).length,
     [tasks, todayStr]
   );
 
   const todayTasksCount = useMemo(
-    () => tasks.filter((t) => !t.isCompleted && t.dueDate === todayStr).length,
+    () => tasks.filter((t) => !t.isCompleted && !t.isArchived && t.dueDate === todayStr).length,
     [tasks, todayStr]
   );
 

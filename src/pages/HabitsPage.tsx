@@ -34,12 +34,22 @@ import { EmptyState, HabitIcon } from '../components/ui';
 import ContextualTipBanner from '../components/ContextualTipBanner';
 import type { Habit, HabitRoutine } from '../types';
 import { getPhoto } from '../utils/photoAssets';
-import { todayLocal, toLocalDateString } from '../lib/dates';
+import { filterVisible, todayLocal, toLocalDateString } from '../lib/dates';
 
 export default function HabitsPage() {
-  const habits = useStore((s) => s.habits);
-  const habitEntries = useStore((s) => s.habitEntries);
-  const habitRoutines = useStore((s) => s.habitRoutines);
+  const isDemoMode = useStore((s) => s.settings.isDemoMode);
+  const rawHabits = useStore((s) => s.habits);
+  const rawHabitEntries = useStore((s) => s.habitEntries);
+  const rawHabitRoutines = useStore((s) => s.habitRoutines);
+  const habits = useMemo(() => filterVisible(rawHabits, isDemoMode), [rawHabits, isDemoMode]);
+  const habitEntries = useMemo(
+    () => filterVisible(rawHabitEntries, isDemoMode),
+    [rawHabitEntries, isDemoMode]
+  );
+  const habitRoutines = useMemo(
+    () => filterVisible(rawHabitRoutines, isDemoMode),
+    [rawHabitRoutines, isDemoMode]
+  );
   const deleteHabit = useStore((s) => s.deleteHabit);
   const toggleHabitEntry = useStore((s) => s.toggleHabitEntry);
   const recordHabitProgress = useStore((s) => s.recordHabitProgress);

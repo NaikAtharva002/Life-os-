@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import useStore from '../store/useStore';
-import { todayLocal } from '../lib/dates';
+import { filterVisible, todayLocal } from '../lib/dates';
 import JSZip from 'jszip';
 import {
   FileText,
@@ -18,17 +18,44 @@ import type { ObsidianNote } from '../types';
 import { EmptyState } from '../components/ui';
 import ContextualTipBanner from '../components/ContextualTipBanner';
 
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function renderSafeMarkdownPreview(raw: string): string {
+  const escaped = escapeHtml(raw || '');
+  return escaped
+    .replace(/^### (.*)$/gm, '<h3 style="font-size: 14px; font-weight: 700; margin: 8px 0 2px 0;">$1</h3>')
+    .replace(/^## (.*)$/gm, '<h2 style="font-size: 16px; font-weight: 700; margin: 10px 0 4px 0;">$1</h2>')
+    .replace(/^# (.*)$/gm, '<h1 style="font-size: 20px; font-weight: 800; margin: 12px 0 6px 0;">$1</h1>')
+    .replace(/\[\[(.*?)\]\]/g, '<span style="color: var(--accent); background: var(--bg-hover); padding: 1px 6px; border-radius: var(--radius-xs); border: 1px solid var(--border); font-weight: 500;">[[$1]]</span>')
+    .replace(/`([^`]+)`/g, '<code style="background: var(--bg-secondary); padding: 2px 6px; border-radius: 4px; font-family: monospace;">$1</code>');
+}
+
 export default function ObsidianPage() {
-  const notes = useStore((s) => s.obsidianNotes);
-  const goals = useStore((s) => s.goals);
-  const tasks = useStore((s) => s.tasks);
-  const habits = useStore((s) => s.habits);
-  const habitEntries = useStore((s) => s.habitEntries);
-  const eveningReviews = useStore((s) => s.eveningReviews);
-  const academicSubjects = useStore((s) => s.academicSubjects);
-  const careerProjects = useStore((s) => s.careerProjects);
+  const isDemoMode = useStore((s) => s.settings.isDemoMode);
+  const rawNotes = useStore((s) => s.obsidianNotes);
+  const rawGoals = useStore((s) => s.goals);
+  const rawEveningReviews = useStore((s) => s.eveningReviews);
+  const rawAcademicSubjects = useStore((s) => s.academicSubjects);
   const saveNote = useStore((s) => s.saveNote);
   const deleteNote = useStore((s) => s.deleteNote);
+
+  const notes = useMemo(() => filterVisible(rawNotes, isDemoMode), [rawNotes, isDemoMode]);
+  const goals = useMemo(() => filterVisible(rawGoals, isDemoMode), [rawGoals, isDemoMode]);
+  const eveningReviews = useMemo(
+    () => filterVisible(rawEveningReviews, isDemoMode),
+    [rawEveningReviews, isDemoMode]
+  );
+  const academicSubjects = useMemo(
+    () => filterVisible(rawAcademicSubjects, isDemoMode),
+    [rawAcademicSubjects, isDemoMode]
+  );
 
   const [selectedNoteId, setSelectedNoteId] = useState<string | null>(notes[0]?.id || null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -43,8 +70,44 @@ export default function ObsidianPage() {
   const [editContent, setEditContent] = useState(activeNote?.content || '');
   const [editTags, setEditTags] = useState(activeNote?.tags?.join(', ') || '');
 
+  useEffect(() => {
+    if (!activeNote) {
+      setEditTitle('');
+      setEditFolder('Notes');
+      setEditContent('');
+      setEditTags('');
+      return;
+    }
+    if (selectedNoteId !== activeNote.id) {
+      setSelectedNoteId(activeNote.id);
+    }
+    setEditTitle(activeNote.title);
+    setEditFolder(activeNote.folder);
+    setEditContent(activeNote.content);
+    setEditTags(activeNote.tags?.join(', ') || '');
+  }, [activeNote?.id]);
+
+  const hasUnsavedChanges = useMemo(() => {
+    if (!activeNote) return false;
+    const normalizedTags = editTags.split(',').map((t) => t.trim()).filter(Boolean).join(',');
+    const savedTags = (activeNote.tags || []).join(',');
+    return (
+      editTitle !== activeNote.title ||
+      editFolder !== activeNote.folder ||
+      editContent !== activeNote.content ||
+      normalizedTags !== savedTags
+    );
+  }, [activeNote, editTitle, editFolder, editContent, editTags]);
+
   // Select note handler
   const handleSelectNote = (note: ObsidianNote) => {
+    if (activeNote?.id === note.id) return;
+    if (
+      hasUnsavedChanges &&
+      !window.confirm('You have unsaved changes in the current note. Discard and switch notes?')
+    ) {
+      return;
+    }
     setSelectedNoteId(note.id);
     setEditTitle(note.title);
     setEditFolder(note.folder);
@@ -54,11 +117,11 @@ export default function ObsidianPage() {
 
   // Save changes handler
   const handleSave = async () => {
-    if (!editTitle) return;
+    if (!editTitle.trim()) return;
     await saveNote({
       id: activeNote?.id,
-      title: editTitle,
-      folder: editFolder,
+      title: editTitle.trim(),
+      folder: editFolder.trim() || 'Notes',
       content: editContent,
       tags: editTags.split(',').map((t) => t.trim()).filter(Boolean),
     });
@@ -66,6 +129,12 @@ export default function ObsidianPage() {
 
   // Create new note
   const handleCreateNew = async () => {
+    if (
+      hasUnsavedChanges &&
+      !window.confirm('You have unsaved changes in the current note. Discard and create a new note?')
+    ) {
+      return;
+    }
     const newNote: Omit<ObsidianNote, 'id' | 'createdAt' | 'updatedAt'> = {
       title: 'Untitled Note',
       folder: 'Notes',
@@ -73,11 +142,22 @@ export default function ObsidianPage() {
       tags: ['notes'],
     };
     await saveNote(newNote);
-    const updatedNotes = useStore.getState().obsidianNotes;
+    const updatedNotes = filterVisible(useStore.getState().obsidianNotes, isDemoMode);
     const latest = updatedNotes[0];
     if (latest) {
-      handleSelectNote(latest);
+      setSelectedNoteId(latest.id);
+      setEditTitle(latest.title);
+      setEditFolder(latest.folder);
+      setEditContent(latest.content);
+      setEditTags(latest.tags?.join(', ') || '');
     }
+  };
+
+  const handleDeleteActiveNote = async () => {
+    if (!activeNote) return;
+    const remaining = notes.filter((n) => n.id !== activeNote.id);
+    await deleteNote(activeNote.id);
+    setSelectedNoteId(remaining[0]?.id || null);
   };
 
   // Export Entire Obsidian Vault as .zip
@@ -186,7 +266,11 @@ Room: ${sub.roomOrLink || 'Lecture Hall'}
     if (selectedFolder !== 'All' && n.folder !== selectedFolder) return false;
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
-      return n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q);
+      return (
+        n.title.toLowerCase().includes(q) ||
+        n.content.toLowerCase().includes(q) ||
+        (n.tags || []).some((t) => t.toLowerCase().includes(q))
+      );
     }
     return true;
   });
@@ -395,10 +479,11 @@ Room: ${sub.roomOrLink || 'Lecture Hall'}
                   className="btn btn-primary"
                   style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12.5px', padding: '6px 12px' }}
                 >
-                  <Save size={14} /> Save Note
+                  {hasUnsavedChanges ? <Save size={14} /> : <Check size={14} />}
+                  {hasUnsavedChanges ? 'Save Changes*' : 'Saved'}
                 </button>
                 <button
-                  onClick={() => deleteNote(activeNote.id)}
+                  onClick={handleDeleteActiveNote}
                   className="btn btn-ghost"
                   style={{ padding: '6px', color: 'var(--text-muted)' }}
                   title="Delete note"
@@ -466,12 +551,7 @@ Room: ${sub.roomOrLink || 'Lecture Hall'}
                 <div
                   style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}
                   dangerouslySetInnerHTML={{
-                    __html: editContent
-                      .replace(/# (.*)/g, '<h1 style="font-size: 20px; font-weight: 800; margin: 12px 0 6px 0;">$1</h1>')
-                      .replace(/## (.*)/g, '<h2 style="font-size: 16px; font-weight: 700; margin: 10px 0 4px 0;">$1</h2>')
-                      .replace(/### (.*)/g, '<h3 style="font-size: 14px; font-weight: 700; margin: 8px 0 2px 0;">$1</h3>')
-                      .replace(/\[\[(.*?)\]\]/g, '<span style="color: var(--accent); background: var(--bg-hover); padding: 1px 6px; border-radius: var(--radius-xs); border: 1px solid var(--border); font-weight: 500;">[[$1]]</span>')
-                      .replace(/`([^`]+)`/g, '<code style="background: var(--bg-secondary); padding: 2px 6px; border-radius: 4px; font-family: monospace;">$1</code>'),
+                    __html: renderSafeMarkdownPreview(editContent),
                   }}
                 />
               </div>

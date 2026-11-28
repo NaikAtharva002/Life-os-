@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   History,
   Calendar,
@@ -13,10 +13,15 @@ import {
 } from 'lucide-react';
 import useStore from '../store/useStore';
 import type { EveningReview } from '../types';
-import { toLocalDateString } from '../lib/dates';
+import { filterVisible, toLocalDateString } from '../lib/dates';
 
 export default function ReviewHistoryPage() {
-  const eveningReviews = useStore((s) => s.eveningReviews);
+  const isDemoMode = useStore((s) => s.settings.isDemoMode);
+  const rawEveningReviews = useStore((s) => s.eveningReviews);
+  const eveningReviews = useMemo(
+    () => filterVisible(rawEveningReviews, isDemoMode),
+    [rawEveningReviews, isDemoMode]
+  );
   const setActiveView = useStore((s) => s.setActiveView);
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
