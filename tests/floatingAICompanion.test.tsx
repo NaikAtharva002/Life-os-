@@ -8,7 +8,6 @@ import {
   buildScopedCompanionContext,
   canExecuteCompanionAction,
   getAIConnectionStatus,
-  RIT_NOT_CONFIGURED_MESSAGE,
   RIT_ORB_TOOLTIP,
   RIT_SUGGESTED_PROMPTS,
   RIT_WELCOME_MESSAGE,
@@ -247,10 +246,11 @@ describe('Rit — Redesigned Bottom-Right Floating Personal AI Companion', () =>
     });
   });
 
-  it('transitions Search Bar -> Chat Panel on submit, supports Starter Prompts and honest backend state', async () => {
+  it('transitions Search Bar -> Chat Panel on submit and replies locally out-of-the-box without requiring API keys', async () => {
     useStore.setState((s) => ({
       settings: {
         ...s.settings,
+        geminiApiKey: '',
         ritCompanion: {
           voiceGender: 'female',
           voiceOnboardingCompleted: true,
@@ -263,20 +263,40 @@ describe('Rit — Redesigned Bottom-Right Floating Personal AI Companion', () =>
     }));
 
     render(
-      <MemoryRouter initialEntries={['/']}>
+      <MemoryRouter initialEntries={['/settings']}>
         <FloatingAICompanion />
       </MemoryRouter>
     );
 
     fireEvent.click(screen.getByRole('button', { name: RIT_ORB_TOOLTIP }));
     const searchInput = screen.getByPlaceholderText('Ask Rit anything...');
-    fireEvent.change(searchInput, { target: { value: 'Aaj kya focus karein?' } });
+    fireEvent.change(searchInput, { target: { value: 'hi' } });
     fireEvent.submit(searchInput.closest('form')!);
 
     await waitFor(() => {
       expect(screen.getByRole('dialog', { name: 'Rit' })).toBeInTheDocument();
+      expect(screen.getByText('hi')).toBeInTheDocument();
+      expect(screen.queryByText('AI connection needed')).not.toBeInTheDocument();
+      expect(screen.getByText(/Hey .*Rit/i)).toBeInTheDocument();
+    });
+
+    // Hinglish task focus query also resolves cleanly locally
+    const chatTextarea = screen.getByLabelText('Message Rit');
+    fireEvent.change(chatTextarea, { target: { value: 'Aaj kya focus karein?' } });
+    fireEvent.submit(chatTextarea.closest('form')!);
+
+    await waitFor(() => {
       expect(screen.getByText('Aaj kya focus karein?')).toBeInTheDocument();
-      expect(screen.getByText(RIT_NOT_CONFIGURED_MESSAGE)).toBeInTheDocument();
+      expect(screen.queryByText('AI connection needed')).not.toBeInTheDocument();
+    });
+
+    // Inline Gemini API key in Rit settings saves cleanly into store
+    fireEvent.click(screen.getByRole('button', { name: 'Rit settings' }));
+    const keyInput = screen.getByLabelText(/Gemini API Key/i);
+    fireEvent.change(keyInput, { target: { value: 'demo-gemini-key' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => {
+      expect(useStore.getState().settings.geminiApiKey).toBe('demo-gemini-key');
     });
 
     // Clearing returns to empty chat displaying welcome & starter prompts
@@ -294,10 +314,11 @@ describe('Rit — Redesigned Bottom-Right Floating Personal AI Companion', () =>
     expect(screen.getByRole('button', { name: RIT_ORB_TOOLTIP })).toBeInTheDocument();
   });
 
-  it('handles speech recognition gracefully when unsupported or active with listening UI', async () => {
+  it('handles speech recognition gracefully when unsupported or network-blocked with dismissible notice', async () => {
     useStore.setState((s) => ({
       settings: {
         ...s.settings,
+        geminiApiKey: '',
         ritCompanion: {
           voiceGender: 'female',
           voiceOnboardingCompleted: true,
@@ -309,7 +330,7 @@ describe('Rit — Redesigned Bottom-Right Floating Personal AI Companion', () =>
       },
     }));
 
-    // Case 1: Unsupported browser shows friendly notice honestly without breaking input
+    // Unsupported browser shows clear notice with manual dismiss button
     delete (window as unknown as Record<string, unknown>).SpeechRecognition;
     delete (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
 
@@ -324,9 +345,14 @@ describe('Rit — Redesigned Bottom-Right Floating Personal AI Companion', () =>
 
     await waitFor(() => {
       expect(
-        screen.getByText(/Voice input is not supported in this browser/i)
+        screen.getByText(/Live speech recognition is unavailable in this browser/i)
       ).toBeInTheDocument();
     });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss voice notice' }));
+    expect(
+      screen.queryByText(/Live speech recognition is unavailable in this browser/i)
+    ).not.toBeInTheDocument();
   });
 
   it('sanitizes markdown/emojis, detects Hindi/English/Hinglish, and matches girl/boy voices cleanly', () => {
@@ -398,7 +424,55 @@ describe('Rit — Redesigned Bottom-Right Floating Personal AI Companion', () =>
       requiresConfirmation: true,
       confirmed: false,
     })).toBe(false);
-    expect(getAIConnectionStatus({ geminiApiKey: '' }).configured).toBe(false);
+    const status = getAIConnectionStatus({ geminiApiKey: '' });
+    expect(status.configured).toBe(true);
+    expect(status.provider).toBe('none');
+    expect(status.label).toBe('Local Intelligence active');
+
+    // Without API key, sendCompanionMessage responds locally without failing
+    const localReply = await sendCompanionMessage({
+      prompt: 'hi',
+      history: [],
+      activeRoute: '/',
+      languagePreference: 'auto',
+      snapshot: {
+        ...state,
+        settings: {
+          userName: 'Anamika',
+          geminiApiKey: '',
+          defaultFocusDuration: 25,
+          ritCompanion: state.settings.ritCompanion,
+        },
+      },
+    });
+    expect(localReply.ok).toBe(true);
+    expect(localReply.provider).toBe('local');
+
+    // If Gemini API errors (e.g. quota/500), it falls back gracefully to local reply
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+    } as Response);
+
+    const fallbackRes = await sendCompanionMessage({
+      prompt: 'Plan my day',
+      history: [],
+      activeRoute: '/',
+      languagePreference: 'en',
+      snapshot: {
+        ...state,
+        settings: {
+          userName: 'Anamika',
+          geminiApiKey: 'bad-key',
+          defaultFocusDuration: 25,
+          ritCompanion: state.settings.ritCompanion,
+        },
+      },
+    });
+    expect(fallbackRes.ok).toBe(true);
+    expect(fallbackRes.provider).toBe('local');
+
+    vi.restoreAllMocks();
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
       ok: true,

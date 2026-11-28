@@ -646,6 +646,84 @@ export function previewRitVoice({
   });
 }
 
+export function canRecordMicrophoneAudio(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof MediaRecorder !== 'undefined' &&
+    Boolean(navigator.mediaDevices?.getUserMedia)
+  );
+}
+
+export async function transcribeAudioWithGemini({
+  blob,
+  apiKey,
+  language,
+}: {
+  blob: Blob;
+  apiKey: string;
+  language: RitLanguagePreference;
+}): Promise<string> {
+  const buffer = await blob.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  for (let i = 0; i < bytes.byteLength; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  const base64Audio = btoa(binary);
+  const mimeType = blob.type || 'audio/webm';
+
+  const langHint =
+    language === 'hi'
+      ? 'Hindi (Devanagari)'
+      : language === 'hinglish'
+      ? 'Hinglish (Romanized Hindi mixed with English)'
+      : language === 'en'
+      ? 'English'
+      : 'English, Hindi, or Hinglish matching what was spoken';
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+    apiKey.trim()
+  )}`;
+
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [
+        {
+          role: 'user',
+          parts: [
+            {
+              text: `Transcribe this short voice message accurately in ${langHint}. Return ONLY the spoken words, nothing else.`,
+            },
+            {
+              inlineData: {
+                mimeType,
+                data: base64Audio,
+              },
+            },
+          ],
+        },
+      ],
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`Gemini audio transcription failed (HTTP ${res.status}).`);
+  }
+
+  const json = await res.json();
+  const text = json?.candidates?.[0]?.content?.parts
+    ?.map((p: { text?: string }) => p.text || '')
+    .join('')
+    .trim();
+
+  if (!text) {
+    throw new Error('Could not detect speech in recording.');
+  }
+  return text;
+}
+
 export function createSpeechRecognizer({
   language,
   onStart,
@@ -656,14 +734,15 @@ export function createSpeechRecognizer({
   language: RitLanguagePreference;
   onStart?: () => void;
   onTranscript: (transcript: string, isFinal: boolean) => void;
-  onError?: (message: string) => void;
+  onError?: (message: string, errorCode?: string) => void;
   onEnd?: () => void;
 }): SpeechRecognitionInstance | null {
   const Ctor = getSpeechRecognitionCtor();
   if (!Ctor) return null;
 
   const recognition = new Ctor();
-  recognition.lang = language === 'hi' ? 'hi-IN' : 'en-IN';
+  recognition.lang =
+    language === 'hi' ? 'hi-IN' : language === 'hinglish' ? 'en-IN' : 'en-US';
   recognition.interimResults = true;
   recognition.continuous = false;
 
@@ -685,19 +764,29 @@ export function createSpeechRecognizer({
   };
 
   recognition.onerror = (event) => {
-    const code = event?.error || '';
+    const code = event?.error || 'unknown';
     if (code === 'aborted') {
       onEnd?.();
       return;
     }
     if (code === 'not-allowed' || code === 'service-not-allowed') {
-      onError?.('Microphone permission denied. Allow mic access in your browser to dictate.');
+      onError?.(
+        'Microphone permission denied. Allow mic access in browser site settings to dictate.',
+        code
+      );
     } else if (code === 'no-speech') {
-      onError?.('Did not catch anything — tap the mic and speak whenever ready.');
+      onError?.('No speech heard — tap the mic and speak whenever ready.', code);
     } else if (code === 'audio-capture') {
-      onError?.('No active microphone detected on this device.');
+      onError?.('No active microphone detected on this device.', code);
+    } else if (code === 'network') {
+      onError?.(
+        'Live browser speech service is unavailable in this window (works in Chrome/Edge or with a Gemini key in Settings). Typing works anytime!',
+        code
+      );
+    } else if (code === 'language-not-supported') {
+      onError?.('Selected voice recognition language is unavailable here — try English or Auto.', code);
     } else {
-      onError?.('Voice input ran into a browser issue. You can still type anytime.');
+      onError?.(`Voice input unavailable (${code}). You can type to Rit anytime.`, code);
     }
   };
 

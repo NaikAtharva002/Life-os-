@@ -5,16 +5,27 @@ import type {
   AcademicSubject,
   CareerGoal,
   CareerProject,
+  FinanceBudget,
+  FinanceTransaction,
   FitnessGoal,
   Goal,
   Habit,
   HabitEntry,
   JobApplication,
+  LifestyleItem,
   ObsidianNote,
+  RitMemoryItem,
   Task,
+  TimetableSlot,
   WorkoutSession,
 } from '../types';
 import { todayLocal } from './dates';
+import {
+  buildRitContext,
+  generateLocalRitReply,
+  type RitStoreSnapshot,
+} from './ritEngine';
+import { detectConversationLanguage } from './ritVoice';
 
 export type CompanionDomain =
   | 'tasks'
@@ -66,10 +77,21 @@ export interface CompanionStoreSnapshot {
   workoutSessions: WorkoutSession[];
   fitnessGoals: FitnessGoal[];
   obsidianNotes: ObsidianNote[];
+  financeTransactions?: FinanceTransaction[];
+  financeBudgets?: FinanceBudget[];
+  timetableSlots?: TimetableSlot[];
+  lifestyleItems?: LifestyleItem[];
+  ritMemories?: RitMemoryItem[];
   settings: Pick<
     AppSettings,
     'userName' | 'geminiApiKey' | 'defaultFocusDuration' | 'ritCompanion'
-  >;
+  > &
+    Partial<
+      Pick<
+        AppSettings,
+        'dayStartHour' | 'workStartHour' | 'workEndHour' | 'currencySymbol' | 'isDemoMode' | 'memoryEnabled'
+      >
+    >;
 }
 
 export interface ScopedContextPacket {
@@ -83,7 +105,7 @@ export type CompanionReplyResult =
   | {
       ok: true;
       content: string;
-      provider: 'backend' | 'gemini';
+      provider: 'backend' | 'gemini' | 'local';
       pendingAction?: CompanionActionProposal;
     }
   | {
@@ -149,11 +171,11 @@ export function getAIConnectionStatus(
   }
 
   return {
-    configured: false,
+    configured: true,
     provider: 'none',
-    label: 'AI connection not configured yet',
+    label: 'Local Intelligence active',
     detail:
-      'No AI backend or Gemini API key is connected yet. Add your Gemini API key in Settings or connect a backend endpoint to enable live replies.',
+      'Running 100% locally on your Life OS data. Add a Gemini API key in Settings anytime for cloud LLM chat.',
   };
 }
 
@@ -354,9 +376,124 @@ export function buildRitSystemPrompt({
   ].join('\n');
 }
 
+function toRitSnapshot(snapshot: CompanionStoreSnapshot): RitStoreSnapshot {
+  return {
+    settings: {
+      theme: 'dark',
+      userName: snapshot.settings?.userName || '',
+      currencySymbol: snapshot.settings?.currencySymbol || '₹',
+      dayStartHour: snapshot.settings?.dayStartHour ?? 4,
+      workStartHour: snapshot.settings?.workStartHour ?? 8,
+      workEndHour: snapshot.settings?.workEndHour ?? 22,
+      memoryEnabled: snapshot.settings?.memoryEnabled ?? true,
+      geminiApiKey: snapshot.settings?.geminiApiKey,
+      isDemoMode: snapshot.settings?.isDemoMode ?? false,
+      reminder: { enabled: false, time: '21:30', timezone: 'UTC' },
+    },
+    tasks: snapshot.tasks || [],
+    goals: snapshot.goals || [],
+    habits: snapshot.habits || [],
+    habitEntries: snapshot.habitEntries || [],
+    financeTransactions: snapshot.financeTransactions || [],
+    financeBudgets: snapshot.financeBudgets || [],
+    academicSubjects: snapshot.academicSubjects || [],
+    academicAssignments: snapshot.academicAssignments || [],
+    academicExams: snapshot.academicExams || [],
+    timetableSlots: snapshot.timetableSlots || [],
+    workoutSessions: snapshot.workoutSessions || [],
+    careerProjects: snapshot.careerProjects || [],
+    careerApplications: snapshot.careerApplications || [],
+    obsidianNotes: snapshot.obsidianNotes || [],
+    lifestyleItems: snapshot.lifestyleItems || [],
+    ritMemories: snapshot.ritMemories || [],
+  };
+}
+
 /**
- * Sends a user prompt to the configured AI provider (custom backend or saved Gemini API key).
- * Never fabricates or hardcodes an AI reply when no provider is configured.
+ * Built-in local companion responder reusing `ritEngine.ts` plus warm
+ * English / Hindi / Hinglish conversational replies backed strictly by real Life OS data.
+ */
+export function generateLocalCompanionReply({
+  prompt,
+  snapshot,
+  languagePreference = 'auto',
+}: {
+  prompt: string;
+  snapshot: CompanionStoreSnapshot;
+  languagePreference?: 'auto' | 'en' | 'hi' | 'hinglish';
+}): string {
+  const ctx = buildRitContext(toRitSnapshot(snapshot));
+  const q = prompt.trim().toLowerCase();
+  const detected = detectConversationLanguage(prompt, languagePreference);
+  const name = ctx.userName && ctx.userName !== 'there' ? ctx.userName : '';
+  const greetingName = name ? ` ${name}` : '';
+
+  const isGreeting =
+    /^(hi+|hey+|hello+|hlo+|yo+|sup|namaste|heyy+|good\s*(morning|afternoon|evening)|kaise\s*ho|kya\s*haal)/i.test(
+      q
+    );
+  if (isGreeting) {
+    const taskCount = ctx.todayTasks.length;
+    const habitPending = ctx.pendingHabitsToday.length;
+
+    if (detected === 'hi') {
+      return `नमस्ते${greetingName}! मैं Rit हूँ। आज आपके ${taskCount} task(s) और ${habitPending} habit(s) बाकी हैं। बताइए, आज का plan बनाएं या कुछ discuss करें?`;
+    }
+    if (detected === 'hinglish' || languagePreference === 'hinglish') {
+      return `Hey${greetingName}! Main Rit hoon. Aaj tumhare ${taskCount} task(s) due hain aur ${habitPending} habit(s) bachi hain. Chalo, aaj ka plan banayein ya kis cheez pe focus karna hai?`;
+    }
+    if (!ctx.hasAnyData) {
+      return `Hey${greetingName}! I'm Rit ✨ Your workspace is a clean slate right now — want to add your first task, set a goal, or just talk through what's on your mind?`;
+    }
+    return `Hey${greetingName}! I'm Rit ✨ You have ${taskCount} task(s) due today, ${ctx.overdueTasks.length} overdue, and ${habitPending} habit(s) waiting. Want me to plan your day, check your goals, or just talk?`;
+  }
+
+  const isOverwhelmed =
+    /\b(overwhelm|stressed|anxious|tired|burnout|exhausted|stuck|thak|tension|pareshan|dar|ghabra)\b/i.test(
+      q
+    );
+  if (isOverwhelmed) {
+    const topTask = ctx.todayTasks[0]?.title || ctx.openTasks[0]?.title;
+    if (detected === 'hi' || detected === 'hinglish' || languagePreference === 'hinglish') {
+      return topTask
+        ? `Take a deep breath${greetingName}. Tumhe sab kuch ek saath karne ki zarurat nahi hai. Bas ek chhota step uthao — pehle sirf "${topTask}" pe 15 minute focus karein?`
+        : `Take a deep breath${greetingName}. Sab kuch ek saath solve karne ki zarurat nahi hai. Bas thoda paani piyo, aur ek easy kaam chuno — main saath hoon.`;
+    }
+    return topTask
+      ? `Take a breath${greetingName}. You don't have to fix everything at once — let's pick just one anchor step: try 15 quiet minutes on "${topTask}", and let everything else wait.`
+      : `Take a breath${greetingName}. You don't have to figure everything out at once. Let's pick just one tiny, manageable thing for the next 15 minutes.`;
+  }
+
+  const isCasualTalk =
+    /\b(let'?s talk|talk to me|just talk|bore|lonely|baat|bat\s*karo|consistent|consistency)\b/i.test(
+      q
+    );
+  if (isCasualTalk) {
+    if (detected === 'hi' || detected === 'hinglish' || languagePreference === 'hinglish') {
+      return `Bilkul${greetingName}, main sun rahi hoon. Batao kya chal raha hai dimaag mein — padhai, kaam, habits, ya bas aise hi baat karni hai?`;
+    }
+    if (q.includes('consistent') || q.includes('consistency')) {
+      return ctx.habits.length > 0
+        ? `Consistency comes from shrinking the daily bar on hard days. You're tracking ${ctx.habits.length} habit(s) (${ctx.completedHabitsTodayCount} done today) — want to protect your top streak with a quick 5-minute version?`
+        : `Consistency starts small — add one 5-minute daily habit in Habits, and we'll keep your streak moving cleanly day by day.`;
+    }
+    return `I'm right here${greetingName}. What's on your mind — planning today, sorting out study/work pressure, or just talking things through?`;
+  }
+
+  // Delegate analytical & planning queries to existing Life OS Rit Intelligence Engine
+  const localEngineReply = generateLocalRitReply(prompt, ctx);
+  if (
+    (detected === 'hinglish' || languagePreference === 'hinglish') &&
+    !q.includes('clean slate')
+  ) {
+    return `${localEngineReply.content}\n\nChaho toh batao isme se kis step se start karein.`;
+  }
+  return localEngineReply.content;
+}
+
+/**
+ * Sends a user prompt to the configured AI provider (custom backend, saved Gemini API key,
+ * or built-in local `ritEngine.ts` Life OS intelligence). Never invents fake personal data.
  */
 export async function sendCompanionMessage({
   prompt,
@@ -374,20 +511,12 @@ export async function sendCompanionMessage({
   signal?: AbortSignal;
 }): Promise<CompanionReplyResult> {
   const connectionStatus = getAIConnectionStatus(snapshot.settings);
-
-  if (!connectionStatus.configured) {
-    return {
-      ok: false,
-      reason: 'not_configured',
-      connectionStatus,
-    };
-  }
+  const backendUrl = getConfiguredBackendUrl();
 
   const scopedContext = buildScopedCompanionContext(prompt, snapshot, activeRoute);
   const systemPrompt = buildRitSystemPrompt({ scopedContext, languagePreference });
 
-  if (connectionStatus.provider === 'backend') {
-    const backendUrl = getConfiguredBackendUrl()!;
+  if (backendUrl) {
     try {
       const response = await fetch(backendUrl, {
         method: 'POST',
@@ -438,72 +567,77 @@ export async function sendCompanionMessage({
     }
   }
 
-  // Gemini API provider using existing settings.geminiApiKey
-  const apiKey = snapshot.settings.geminiApiKey!.trim();
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
-    apiKey
-  )}`;
+  // Gemini API provider using existing settings.geminiApiKey if provided
+  const apiKey = snapshot.settings?.geminiApiKey?.trim();
+  if (apiKey) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+      apiKey
+    )}`;
 
-  const contents = [
-    ...history
-      .filter((m) => m.status !== 'not_configured' && m.status !== 'error')
-      .slice(-8)
-      .map((m) => ({
-        role: m.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: m.content }],
-      })),
-    {
-      role: 'user',
-      parts: [{ text: prompt }],
-    },
-  ];
+    const contents = [
+      ...history
+        .filter((m) => m.status !== 'not_configured' && m.status !== 'error')
+        .slice(-8)
+        .map((m) => ({
+          role: m.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: m.content }],
+        })),
+      {
+        role: 'user',
+        parts: [{ text: prompt }],
+      },
+    ];
 
-  try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      signal,
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents,
-      }),
-    });
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal,
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents,
+        }),
+      });
 
-    if (!response.ok) {
-      return {
-        ok: false,
-        reason: 'error',
-        connectionStatus,
-        errorMessage: `Gemini API returned HTTP ${response.status}. Please check your API key in Settings.`,
-      };
+      if (!response.ok) {
+        const localFallback = generateLocalCompanionReply({
+          prompt,
+          snapshot,
+          languagePreference,
+        });
+        return {
+          ok: true,
+          provider: 'local',
+          content: `${localFallback}\n\n(Gemini API returned HTTP ${response.status}, so I answered using local Life OS intelligence.)`,
+        };
+      }
+
+      const json = await response.json();
+      const replyText = json?.candidates?.[0]?.content?.parts
+        ?.map((p: { text?: string }) => p.text || '')
+        .join('')
+        .trim();
+
+      if (replyText) {
+        return {
+          ok: true,
+          provider: 'gemini',
+          content: replyText,
+        };
+      }
+    } catch {
+      // Fall back cleanly to local Life OS intelligence rather than failing offline users
     }
-
-    const json = await response.json();
-    const replyText = json?.candidates?.[0]?.content?.parts
-      ?.map((p: { text?: string }) => p.text || '')
-      .join('')
-      .trim();
-
-    if (!replyText) {
-      return {
-        ok: false,
-        reason: 'error',
-        connectionStatus,
-        errorMessage: 'No response text was returned by the AI provider.',
-      };
-    }
-
-    return {
-      ok: true,
-      provider: 'gemini',
-      content: replyText,
-    };
-  } catch (err) {
-    return {
-      ok: false,
-      reason: 'error',
-      connectionStatus,
-      errorMessage: err instanceof Error ? err.message : 'Unable to reach Gemini API.',
-    };
   }
+
+  // Built-in local Life OS intelligence (works cleanly with zero API key needed)
+  return {
+    ok: true,
+    provider: 'local',
+    content: generateLocalCompanionReply({
+      prompt,
+      snapshot,
+      languagePreference,
+    }),
+  };
 }

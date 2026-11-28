@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import {
-  AlertCircle,
   ArrowUp,
   Check,
   Maximize2,
@@ -21,7 +20,6 @@ import useStore from '../store/useStore';
 import {
   getAIConnectionStatus,
   RIT_NAME,
-  RIT_NOT_CONFIGURED_MESSAGE,
   RIT_ORB_TOOLTIP,
   RIT_SUBTITLE,
   RIT_SUGGESTED_PROMPTS,
@@ -30,6 +28,7 @@ import {
   type CompanionMessage,
 } from '../lib/aiCompanion';
 import {
+  canRecordMicrophoneAudio,
   createSpeechRecognizer,
   detectConversationLanguage,
   isSpeechRecognitionSupported,
@@ -41,6 +40,7 @@ import {
   speakRitText,
   stopRitSpeaking,
   summarizeSpeechCapabilities,
+  transcribeAudioWithGemini,
   type SpeechRecognitionInstance,
 } from '../lib/ritVoice';
 import type {
@@ -63,7 +63,6 @@ export default function FloatingAICompanion() {
   const location = useLocation();
   const settings = useStore((s) => s.settings);
   const updateSettings = useStore((s) => s.updateSettings);
-  const setActiveView = useStore((s) => s.setActiveView);
 
   const initialStoredRit = useMemo(() => loadStoredRitSettings(), []);
   const ritSettings: RitCompanionSettings = useMemo(() => {
@@ -93,11 +92,13 @@ export default function FloatingAICompanion() {
   const [inputValue, setInputValue] = useState('');
   const [messages, setMessages] = useState<CompanionMessage[]>([]);
   const [isResponding, setIsResponding] = useState(false);
-  const [unconfiguredNotice, setUnconfiguredNotice] = useState<string | null>(null);
   const [sessionLanguage, setSessionLanguage] = useState<'en' | 'hi' | null>(null);
 
   const [isListening, setIsListening] = useState(false);
+  const [isRecordingAudio, setIsRecordingAudio] = useState(false);
   const [micStatusMessage, setMicStatusMessage] = useState<string | null>(null);
+  const [geminiKeyDraft, setGeminiKeyDraft] = useState(settings?.geminiApiKey || '');
+  const [geminiSavedToast, setGeminiSavedToast] = useState(false);
   const [speechCaps, setSpeechCaps] = useState(() => summarizeSpeechCapabilities());
 
   const orbRef = useRef<HTMLButtonElement>(null);
@@ -106,6 +107,9 @@ export default function FloatingAICompanion() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const recognizerRef = useRef<SpeechRecognitionInstance | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const isRecordingAudioRef = useRef(false);
   const prevStageRef = useRef<RitStage>('closed');
   const justSubmittedAtRef = useRef(0);
   const autoSendVoiceRef = useRef(ritSettings.autoSendVoice);
@@ -147,6 +151,38 @@ export default function FloatingAICompanion() {
     setSelectedOnboardingVoice(ritSettings.voiceGender);
   }, [ritSettings.voiceGender]);
 
+  useEffect(() => {
+    setGeminiKeyDraft(settings?.geminiApiKey || '');
+  }, [settings?.geminiApiKey]);
+
+  useEffect(() => {
+    isRecordingAudioRef.current = isRecordingAudio;
+  }, [isRecordingAudio]);
+
+  useEffect(() => {
+    if (!micStatusMessage) return;
+    const timer = window.setTimeout(() => {
+      setMicStatusMessage(null);
+    }, 6000);
+    return () => window.clearTimeout(timer);
+  }, [micStatusMessage]);
+
+  const stopMediaRecorder = useCallback(() => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        // ignore
+      }
+    }
+    mediaRecorderRef.current = null;
+    if (mediaStreamRef.current) {
+      mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+    }
+    setIsRecordingAudio(false);
+  }, []);
+
   const persistRitSettings = useCallback(
     async (partial: Partial<RitCompanionSettings>) => {
       const merged: RitCompanionSettings = {
@@ -172,7 +208,8 @@ export default function FloatingAICompanion() {
       recognizerRef.current = null;
       setIsListening(false);
     }
-  }, []);
+    stopMediaRecorder();
+  }, [stopMediaRecorder]);
 
   const handleCloseToOrb = useCallback(() => {
     stopAllAudio();
@@ -229,7 +266,7 @@ export default function FloatingAICompanion() {
   useEffect(() => {
     if (stage !== 'chat') return;
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, isResponding, unconfiguredNotice, stage]);
+  }, [messages, isResponding, stage]);
 
   useEffect(() => {
     const el = chatInputRef.current;
@@ -336,13 +373,7 @@ export default function FloatingAICompanion() {
     setIsResponding(false);
     setMessages([]);
     setSessionLanguage(null);
-    setUnconfiguredNotice(null);
     chatInputRef.current?.focus();
-  };
-
-  const handleOpenAppSettings = () => {
-    handleCloseToOrb();
-    setActiveView('settings');
   };
 
   const handleToggleAutoSpeak = async () => {
@@ -395,7 +426,6 @@ export default function FloatingAICompanion() {
         chatInputRef.current.value = '';
         chatInputRef.current.style.height = 'auto';
       }
-      setUnconfiguredNotice(null);
 
       const storeState = useStore.getState();
       const snapshot = {
@@ -412,18 +442,24 @@ export default function FloatingAICompanion() {
         workoutSessions: storeState.workoutSessions,
         fitnessGoals: storeState.fitnessGoals,
         obsidianNotes: storeState.obsidianNotes,
+        financeTransactions: storeState.financeTransactions,
+        financeBudgets: storeState.financeBudgets,
+        timetableSlots: storeState.timetableSlots,
+        lifestyleItems: storeState.lifestyleItems,
+        ritMemories: storeState.ritMemories,
         settings: {
           userName: storeState.settings?.userName || '',
           geminiApiKey: storeState.settings?.geminiApiKey,
           defaultFocusDuration: storeState.settings?.defaultFocusDuration,
+          dayStartHour: storeState.settings?.dayStartHour,
+          workStartHour: storeState.settings?.workStartHour,
+          workEndHour: storeState.settings?.workEndHour,
+          currencySymbol: storeState.settings?.currencySymbol,
+          isDemoMode: storeState.settings?.isDemoMode,
+          memoryEnabled: storeState.settings?.memoryEnabled,
           ritCompanion: ritSettings,
         },
       };
-
-      if (!connectionStatus.configured) {
-        setUnconfiguredNotice(RIT_NOT_CONFIGURED_MESSAGE);
-        return;
-      }
 
       abortRef.current?.abort();
       const controller = new AbortController();
@@ -464,11 +500,6 @@ export default function FloatingAICompanion() {
         return;
       }
 
-      if (result.reason === 'not_configured') {
-        setUnconfiguredNotice(RIT_NOT_CONFIGURED_MESSAGE);
-        return;
-      }
-
       setMessages((prev) => [
         ...prev,
         {
@@ -483,7 +514,6 @@ export default function FloatingAICompanion() {
       ]);
     },
     [
-      connectionStatus.configured,
       isListening,
       isResponding,
       location.pathname,
@@ -498,8 +528,75 @@ export default function FloatingAICompanion() {
     submitPromptRef.current = submitPrompt;
   }, [submitPrompt]);
 
+  const startMediaFallbackRecording = async () => {
+    const apiKey = settings?.geminiApiKey?.trim();
+    if (!apiKey || !canRecordMicrophoneAudio()) return false;
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      const chunks: Blob[] = [];
+      const recorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (evt) => {
+        if (evt.data && evt.data.size > 0) chunks.push(evt.data);
+      };
+
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        mediaStreamRef.current = null;
+        mediaRecorderRef.current = null;
+        setIsListening(false);
+        setIsRecordingAudio(false);
+
+        if (chunks.length === 0) return;
+        const audioBlob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+        setMicStatusMessage('Transcribing voice clip…');
+        try {
+          const transcript = await transcribeAudioWithGemini({
+            blob: audioBlob,
+            apiKey,
+            language: ritSettings.language,
+          });
+          setMicStatusMessage(null);
+          setInputValue(transcript);
+          if (autoSendVoiceRef.current) {
+            void submitPromptRef.current(transcript);
+          }
+        } catch (err) {
+          setMicStatusMessage(
+            err instanceof Error
+              ? err.message
+              : 'Could not transcribe voice recording. You can type anytime.'
+          );
+        }
+      };
+
+      recorder.start();
+      isRecordingAudioRef.current = true;
+      setIsRecordingAudio(true);
+      setIsListening(true);
+      setMicStatusMessage(null);
+      return true;
+    } catch {
+      stopMediaRecorder();
+      return false;
+    }
+  };
+
   const handleToggleMic = () => {
     setMicStatusMessage(null);
+
+    if (isRecordingAudio && mediaRecorderRef.current) {
+      try {
+        mediaRecorderRef.current.stop();
+      } catch {
+        stopMediaRecorder();
+        setIsListening(false);
+      }
+      return;
+    }
 
     if (isListening && recognizerRef.current) {
       try {
@@ -512,9 +609,13 @@ export default function FloatingAICompanion() {
     }
 
     if (!isSpeechRecognitionSupported()) {
-      setMicStatusMessage(
-        'Voice input is not supported in this browser. You can still type to Rit.'
-      );
+      if (settings?.geminiApiKey?.trim() && canRecordMicrophoneAudio()) {
+        void startMediaFallbackRecording();
+      } else {
+        setMicStatusMessage(
+          'Live speech recognition is unavailable in this browser. Type anytime, or add a Gemini key in Settings.'
+        );
+      }
       return;
     }
 
@@ -533,17 +634,26 @@ export default function FloatingAICompanion() {
           void submitPromptRef.current(transcript);
         }
       },
-      onError: (msg) => {
-        setMicStatusMessage(msg);
-        setIsListening(false);
-      },
-      onEnd: () => {
+      onError: (msg, errorCode) => {
         setIsListening(false);
         recognizerRef.current = null;
-        if (stage === 'search') {
-          searchInputRef.current?.focus();
-        } else if (stage === 'chat') {
-          chatInputRef.current?.focus();
+        if (errorCode === 'network' && settings?.geminiApiKey?.trim() && canRecordMicrophoneAudio()) {
+          void startMediaFallbackRecording().then((started) => {
+            if (!started) setMicStatusMessage(msg);
+          });
+          return;
+        }
+        setMicStatusMessage(msg);
+      },
+      onEnd: () => {
+        if (!isRecordingAudioRef.current) {
+          setIsListening(false);
+          recognizerRef.current = null;
+          if (stage === 'search') {
+            searchInputRef.current?.focus();
+          } else if (stage === 'chat') {
+            chatInputRef.current?.focus();
+          }
         }
       },
     });
@@ -693,6 +803,33 @@ export default function FloatingAICompanion() {
         </button>
       </div>
 
+      <div className="rit-settings-key-block">
+        <label className="rit-settings-label" htmlFor="rit-inline-gemini-key">
+          Gemini API Key (Optional cloud boost)
+        </label>
+        <div className="rit-settings-key-row">
+          <input
+            id="rit-inline-gemini-key"
+            type="password"
+            className="rit-settings-key-input"
+            value={geminiKeyDraft}
+            onChange={(e) => setGeminiKeyDraft(e.target.value)}
+            placeholder="Paste key or leave blank for Local AI"
+          />
+          <button
+            type="button"
+            className="rit-seg-preview"
+            onClick={async () => {
+              await updateSettings({ geminiApiKey: geminiKeyDraft.trim() || undefined });
+              setGeminiSavedToast(true);
+              window.setTimeout(() => setGeminiSavedToast(false), 2000);
+            }}
+          >
+            {geminiSavedToast ? 'Saved' : 'Save'}
+          </button>
+        </div>
+      </div>
+
       {(voiceFeedback || (!speechCaps.hasHindiVoice && speechCaps.ttsSupported)) && (
         <p className="rit-settings-hint">
           {voiceFeedback ||
@@ -825,7 +962,7 @@ export default function FloatingAICompanion() {
                   <h2 className="ai-companion-title">{RIT_NAME}</h2>
                   <span
                     className={`ai-companion-status-dot ${
-                      connectionStatus.configured ? 'is-ready' : 'is-unconfigured'
+                      connectionStatus.provider !== 'none' ? 'is-ready' : 'is-local'
                     }`}
                     title={connectionStatus.label}
                     aria-label={connectionStatus.label}
@@ -908,21 +1045,6 @@ export default function FloatingAICompanion() {
 
           {firstTimeVoiceNode}
           {settingsPopoverNode}
-
-          {!connectionStatus.configured && (
-            <div className="ai-companion-config-strip" role="status">
-              <AlertCircle size={13} className="ai-companion-config-icon" />
-              <span>AI connection not configured yet</span>
-              <button
-                type="button"
-                onClick={handleOpenAppSettings}
-                className="ai-companion-config-link"
-              >
-                <Settings size={11} />
-                Settings
-              </button>
-            </div>
-          )}
 
           <div className="ai-companion-messages" aria-live="polite">
             {messages.length === 0 ? (
@@ -1022,28 +1144,6 @@ export default function FloatingAICompanion() {
                   </div>
                 )}
 
-                {unconfiguredNotice && (
-                  <div className="ai-companion-unconfigured-card" role="status">
-                    <div className="ai-companion-unconfigured-title">
-                      <AlertCircle size={14} />
-                      <span>AI connection needed</span>
-                    </div>
-                    <p className="ai-companion-unconfigured-body">{unconfiguredNotice}</p>
-                    <p className="ai-companion-unconfigured-meta">
-                      Add your Gemini API key in <strong>Settings</strong> or set{' '}
-                      <code>VITE_AI_COMPANION_URL</code> to enable live AI replies.
-                    </p>
-                    <button
-                      type="button"
-                      className="ai-companion-unconfigured-btn"
-                      onClick={handleOpenAppSettings}
-                    >
-                      <Settings size={12} />
-                      Open Settings
-                    </button>
-                  </div>
-                )}
-
                 <div ref={messagesEndRef} />
               </div>
             )}
@@ -1063,21 +1163,36 @@ export default function FloatingAICompanion() {
                   </span>
                 )}
                 <span>
-                  {isListening
+                  {isRecordingAudio
+                    ? 'Recording audio… tap Stop to transcribe'
+                    : isListening
                     ? 'Listening… (English, Hindi, Hinglish)'
                     : micStatusMessage}
                 </span>
               </div>
-              {isListening && (
+              {isListening ? (
                 <button
                   type="button"
                   className="rit-mic-cancel"
                   onClick={() => {
-                    recognizerRef.current?.abort();
+                    if (isRecordingAudio) {
+                      stopMediaRecorder();
+                    } else {
+                      recognizerRef.current?.abort();
+                    }
                     setIsListening(false);
                   }}
                 >
                   Stop
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="rit-mini-icon-btn"
+                  onClick={() => setMicStatusMessage(null)}
+                  aria-label="Dismiss voice notice"
+                >
+                  <X size={12} />
                 </button>
               )}
             </div>
@@ -1091,6 +1206,7 @@ export default function FloatingAICompanion() {
               value={inputValue}
               onChange={(e) => {
                 const nextVal = e.target.value;
+                setMicStatusMessage(null);
                 if (nextVal === '\n' && Date.now() - justSubmittedAtRef.current < 150) {
                   setInputValue('');
                   return;
@@ -1156,20 +1272,35 @@ export default function FloatingAICompanion() {
                 </span>
               )}
               <span>
-                {isListening
+                {isRecordingAudio
+                  ? 'Recording voice… tap Stop to transcribe'
+                  : isListening
                   ? 'Listening... speak in English, Hindi, or Hinglish'
                   : micStatusMessage}
               </span>
-              {isListening && (
+              {isListening ? (
                 <button
                   type="button"
                   className="rit-mic-cancel"
                   onClick={() => {
-                    recognizerRef.current?.abort();
+                    if (isRecordingAudio) {
+                      stopMediaRecorder();
+                    } else {
+                      recognizerRef.current?.abort();
+                    }
                     setIsListening(false);
                   }}
                 >
                   Stop
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="rit-mini-icon-btn"
+                  onClick={() => setMicStatusMessage(null)}
+                  aria-label="Dismiss voice notice"
+                >
+                  <X size={12} />
                 </button>
               )}
             </div>
@@ -1194,7 +1325,10 @@ export default function FloatingAICompanion() {
               type="text"
               className="rit-search-input"
               value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
+              onChange={(e) => {
+                setMicStatusMessage(null);
+                setInputValue(e.target.value);
+              }}
               placeholder="Ask Rit anything..."
               aria-label="Ask Rit anything"
               disabled={isResponding}
