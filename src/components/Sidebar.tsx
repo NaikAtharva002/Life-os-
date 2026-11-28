@@ -1,27 +1,27 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
-  Sun,
-  Target,
+  LayoutDashboard,
+  Compass,
   CheckSquare,
+  Target,
   Repeat,
-  DollarSign,
-  Dumbbell,
+  Calendar,
+  FileText,
+  Sparkles,
+  BarChart3,
+  BrainCircuit,
   GraduationCap,
   Briefcase,
-  BarChart3,
-  FileText,
-  Moon,
-  History,
+  Dumbbell,
+  DollarSign,
   Settings,
   ChevronLeft,
   ChevronRight,
-  ChevronDown,
-  Compass,
   X,
   HelpCircle,
-  Palette,
+  Moon,
+  Sun,
   Monitor,
-  Orbit,
   type LucideIcon,
 } from 'lucide-react';
 import useStore from '../store/useStore';
@@ -41,6 +41,13 @@ interface NavItem {
   icon: LucideIcon;
   badge?: number;
   warning?: boolean;
+  aliases?: string[];
+}
+
+interface NavDomainGroup {
+  id: string;
+  label: string;
+  items: NavItem[];
 }
 
 export default function Sidebar({
@@ -58,20 +65,17 @@ export default function Sidebar({
   const settings = useStore((s) => s.settings);
   const setTheme = useStore((s) => s.setTheme);
 
-  const [hubExpanded, setHubExpanded] = useState(true);
-  const [cadenceExpanded, setCadenceExpanded] = useState(true);
-
-  const todayStr = todayLocal();
+  const todayStr = todayLocal(settings.dayStartHour);
   const overdueCount = useMemo(
     () =>
       tasks.filter(
-        (t) => !t.isCompleted && (t.isOverdue || (t.dueDate && t.dueDate < todayStr))
+        (t) => !t.isCompleted && !t.isArchived && (t.isOverdue || (t.dueDate && t.dueDate < todayStr))
       ).length,
     [tasks, todayStr]
   );
 
   const todayTasksCount = useMemo(
-    () => tasks.filter((t) => !t.isCompleted && t.dueDate === todayStr).length,
+    () => tasks.filter((t) => !t.isCompleted && !t.isArchived && t.dueDate === todayStr).length,
     [tasks, todayStr]
   );
 
@@ -90,27 +94,72 @@ export default function Sidebar({
     [academicSubjects]
   );
 
-  const primaryLoop: NavItem[] = [
-    { id: 'dashboard', label: 'Today', icon: Sun, badge: todayTasksCount > 0 ? todayTasksCount : undefined },
-    { id: 'tasks', label: 'Tasks', icon: CheckSquare, badge: overdueCount > 0 ? overdueCount : undefined, warning: overdueCount > 0 },
-    { id: 'goals', label: 'Goals', icon: Target, badge: criticalGoalsCount > 0 ? criticalGoalsCount : undefined },
-    { id: 'habits', label: 'Habits', icon: Repeat },
-  ];
-
-  const studentHub: NavItem[] = [
-    { id: 'academics', label: 'Academics', icon: GraduationCap, warning: attendanceWarning },
-    { id: 'finance', label: 'Finance', icon: DollarSign },
-    { id: 'fitness', label: 'Fitness', icon: Dumbbell },
-    { id: 'career', label: 'Career', icon: Briefcase },
-    { id: 'obsidian', label: 'Notes', icon: FileText },
-  ];
-
-  const cadenceItems: NavItem[] = [
-    { id: 'universe', label: 'Knowledge Universe', icon: Orbit },
-    { id: 'focus', label: 'Deep Focus', icon: Compass },
-    { id: 'review', label: 'Evening Review', icon: Moon },
-    { id: 'history', label: 'Review Archive', icon: History },
-    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+  const domainGroups: NavDomainGroup[] = [
+    {
+      id: 'command',
+      label: 'Command Center',
+      items: [
+        {
+          id: 'dashboard',
+          label: 'Command Center',
+          icon: LayoutDashboard,
+          badge: todayTasksCount > 0 ? todayTasksCount : undefined,
+        },
+        {
+          id: 'cadence',
+          label: 'Focus & Review',
+          icon: Compass,
+          aliases: ['focus', 'review', 'history'],
+        },
+      ],
+    },
+    {
+      id: 'life',
+      label: 'Life Management',
+      items: [
+        {
+          id: 'tasks',
+          label: 'Tasks & Projects',
+          icon: CheckSquare,
+          badge: overdueCount > 0 ? overdueCount : undefined,
+          warning: overdueCount > 0,
+        },
+        {
+          id: 'goals',
+          label: 'Goals & Milestones',
+          icon: Target,
+          badge: criticalGoalsCount > 0 ? criticalGoalsCount : undefined,
+        },
+        { id: 'habits', label: 'Habits & Routines', icon: Repeat },
+        { id: 'calendar', label: 'Calendar & Schedule', icon: Calendar },
+        { id: 'obsidian', label: 'Notes & Knowledge', icon: FileText, aliases: ['universe'] },
+      ],
+    },
+    {
+      id: 'intelligence',
+      label: 'Intelligence Center',
+      items: [
+        { id: 'assistant', label: 'AI Assistant & RAG', icon: Sparkles },
+        { id: 'analytics', label: 'Personal Analytics', icon: BarChart3 },
+        { id: 'insights', label: 'Causal & Predictive', icon: BrainCircuit },
+      ],
+    },
+    {
+      id: 'development',
+      label: 'Personal Development',
+      items: [
+        {
+          id: 'academics',
+          label: 'Learning Management',
+          icon: GraduationCap,
+          warning: attendanceWarning,
+          aliases: ['learning'],
+        },
+        { id: 'career', label: 'Skills & Career', icon: Briefcase },
+        { id: 'fitness', label: 'Fitness & Wellness', icon: Dumbbell },
+        { id: 'finance', label: 'Personal Finance', icon: DollarSign },
+      ],
+    },
   ];
 
   const handleNavigate = (viewId: string) => {
@@ -120,7 +169,7 @@ export default function Sidebar({
 
   const renderNavItem = (item: NavItem) => {
     const Icon = item.icon;
-    const isActive = activeView === item.id;
+    const isActive = activeView === item.id || Boolean(item.aliases?.includes(activeView));
 
     return (
       <button
@@ -161,7 +210,7 @@ export default function Sidebar({
                   background: 'var(--status-danger)',
                   flexShrink: 0,
                 }}
-                title="Attention needed (<75% attendance)"
+                title="Attention needed"
               />
             )}
           </>
@@ -208,7 +257,7 @@ export default function Sidebar({
                   LIFE OS
                 </span>
                 <span className="badge badge-brick font-tabular" style={{ fontSize: '9.5px', padding: '1px 5px' }}>
-                  3.0
+                  OS
                 </span>
               </div>
             )}
@@ -237,71 +286,21 @@ export default function Sidebar({
           </div>
         </div>
 
-        {/* Navigation Links */}
+        {/* Flat 5-Domain Navigation */}
         <nav className="sidebar-nav">
-          {!collapsed && <div className="sidebar-section-label">Daily Loop</div>}
-          {primaryLoop.map(renderNavItem)}
-
-          {!collapsed ? (
-            <button
-              type="button"
-              onClick={() => setHubExpanded((p) => !p)}
-              className="sidebar-section-label"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                width: '100%',
-              }}
-            >
-              <span>Student Hub</span>
-              <ChevronDown
-                size={12}
-                style={{
-                  transform: hubExpanded ? 'rotate(0deg)' : 'rotate(-90deg)',
-                  transition: 'transform 160ms ease',
-                }}
-              />
-            </button>
-          ) : (
-            <div style={{ height: '8px' }} />
-          )}
-          {(collapsed || hubExpanded) && studentHub.map(renderNavItem)}
-
-          {!collapsed ? (
-            <button
-              type="button"
-              onClick={() => setCadenceExpanded((p) => !p)}
-              className="sidebar-section-label"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                background: 'transparent',
-                border: 'none',
-                cursor: 'pointer',
-                width: '100%',
-              }}
-            >
-              <span>Cadence</span>
-              <ChevronDown
-                size={12}
-                style={{
-                  transform: cadenceExpanded ? 'rotate(0deg)' : 'rotate(-90deg)',
-                  transition: 'transform 160ms ease',
-                }}
-              />
-            </button>
-          ) : (
-            <div style={{ height: '8px' }} />
-          )}
-          {(collapsed || cadenceExpanded) && cadenceItems.map(renderNavItem)}
+          {domainGroups.map((group, idx) => (
+            <React.Fragment key={group.id}>
+              {!collapsed ? (
+                <div className="sidebar-section-label">{group.label}</div>
+              ) : (
+                idx > 0 && <div style={{ height: '8px' }} />
+              )}
+              {group.items.map(renderNavItem)}
+            </React.Fragment>
+          ))}
         </nav>
 
-        {/* Sidebar Footer */}
+        {/* System Management Footer */}
         <div className="sidebar-footer">
           {collapsed && (
             <button
@@ -314,6 +313,34 @@ export default function Sidebar({
               <ChevronRight size={16} />
             </button>
           )}
+
+          {!collapsed && (
+            <div className="sidebar-section-label" style={{ padding: '0 4px 2px' }}>
+              System Management
+            </div>
+          )}
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              {renderNavItem({
+                id: 'settings',
+                label: 'Settings',
+                icon: Settings,
+                aliases: ['system', 'design-system'],
+              })}
+            </div>
+            {!collapsed && onOpenShortcutsHelp && (
+              <button
+                type="button"
+                onClick={onOpenShortcutsHelp}
+                className="btn btn-ghost btn-icon"
+                title="Keyboard shortcuts (?)"
+                aria-label="Keyboard shortcuts"
+              >
+                <HelpCircle size={14} />
+              </button>
+            )}
+          </div>
 
           {!collapsed && (
             <div
@@ -374,41 +401,13 @@ export default function Sidebar({
             </div>
           )}
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            {renderNavItem({ id: 'settings', label: 'Settings', icon: Settings })}
-            {!collapsed && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                <button
-                  type="button"
-                  onClick={() => handleNavigate('design-system')}
-                  className={`sidebar-nav-item ${activeView === 'design-system' ? 'active' : ''}`}
-                  style={{ flex: 1, fontSize: '12px', color: 'var(--text-muted)' }}
-                >
-                  <Palette size={14} />
-                  <span>Design System</span>
-                </button>
-                {onOpenShortcutsHelp && (
-                  <button
-                    type="button"
-                    onClick={onOpenShortcutsHelp}
-                    className="btn btn-ghost btn-icon"
-                    title="Keyboard shortcuts (?)"
-                    aria-label="Keyboard shortcuts"
-                  >
-                    <HelpCircle size={14} />
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
           {!collapsed && (
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: '6px',
-                padding: '4px 8px',
+                padding: '2px 6px',
                 fontSize: '11px',
                 color: 'var(--text-muted)',
               }}

@@ -219,7 +219,6 @@ interface StoreState {
   updateSettings: (updates: Partial<AppSettings>) => Promise<void>;
   updateReminderSettings: (updates: Partial<ReminderSettings>) => Promise<void>;
   setTheme: (theme: 'dark' | 'light') => Promise<void>;
-  setActiveView: (view: string) => void;
   initializeFromDB: () => Promise<void>;
   initError: string | null;
   setInitError: (err: string | null) => void;
@@ -232,7 +231,14 @@ interface StoreState {
   // 13. Navigation & Command Center 2.0
   pinnedViews: string[];
   recentViews: string[];
+  viewTabs: Record<string, string>;
   togglePinView: (viewId: string) => void;
+  setActiveView: (view: string, tab?: string) => void;
+  setViewTab: (viewId: string, tab: string) => void;
+  markNotificationRead: (notificationId: string) => Promise<void>;
+  markAllNotificationsRead: (notificationIds: string[]) => Promise<void>;
+  dismissNotification: (notificationId: string) => Promise<void>;
+  resetNotificationState: () => Promise<void>;
 
   // 14. Onboarding & Contextual Guidance 2.0
   isOnboardingOpen: boolean;
@@ -2814,13 +2820,45 @@ export const useStore = create<StoreState>((set, get) => ({
     await LifeOSRepository.saveSettings(newSettings);
   },
 
-  setActiveView: (view) => {
+  setActiveView: (view, tab) => {
     const currentRecent = get().recentViews || [];
     const updatedRecent = [view, ...currentRecent.filter((v) => v !== view)].slice(0, 6);
     try {
       localStorage.setItem('lifeos_recent_views', JSON.stringify(updatedRecent));
     } catch {}
-    set({ activeView: view, recentViews: updatedRecent });
+    set((state) => ({
+      activeView: view,
+      recentViews: updatedRecent,
+      viewTabs: tab ? { ...state.viewTabs, [view]: tab } : state.viewTabs,
+    }));
+  },
+
+  viewTabs: {},
+  setViewTab: (viewId, tab) => {
+    set((state) => ({
+      viewTabs: { ...state.viewTabs, [viewId]: tab },
+    }));
+  },
+
+  markNotificationRead: async (notificationId) => {
+    const current = get().settings.readNotificationIds || [];
+    if (current.includes(notificationId)) return;
+    await get().updateSettings({ readNotificationIds: [...current, notificationId] });
+  },
+
+  markAllNotificationsRead: async (notificationIds) => {
+    const merged = Array.from(new Set([...(get().settings.readNotificationIds || []), ...notificationIds]));
+    await get().updateSettings({ readNotificationIds: merged });
+  },
+
+  dismissNotification: async (notificationId) => {
+    const current = get().settings.dismissedNotificationIds || [];
+    if (current.includes(notificationId)) return;
+    await get().updateSettings({ dismissedNotificationIds: [...current, notificationId] });
+  },
+
+  resetNotificationState: async () => {
+    await get().updateSettings({ readNotificationIds: [], dismissedNotificationIds: [] });
   },
 
   togglePinView: (viewId) => {

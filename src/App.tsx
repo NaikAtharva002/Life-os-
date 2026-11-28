@@ -12,6 +12,7 @@ import OnboardingModal from './components/OnboardingModal';
 import DatabaseRecoveryScreen from './components/DatabaseRecoveryScreen';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import ThemeToggle from './components/ThemeToggle';
+import NotificationCenterPopover from './components/NotificationCenterPopover';
 import TaskModal from './components/TaskModal';
 import GoalModal from './components/GoalModal';
 import HabitModal from './components/HabitModal';
@@ -31,14 +32,14 @@ import SettingsPage from './pages/SettingsPage';
 const FinancePage = React.lazy(() => import('./pages/FinancePage'));
 const FitnessPage = React.lazy(() => import('./pages/FitnessPage'));
 const CareerPage = React.lazy(() => import('./pages/CareerPage'));
-const ObsidianPage = React.lazy(() => import('./pages/ObsidianPage'));
-const EveningReviewPage = React.lazy(() => import('./pages/EveningReviewPage'));
-const ReviewHistoryPage = React.lazy(() => import('./pages/ReviewHistoryPage'));
-const FocusModePage = React.lazy(() => import('./pages/FocusModePage'));
+const KnowledgePage = React.lazy(() => import('./pages/KnowledgePage'));
 const AnalyticsPage = React.lazy(() => import('./pages/AnalyticsPage'));
 const KnowledgeUniversePage = React.lazy(() => import('./pages/KnowledgeUniversePage'));
 const AssistantPage = React.lazy(() => import('./pages/AssistantPage'));
 const DesignSystemPage = React.lazy(() => import('./pages/DesignSystemPage'));
+const CadencePage = React.lazy(() => import('./pages/CadencePage'));
+const CalendarPage = React.lazy(() => import('./pages/CalendarPage'));
+const InsightsPage = React.lazy(() => import('./pages/InsightsPage'));
 
 function PageSkeletonFallback() {
   return (
@@ -234,7 +235,9 @@ export default function App() {
           c: 'career',
           n: 'obsidian',
           u: 'universe',
-          r: 'review',
+          k: 'calendar',
+          i: 'assistant',
+          r: 'cadence',
           s: 'settings',
         };
         const targetView = jumpMap[e.key.toLowerCase()];
@@ -350,6 +353,7 @@ export default function App() {
               <span className="desktop-only">Quick Add</span>
             </button>
 
+            <NotificationCenterPopover />
             <ThemeToggle />
 
             <button
@@ -374,21 +378,26 @@ export default function App() {
               <Routes>
                 <Route path="/" element={<Dashboard />} />
                 <Route path="/today" element={<Navigate to="/" replace />} />
+                <Route path="/cadence" element={<CadencePage />} />
                 <Route path="/tasks" element={<TasksPage />} />
                 <Route path="/goals" element={<GoalsPage />} />
                 <Route path="/habits" element={<HabitsPage />} />
+                <Route path="/calendar" element={<CalendarPage />} />
                 <Route path="/academics" element={<AcademicsPage />} />
+                <Route path="/learning" element={<AcademicsPage />} />
                 <Route path="/finance" element={<FinancePage />} />
                 <Route path="/fitness" element={<FitnessPage />} />
                 <Route path="/career" element={<CareerPage />} />
-                <Route path="/notes" element={<ObsidianPage />} />
-                <Route path="/focus" element={<FocusModePage />} />
-                <Route path="/review" element={<EveningReviewPage />} />
-                <Route path="/history" element={<ReviewHistoryPage />} />
+                <Route path="/notes" element={<KnowledgePage />} />
+                <Route path="/focus" element={<CadencePage initialTab="focus" />} />
+                <Route path="/review" element={<CadencePage initialTab="review" />} />
+                <Route path="/history" element={<CadencePage initialTab="history" />} />
                 <Route path="/analytics" element={<AnalyticsPage />} />
+                <Route path="/insights" element={<InsightsPage />} />
                 <Route path="/universe" element={<KnowledgeUniversePage />} />
                 <Route path="/assistant" element={<AssistantPage />} />
                 <Route path="/settings" element={<SettingsPage />} />
+                <Route path="/system" element={<Navigate to="/settings" replace />} />
                 <Route path="/design-system" element={<DesignSystemPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

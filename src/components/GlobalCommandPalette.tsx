@@ -12,7 +12,6 @@ import {
   FileText,
   Compass,
   Moon,
-  History,
   Settings,
   Plus,
   Sun,
@@ -20,6 +19,10 @@ import {
   Download,
   Palette,
   Orbit,
+  Calendar,
+  Sparkles,
+  BrainCircuit,
+  LayoutDashboard,
   X,
 } from 'lucide-react';
 import useStore from '../store/useStore';
@@ -71,8 +74,8 @@ export default function GlobalCommandPalette({
 
   if (!isOpen) return null;
 
-  const jumpTo = (viewId: string) => {
-    setActiveView(viewId);
+  const jumpTo = (viewId: string, tab?: string) => {
+    setActiveView(viewId, tab);
     onClose();
   };
 
@@ -90,22 +93,23 @@ export default function GlobalCommandPalette({
   };
 
   const navRoutes = [
-    { id: 'dashboard', label: 'Today Command Center', shortcut: 'G D', icon: Sun },
-    { id: 'tasks', label: 'Tasks & Schedule', shortcut: 'G T', icon: CheckSquare },
+    { id: 'dashboard', label: 'Command Center (Global Overview)', shortcut: 'G D', icon: LayoutDashboard },
+    { id: 'cadence', label: 'Focus & Evening Review', shortcut: 'G R', icon: Compass },
+    { id: 'tasks', label: 'Tasks & Projects', shortcut: 'G T', icon: CheckSquare },
     { id: 'goals', label: 'Goals & Milestones', shortcut: 'G G', icon: Target },
-    { id: 'habits', label: 'Habits & Streaks', shortcut: 'G H', icon: Repeat },
-    { id: 'academics', label: 'Academics & Attendance', shortcut: 'G A', icon: GraduationCap },
-    { id: 'finance', label: 'Finance & INR Cashflow', shortcut: 'G F', icon: DollarSign },
-    { id: 'fitness', label: 'Fitness & Conditioning', shortcut: 'G W', icon: Dumbbell },
-    { id: 'career', label: 'Career & Projects', shortcut: 'G C', icon: Briefcase },
-    { id: 'obsidian', label: 'Knowledge Notes', shortcut: 'G N', icon: FileText },
-    { id: 'universe', label: 'Knowledge Universe', shortcut: 'G U', icon: Orbit },
-    { id: 'focus', label: 'Deep Focus Timer', icon: Compass },
-    { id: 'review', label: 'Evening Review', shortcut: 'G R', icon: Moon },
-    { id: 'history', label: 'Review Archive', icon: History },
-    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-    { id: 'settings', label: 'Settings & Backups', shortcut: 'G S', icon: Settings },
-    { id: 'design-system', label: 'Design System Tokens', icon: Palette },
+    { id: 'habits', label: 'Habits & Routines', shortcut: 'G H', icon: Repeat },
+    { id: 'calendar', label: 'Calendar & Schedule', shortcut: 'G K', icon: Calendar },
+    { id: 'obsidian', label: 'Notes & Knowledge Vault', shortcut: 'G N', icon: FileText },
+    { id: 'universe', label: 'Knowledge Universe Graph', shortcut: 'G U', icon: Orbit },
+    { id: 'assistant', label: 'AI Assistant & RAG Search', shortcut: 'G I', icon: Sparkles },
+    { id: 'analytics', label: 'Personal Analytics', icon: BarChart3 },
+    { id: 'insights', label: 'Causal & Predictive Insights', icon: BrainCircuit },
+    { id: 'academics', label: 'Learning Management', shortcut: 'G A', icon: GraduationCap },
+    { id: 'career', label: 'Skills & Career Development', shortcut: 'G C', icon: Briefcase },
+    { id: 'fitness', label: 'Fitness & Wellness', shortcut: 'G W', icon: Dumbbell },
+    { id: 'finance', label: 'Personal Finance', shortcut: 'G F', icon: DollarSign },
+    { id: 'settings', label: 'System Management & Settings', shortcut: 'G S', icon: Settings },
+    { id: 'design-system', label: 'Design Tokens', icon: Palette },
   ];
 
   const activeTasks = tasks.filter((t) => !t.isCompleted).slice(0, 12);
@@ -131,7 +135,7 @@ export default function GlobalCommandPalette({
               autoFocus
               value={search}
               onValueChange={setSearch}
-              placeholder="Type a command, jump to a module, or search tasks, goals, notes..."
+              placeholder="Jump to any OS domain, run an action, or search records..."
               style={{ borderBottom: 'none', padding: '14px 12px' }}
             />
             <button
@@ -209,7 +213,7 @@ export default function GlobalCommandPalette({
               </Command.Item>
             </Command.Group>
 
-            <Command.Group heading="Navigation">
+            <Command.Group heading="OS Modules">
               {navRoutes.map((route) => {
                 const Icon = route.icon;
                 return (
@@ -293,7 +297,7 @@ export default function GlobalCommandPalette({
             )}
 
             {academicSubjects.length > 0 && (
-              <Command.Group heading="Subjects">
+              <Command.Group heading="Learning Subjects">
                 {academicSubjects.map((sub) => (
                   <Command.Item
                     key={sub.id}
@@ -310,7 +314,7 @@ export default function GlobalCommandPalette({
             )}
 
             {notes.length > 0 && (
-              <Command.Group heading="Notes">
+              <Command.Group heading="Knowledge Notes">
                 {notes.slice(0, 6).map((n) => (
                   <Command.Item
                     key={n.id}

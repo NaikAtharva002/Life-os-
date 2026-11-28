@@ -1,5 +1,5 @@
 import React from 'react';
-import { Sun, CheckSquare, Repeat, Target, Menu, Plus } from 'lucide-react';
+import { LayoutDashboard, CheckSquare, Calendar, Sparkles, Menu, Plus } from 'lucide-react';
 import useStore from '../store/useStore';
 import { todayLocal } from '../lib/dates';
 
@@ -15,10 +15,10 @@ export default function MobileBottomNav({ onOpenMenu, onQuickCreate }: MobileBot
 
   const todayStr = todayLocal();
   const overdueCount = tasks.filter(
-    (t) => !t.isCompleted && (t.isOverdue || (t.dueDate && t.dueDate < todayStr))
+    (t) => !t.isCompleted && !t.isArchived && (t.isOverdue || (t.dueDate && t.dueDate < todayStr))
   ).length;
 
-  const isMoreActive = !['dashboard', 'tasks', 'habits', 'goals'].includes(activeView);
+  const isMoreActive = !['dashboard', 'tasks', 'calendar', 'assistant'].includes(activeView);
 
   return (
     <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
@@ -27,13 +27,13 @@ export default function MobileBottomNav({ onOpenMenu, onQuickCreate }: MobileBot
           type="button"
           onClick={() => setActiveView('dashboard')}
           className={`mobile-bottom-nav-item ${activeView === 'dashboard' ? 'active' : ''}`}
-          aria-label="Today"
+          aria-label="Command Center"
           aria-current={activeView === 'dashboard' ? 'page' : undefined}
         >
           <div className="mobile-bottom-nav-icon-wrapper">
-            <Sun size={19} strokeWidth={activeView === 'dashboard' ? 2.2 : 1.8} />
+            <LayoutDashboard size={19} strokeWidth={activeView === 'dashboard' ? 2.2 : 1.8} />
           </div>
-          <span className="mobile-bottom-nav-label">Today</span>
+          <span className="mobile-bottom-nav-label">Command</span>
         </button>
 
         <button
@@ -66,27 +66,27 @@ export default function MobileBottomNav({ onOpenMenu, onQuickCreate }: MobileBot
 
         <button
           type="button"
-          onClick={() => setActiveView('habits')}
-          className={`mobile-bottom-nav-item ${activeView === 'habits' ? 'active' : ''}`}
-          aria-label="Habits"
-          aria-current={activeView === 'habits' ? 'page' : undefined}
+          onClick={() => setActiveView('calendar')}
+          className={`mobile-bottom-nav-item ${activeView === 'calendar' ? 'active' : ''}`}
+          aria-label="Calendar"
+          aria-current={activeView === 'calendar' ? 'page' : undefined}
         >
           <div className="mobile-bottom-nav-icon-wrapper">
-            <Repeat size={19} strokeWidth={activeView === 'habits' ? 2.2 : 1.8} />
+            <Calendar size={19} strokeWidth={activeView === 'calendar' ? 2.2 : 1.8} />
           </div>
-          <span className="mobile-bottom-nav-label">Habits</span>
+          <span className="mobile-bottom-nav-label">Calendar</span>
         </button>
 
         <button
           type="button"
           onClick={onOpenMenu}
           className={`mobile-bottom-nav-item ${isMoreActive ? 'active' : ''}`}
-          aria-label="Student Hub and More"
+          aria-label="All OS Domains"
         >
           <div className="mobile-bottom-nav-icon-wrapper">
-            {isMoreActive ? <Target size={19} strokeWidth={2.2} /> : <Menu size={19} strokeWidth={1.8} />}
+            {isMoreActive ? <Sparkles size={19} strokeWidth={2.2} /> : <Menu size={19} strokeWidth={1.8} />}
           </div>
-          <span className="mobile-bottom-nav-label">Hub</span>
+          <span className="mobile-bottom-nav-label">OS</span>
         </button>
       </div>
     </nav>

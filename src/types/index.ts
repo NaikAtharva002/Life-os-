@@ -646,6 +646,10 @@ export interface AppSettings {
   activeWorkspaceId?: string;
   workspaces?: UserWorkspace[];
   graphPreferences?: GraphPreferences;
+  integrations?: Partial<import('./os').SystemIntegrationsConfig>;
+  security?: Partial<import('./os').SystemSecurityConfig>;
+  readNotificationIds?: string[];
+  dismissedNotificationIds?: string[];
   dashboardWidgets?: {
     focusTimer?: boolean;
     todayTasks?: boolean;
@@ -762,3 +766,5 @@ export interface GraphPreferences {
   reducedMotion: boolean;
   activeMode: UniverseGraphMode;
 }
+
+export * from './os';

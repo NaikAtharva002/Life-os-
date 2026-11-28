@@ -18,6 +18,9 @@ import {
   Sliders,
   X,
   Calendar,
+  Bell,
+  Gauge,
+  BrainCircuit,
 } from 'lucide-react';
 import useStore, { isHabitScheduledOnDate } from '../store/useStore';
 import { todayLocal, formatCurrencyINR } from '../lib/dates';
@@ -25,6 +28,7 @@ import type { Task, Priority } from '../types';
 import { Checkbox, EmptyState } from '../components/ui';
 import QuickTaskBar from '../components/QuickTaskBar';
 import TaskModal from '../components/TaskModal';
+import { useOSIntelligence } from '../hooks/useOSIntelligence';
 
 export default function Dashboard() {
   const goals = useStore((s) => s.goals);
@@ -45,6 +49,9 @@ export default function Dashboard() {
   const rescheduleTask = useStore((s) => s.rescheduleTask);
   const startTaskFocusSession = useStore((s) => s.startTaskFocusSession);
   const addToast = useStore((s) => s.addToast);
+  const markNotificationRead = useStore((s) => s.markNotificationRead);
+
+  const { notifications, performance, calendarEvents } = useOSIntelligence();
 
   const [showWidgetCustomizer, setShowWidgetCustomizer] = useState(false);
   const [taskModalInit, setTaskModalInit] = useState<{
@@ -784,63 +791,170 @@ export default function Dashboard() {
             </div>
           )}
 
-          {/* Today's Class Schedule */}
+          {/* Upcoming Events & Timetable */}
           {widgets.academics !== false && (
             <div className="editorial-island">
               <div className="editorial-island-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Calendar size={15} color="var(--status-info)" />
                   <h3 className="text-heading-sub" style={{ color: 'var(--text-primary)' }}>
-                    Today’s Timetable
+                    Upcoming Events &amp; Timetable
                   </h3>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setActiveView('academics')}
+                  onClick={() => setActiveView('calendar')}
                   className="btn btn-ghost btn-sm"
                 >
-                  Timetable <ArrowRight size={12} />
+                  Calendar <ArrowRight size={12} />
                 </button>
               </div>
 
-              {todayClasses.length === 0 ? (
-                <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', margin: 0 }}>
-                  {academicSubjects.length === 0
-                    ? 'Add your semester courses and weekly timetable inside Academics.'
-                    : 'No classes scheduled for today.'}
-                </p>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {todayClasses.map((slot) => (
-                    <div
-                      key={slot.id}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        padding: '9px 12px',
-                        borderRadius: 'var(--radius-sm)',
-                        background: 'var(--bg-elevated)',
-                        border: '1px solid var(--border-subtle)',
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                          {slot.subjectName || slot.courseCode || 'Class'}
+              {(() => {
+                const upcoming = calendarEvents.filter((ev) => ev.date >= todayStr).slice(0, 5);
+                if (todayClasses.length === 0 && upcoming.length === 0) {
+                  return (
+                    <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', margin: 0 }}>
+                      {academicSubjects.length === 0
+                        ? 'Add tasks with due dates, courses, or exam schedules to populate your timeline.'
+                        : 'No upcoming events scheduled.'}
+                    </p>
+                  );
+                }
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                    {upcoming.map((ev) => (
+                      <button
+                        key={ev.id}
+                        type="button"
+                        onClick={() => setActiveView(ev.targetView)}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '9px 12px',
+                          borderRadius: 'var(--radius-sm)',
+                          background: 'var(--bg-elevated)',
+                          border: '1px solid var(--border-subtle)',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {ev.title}
+                          </div>
+                          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                            {ev.kind.toUpperCase()} {ev.locationOrMeta ? `· ${ev.locationOrMeta}` : ''}
+                          </div>
                         </div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                          Room {slot.room || 'TBA'}
-                        </div>
-                      </div>
-                      <span className="badge badge-silver font-tabular">
-                        {slot.startTime} – {slot.endTime}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              )}
+                        <span className="badge badge-silver font-tabular" style={{ flexShrink: 0 }}>
+                          {ev.date === todayStr ? (ev.startTime || 'Today') : ev.date}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                );
+              })()}
             </div>
           )}
+
+          {/* System Notifications & Personal Performance Overview */}
+          <div className="editorial-island">
+            <div className="editorial-island-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Bell size={15} color="var(--accent-secondary)" />
+                <h3 className="text-heading-sub" style={{ color: 'var(--text-primary)' }}>
+                  System Notifications
+                </h3>
+              </div>
+              <span className="badge badge-silver font-tabular">{notifications.length}</span>
+            </div>
+            {notifications.length === 0 ? (
+              <p style={{ fontSize: '12.5px', color: 'var(--text-muted)', margin: 0 }}>
+                All Life OS domains are healthy.
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {notifications.slice(0, 3).map((n) => (
+                  <button
+                    key={n.id}
+                    type="button"
+                    onClick={() => {
+                      markNotificationRead(n.id);
+                      setActiveView(n.targetView);
+                    }}
+                    style={{
+                      textAlign: 'left',
+                      padding: '8px 10px',
+                      borderRadius: 'var(--radius-sm)',
+                      background: 'var(--bg-elevated)',
+                      border: '1px solid var(--border-default)',
+                      borderLeft: `3px solid ${
+                        n.severity === 'critical'
+                          ? 'var(--status-danger)'
+                          : n.severity === 'warning'
+                          ? 'var(--status-warning)'
+                          : 'var(--status-info)'
+                      }`,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                      {n.title}
+                    </div>
+                    <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      {n.message}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="editorial-island">
+            <div className="editorial-island-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Gauge size={15} color="var(--accent-primary)" />
+                <h3 className="text-heading-sub" style={{ color: 'var(--text-primary)' }}>
+                  Personal Performance
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveView('insights')}
+                className="btn btn-ghost btn-sm"
+              >
+                <BrainCircuit size={12} /> Insights
+              </button>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+              <div style={{ padding: '8px 10px', borderRadius: 'var(--radius-xs)', background: 'var(--bg-subtle)' }}>
+                <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', fontWeight: 600 }}>OS INDEX</div>
+                <div className="font-tabular" style={{ fontSize: '18px', fontWeight: 700, color: 'var(--accent-primary)' }}>
+                  {performance.overallScore}%
+                </div>
+              </div>
+              <div style={{ padding: '8px 10px', borderRadius: 'var(--radius-xs)', background: 'var(--bg-subtle)' }}>
+                <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', fontWeight: 600 }}>TASK RATE</div>
+                <div className="font-tabular" style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {performance.taskExecutionRate}%
+                </div>
+              </div>
+              <div style={{ padding: '8px 10px', borderRadius: 'var(--radius-xs)', background: 'var(--bg-subtle)' }}>
+                <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', fontWeight: 600 }}>HABIT RATE</div>
+                <div className="font-tabular" style={{ fontSize: '18px', fontWeight: 700, color: 'var(--status-success)' }}>
+                  {performance.habitConsistencyRate}%
+                </div>
+              </div>
+              <div style={{ padding: '8px 10px', borderRadius: 'var(--radius-xs)', background: 'var(--bg-subtle)' }}>
+                <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', fontWeight: 600 }}>FOCUS LOGGED</div>
+                <div className="font-tabular" style={{ fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {performance.focusMinutesLogged}m
+                </div>
+              </div>
+            </div>
+          </div>
 
           {/* Fitness & Evening Review Dual Card */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
