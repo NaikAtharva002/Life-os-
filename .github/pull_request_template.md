@@ -34,8 +34,9 @@
 ## Testing Completed
 <!-- Describe the manual and automated verification conducted. -->
 - [ ] `npm run build` succeeds with **0 errors**.
+- [ ] `npm run lint` succeeds with **0 errors**.
+- [ ] `npm test` (Vitest suite) passes completely.
 - [ ] Local manual testing performed in browser.
-- [ ] Playwright E2E suite executed (`node e2e-test.mjs`).
 - [ ] Responsive behavior verified on mobile/desktop viewports.
 
 ---
@@ -48,7 +49,7 @@
 ---
 
 ## Pre-Merge Checklist
-- [ ] **Synchronized with `develop`**: Ran `git fetch origin` and merged `origin/develop` with 0 conflicts.
+- [ ] **Synchronized with `develop`**: Ran `npm run sync` (or `npm run sync-finish`) with 0 unresolved conflicts.
 - [ ] **Follows Anti-AI-Slop Rules**: No purple AI gradients, no glowing buttons, solid surfaces, restrained radii (4-6px).
 - [ ] **Target Branch**: This pull request targets `develop` (NEVER target `main` directly).
 - [ ] **No Secrets**: Verified no API keys, credentials, or `.env` files are included.

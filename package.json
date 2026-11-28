@@ -9,6 +9,10 @@
     "preview": "vite preview",
     "test": "vitest run",
     "lint": "eslint src",
+    "sync": "node scripts/git-sync.mjs sync",
+    "sync-start": "node scripts/git-sync.mjs start",
+    "sync-status": "node scripts/git-sync.mjs status",
+    "sync-finish": "node scripts/git-sync.mjs finish",
     "cap:sync": "npm run build && npx cap sync android",
     "android:open": "npx cap open android"
   },
