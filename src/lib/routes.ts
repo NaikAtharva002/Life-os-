@@ -21,7 +21,7 @@ export const APP_ROUTES: AppRouteMeta[] = [
   { id: 'review', path: '/review', title: 'Evening Review', section: 'Intelligence' },
   { id: 'history', path: '/history', title: 'Review Archive', section: 'Intelligence' },
   { id: 'analytics', path: '/analytics', title: 'Analytics', section: 'Intelligence' },
-  { id: 'universe', path: '/universe', title: 'Knowledge Universe', section: 'Intelligence' },
+  { id: 'universe', path: '/universe', title: 'Obsidian', section: 'Intelligence' },
   { id: 'assistant', path: '/assistant', title: 'RIT Intelligence', section: 'Intelligence' },
   { id: 'settings', path: '/settings', title: 'Settings', section: 'System' },
   { id: 'design-system', path: '/design-system', title: 'Design Tokens', section: 'System' },

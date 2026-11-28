@@ -129,7 +129,7 @@ export const CustomNodeModal: React.FC<CustomNodeModalProps> = ({
         <div className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Plus size={16} color="var(--accent-primary)" />
-            <h3 className="modal-title">{editingNode ? 'Edit Custom Node' : 'Add to Knowledge Universe'}</h3>
+            <h3 className="modal-title">{editingNode ? 'Edit Custom Node' : 'Add to Obsidian'}</h3>
           </div>
           <button type="button" onClick={onClose} className="btn btn-ghost btn-icon" aria-label="Close modal">
             <X size={16} />
