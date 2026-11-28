@@ -76,6 +76,7 @@ export default function TaskItem({
   const addSubtask = useStore((s) => s.addSubtask);
   const deleteSubtask = useStore((s) => s.deleteSubtask);
   const startTaskFocusSession = useStore((s) => s.startTaskFocusSession);
+  const setTaskPriorityOverride = useStore((s) => s.setTaskPriorityOverride);
   const setActiveView = useStore((s) => s.setActiveView);
   const goals = useStore((s) => s.goals);
   const careerProjects = useStore((s) => s.careerProjects);
@@ -301,27 +302,39 @@ export default function TaskItem({
               </span>
 
               {smartPriority && !task.isCompleted && (
-                <button
-                  type="button"
-                  onClick={() => setShowSmartDetails((p) => !p)}
-                  className="font-tabular"
-                  style={{
-                    fontSize: '10.5px',
-                    fontWeight: 700,
-                    background: 'var(--accent-subtle)',
-                    color: 'var(--accent-light)',
-                    border: '1px solid var(--accent-border)',
-                    padding: '1px 6px',
-                    borderRadius: '4px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '3px',
-                    cursor: 'pointer',
-                  }}
-                  title={smartPriority.explanation}
-                >
-                  <Sparkles size={10} /> {smartPriority.score}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setShowSmartDetails((p) => !p)}
+                    className="font-tabular"
+                    style={{
+                      fontSize: '10.5px',
+                      fontWeight: 700,
+                      background: 'var(--accent-subtle)',
+                      color: 'var(--accent-light)',
+                      border: '1px solid var(--accent-border)',
+                      padding: '1px 6px',
+                      borderRadius: '4px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '3px',
+                      cursor: 'pointer',
+                    }}
+                    title={smartPriority.explanation}
+                    aria-label={`Explain priority for ${task.title}`}
+                  >
+                    <Sparkles size={10} /> {smartPriority.score} · {smartPriority.recommendedPriority}
+                  </button>
+                  {task.isPriorityOverridden && (
+                    <span
+                      className="badge badge-warning"
+                      style={{ fontSize: '10px', padding: '1px 5px' }}
+                      title={`Manually overridden to ${task.priority} (AI recommends ${smartPriority.recommendedPriority})`}
+                    >
+                      Manual Override
+                    </span>
+                  )}
+                </>
               )}
 
               {(task.startDate || task.dueDate) && (
@@ -504,35 +517,68 @@ export default function TaskItem({
       {showSmartDetails && smartPriority && (
         <div
           style={{
-            padding: '8px 14px',
+            padding: '10px 14px',
             background: 'var(--bg-elevated)',
             borderTop: '1px solid var(--border-subtle)',
             fontSize: '11.5px',
             display: 'flex',
             flexDirection: 'column',
-            gap: '6px',
+            gap: '8px',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-              Smart Priority Score: {smartPriority.score}/100 ({smartPriority.explanation})
-            </span>
-            {smartPriority.recommendedPriority !== task.priority && (
-              <button
-                type="button"
-                onClick={() => updateTask(task.id, { priority: smartPriority.recommendedPriority })}
-                className="btn btn-secondary btn-sm"
-                style={{ fontSize: '11px', padding: '2px 8px' }}
-              >
-                Apply recommended: {smartPriority.recommendedPriority}
-              </button>
-            )}
-          </div>
-          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-            {smartPriority.factors.map((f) => (
-              <span key={f.key} className="badge badge-silver font-tabular" style={{ fontSize: '10.5px' }}>
-                {f.label}: +{Math.round(f.weightedPoints)} ({f.reason})
+            <div>
+              <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                AI Priority Score: {smartPriority.score}/100 ({smartPriority.recommendedPriority.toUpperCase()})
               </span>
+              <span style={{ color: 'var(--text-muted)', marginLeft: '8px' }}>
+                {smartPriority.explanation}
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+              {task.isPriorityOverridden && (
+                <button
+                  type="button"
+                  onClick={() => setTaskPriorityOverride(task.id, null)}
+                  className="btn btn-secondary btn-sm"
+                  style={{ fontSize: '11px', padding: '2px 8px' }}
+                >
+                  Clear Override (Use AI: {smartPriority.recommendedPriority})
+                </button>
+              )}
+              {!task.isPriorityOverridden && smartPriority.recommendedPriority !== task.priority && (
+                <button
+                  type="button"
+                  onClick={() => updateTask(task.id, { priority: smartPriority.recommendedPriority })}
+                  className="btn btn-secondary btn-sm"
+                  style={{ fontSize: '11px', padding: '2px 8px' }}
+                >
+                  Sync to AI: {smartPriority.recommendedPriority}
+                </button>
+              )}
+            </div>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '6px' }}>
+            {smartPriority.factors.map((f) => (
+              <div
+                key={f.key}
+                style={{
+                  padding: '5px 8px',
+                  borderRadius: '6px',
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-subtle)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '10.5px', fontWeight: 600 }}>
+                  <span>{f.label} ({f.weightPct}%)</span>
+                  <span className="font-tabular" style={{ color: 'var(--accent-light)' }}>
+                    {f.rawScore}/100 (+{f.weightedPoints})
+                  </span>
+                </div>
+                <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                  {f.reason}
+                </div>
+              </div>
             ))}
           </div>
         </div>

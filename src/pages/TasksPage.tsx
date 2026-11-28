@@ -19,6 +19,7 @@ import {
   Sun,
   CalendarRange,
   Layers,
+  X,
 } from 'lucide-react';
 import useStore from '../store/useStore';
 import TaskItem from '../components/TaskItem';
@@ -28,7 +29,8 @@ import TaskKanbanBoard from '../components/TaskKanbanBoard';
 import TaskCalendarView from '../components/TaskCalendarView';
 import TaskTimelineView from '../components/TaskTimelineView';
 import TaskIntelligencePanel from '../components/TaskIntelligencePanel';
-import { DomainPageLayout, SegmentedTabs } from '../components/layout';
+import SmartPrioritySection from '../components/SmartPrioritySection';
+import { DomainPageLayout } from '../components/layout';
 import { EmptyState, Skeleton } from '../components/ui';
 import ContextualTipBanner from '../components/ContextualTipBanner';
 import type { Task, Priority, TaskStatus } from '../types';
@@ -36,9 +38,9 @@ import { todayLocal } from '../lib/dates';
 import {
   computeSmartPriority,
   loadPriorityWeights,
-  savePriorityWeights,
   type PriorityWeightsConfig,
   type SmartPriorityResult,
+  type TaskIntelligenceContext,
 } from '../services/taskIntelligenceService';
 
 type TaskSectionTab = 'inbox' | 'today' | 'upcoming' | 'all' | 'projects' | 'completed';
@@ -68,6 +70,8 @@ export default function TasksPage() {
   const bulkUpdateTasks = useStore((s) => s.bulkUpdateTasks);
   const bulkDeleteTasks = useStore((s) => s.bulkDeleteTasks);
   const addCareerProject = useStore((s) => s.addCareerProject);
+  const updatePriorityWeights = useStore((s) => s.updatePriorityWeights);
+  const setTaskPriorityOverride = useStore((s) => s.setTaskPriorityOverride);
   const setActiveView = useStore((s) => s.setActiveView);
   const addToast = useStore((s) => s.addToast);
 
@@ -90,7 +94,8 @@ export default function TasksPage() {
 
   const [activeTab, setActiveTab] = useState<TaskSectionTab>('today');
   const [showIntelligence, setShowIntelligence] = useState(false);
-  const [weights, setWeights] = useState<PriorityWeightsConfig>(() => loadPriorityWeights());
+  const [explainState, setExplainState] = useState<{ task: Task; smart: SmartPriorityResult } | null>(null);
+  const weights: PriorityWeightsConfig = settings.priorityWeights || loadPriorityWeights();
 
   // Persistent Filters across all 4 view modes
   const [priorityFilter, setPriorityFilter] = useState<string>('all');
@@ -125,15 +130,17 @@ export default function TasksPage() {
 
   const todayStr = todayLocal(settings.dayStartHour);
 
-  const handleWeightsChange = (next: PriorityWeightsConfig) => {
-    setWeights(next);
-    savePriorityWeights(next);
+  const handleWeightsChange = async (next: PriorityWeightsConfig) => {
+    await updatePriorityWeights(next);
+    addToast({
+      type: 'success',
+      title: 'Priority Weights Updated',
+      message: 'Normalized to 100% and recalculated task priority scores.',
+    });
   };
 
-  // Smart Priority Map across all active tasks
-  const smartPriorityMap = useMemo(() => {
-    const map = new Map<string, SmartPriorityResult>();
-    const ctx = {
+  const intelligenceCtx: TaskIntelligenceContext = useMemo(
+    () => ({
       tasks,
       goals,
       careerProjects,
@@ -141,12 +148,18 @@ export default function TasksPage() {
       timetableSlots,
       eveningReviews,
       obsidianNotes,
-    };
+    }),
+    [tasks, goals, careerProjects, academicSubjects, timetableSlots, eveningReviews, obsidianNotes]
+  );
+
+  // Smart Priority Map across all active tasks
+  const smartPriorityMap = useMemo(() => {
+    const map = new Map<string, SmartPriorityResult>();
     for (const t of tasks) {
-      map.set(t.id, computeSmartPriority(t, ctx, todayStr, weights));
+      map.set(t.id, computeSmartPriority(t, intelligenceCtx, todayStr, weights));
     }
     return map;
-  }, [tasks, goals, careerProjects, academicSubjects, timetableSlots, eveningReviews, obsidianNotes, todayStr, weights]);
+  }, [tasks, intelligenceCtx, todayStr, weights]);
 
   // Keyboard shortcuts scoped to Tasks view
   useEffect(() => {
@@ -457,6 +470,15 @@ export default function TasksPage() {
 
       <QuickTaskBar onExpandDetails={(vals) => handleOpenNew(vals)} />
 
+      <SmartPrioritySection
+        ctx={intelligenceCtx}
+        todayStr={todayStr}
+        weights={weights}
+        activePriorityFilter={priorityFilter}
+        onSelectPriorityFilter={(p) => setPriorityFilter(p)}
+        onExplainTask={(task, smart) => setExplainState({ task, smart })}
+      />
+
       {showIntelligence && (
         <TaskIntelligencePanel
           weights={weights}
@@ -678,7 +700,11 @@ export default function TasksPage() {
               onChange={async (e) => {
                 const p = e.target.value as Priority;
                 if (!p) return;
-                await bulkUpdateTasks(selectedIds, { priority: p });
+                await bulkUpdateTasks(selectedIds, {
+                  priority: p,
+                  isPriorityOverridden: true,
+                  priorityOverride: p,
+                });
                 setSelectedIds([]);
               }}
               aria-label="Bulk set priority"
@@ -785,6 +811,7 @@ export default function TasksPage() {
         </div>
       )}
 
+      <section aria-label="Task view workspace" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
       {/* VIEW MODE 1: LIST */}
       {viewMode === 'list' && (
         filteredTasks.length === 0 ? (
@@ -874,6 +901,7 @@ export default function TasksPage() {
           onAddTaskForDate={(dateStr) => handleOpenNew({ dueDate: dateStr })}
         />
       )}
+      </section>
 
       {isModalOpen && (
         <TaskModal
@@ -886,6 +914,87 @@ export default function TasksPage() {
             setModalInitialValues(undefined);
           }}
         />
+      )}
+
+      {explainState && (
+        <div
+          className="modal-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Explain Smart Priority"
+          onClick={() => setExplainState(null)}
+        >
+          <div className="modal" style={{ maxWidth: '560px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Sparkles size={16} color="var(--accent-primary)" />
+                <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  Explain Priority — {explainState.task.title}
+                </h3>
+              </div>
+              <button type="button" onClick={() => setExplainState(null)} className="btn btn-ghost btn-icon" aria-label="Close">
+                <X size={16} />
+              </button>
+            </div>
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+                <span className="badge badge-brick font-tabular">
+                  Calculated Score: {explainState.smart.score}/100 ({explainState.smart.recommendedPriority.toUpperCase()})
+                </span>
+                <span className="badge badge-silver">
+                  {explainState.task.isPriorityOverridden
+                    ? `Manual Override: ${explainState.task.priority}`
+                    : `Assigned Priority: ${explainState.task.priority}`}
+                </span>
+              </div>
+              <p style={{ margin: 0, fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                {explainState.smart.explanation}
+              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {explainState.smart.factors.map((f) => (
+                  <div
+                    key={f.key}
+                    style={{
+                      padding: '8px 10px',
+                      borderRadius: '8px',
+                      background: 'var(--bg-elevated)',
+                      border: '1px solid var(--border-subtle)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 600 }}>
+                      <span>{f.label} ({f.weightPct}% weight)</span>
+                      <span className="font-tabular" style={{ color: 'var(--accent-light)' }}>
+                        {f.rawScore}/100 (+{f.weightedPoints} pts)
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                      {f.reason}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
+              {explainState.task.isPriorityOverridden ? (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await setTaskPriorityOverride(explainState.task.id, null);
+                    setExplainState(null);
+                  }}
+                  className="btn btn-secondary btn-sm"
+                >
+                  Clear Manual Override (Use AI)
+                </button>
+              ) : (
+                <div />
+              )}
+              <button type="button" onClick={() => setExplainState(null)} className="btn btn-primary btn-sm">
+                Done
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </DomainPageLayout>
   );

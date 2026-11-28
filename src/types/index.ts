@@ -187,6 +187,18 @@ export interface Task {
   careerProjectId?: string;
   rescheduled?: boolean;
   rescheduledTo?: string;
+  smartPriorityScore?: number; // 0-100
+  smartPriorityLevel?: Priority;
+  smartPriorityReason?: string;
+  smartPriorityUpdatedAt?: string;
+  smartPriorityMetadata?: {
+    topFactors: Array<{ key: string; label: string; score: number; weight: number }>;
+    blocksCount: number;
+    blockedByCount: number;
+    canPostponeSafely: boolean;
+  };
+  isPriorityOverridden?: boolean;
+  priorityOverride?: Priority | null;
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;
@@ -656,6 +668,7 @@ export interface AppSettings {
   activeWorkspaceId?: string;
   workspaces?: UserWorkspace[];
   graphPreferences?: GraphPreferences;
+  priorityWeights?: import('../services/taskIntelligenceService').PriorityWeightsConfig;
   integrations?: Partial<import('./os').SystemIntegrationsConfig>;
   security?: Partial<import('./os').SystemSecurityConfig>;
   readNotificationIds?: string[];

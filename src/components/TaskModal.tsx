@@ -110,6 +110,9 @@ export default function TaskModal({
   const [priority, setPriority] = useState<Priority>(
     targetTask?.priority || initialValues?.priority || defaultPriority
   );
+  const [isPriorityOverridden, setIsPriorityOverridden] = useState<boolean>(
+    Boolean(targetTask?.isPriorityOverridden)
+  );
   const [status, setStatus] = useState<TaskStatus>(
     targetTask?.status || initialValues?.status || defaultStatus
   );
@@ -310,6 +313,8 @@ export default function TaskModal({
       description: description.trim() || undefined,
       notes: notes.trim() || undefined,
       priority,
+      isPriorityOverridden,
+      priorityOverride: isPriorityOverridden ? priority : null,
       status,
       category,
       startDate: startDate || undefined,
@@ -465,7 +470,24 @@ export default function TaskModal({
 
             {/* Priority Selector */}
             <div>
-              <label className="label">Priority</label>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                <label className="label" style={{ margin: 0 }}>
+                  Priority {isPriorityOverridden ? '(Manual Override)' : targetTask?.smartPriorityLevel ? `(AI: ${targetTask.smartPriorityLevel})` : ''}
+                </label>
+                {isPriorityOverridden && targetTask?.smartPriorityLevel && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPriority(targetTask.smartPriorityLevel!);
+                      setIsPriorityOverridden(false);
+                    }}
+                    className="btn btn-ghost btn-sm"
+                    style={{ fontSize: '11px', padding: '1px 6px' }}
+                  >
+                    Use AI Priority ({targetTask.smartPriorityLevel})
+                  </button>
+                )}
+              </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px' }}>
                 {PRIORITIES.map((p) => {
                   const isSelected = priority === p.id;
@@ -473,7 +495,10 @@ export default function TaskModal({
                     <button
                       key={p.id}
                       type="button"
-                      onClick={() => setPriority(p.id)}
+                      onClick={() => {
+                        setPriority(p.id);
+                        setIsPriorityOverridden(true);
+                      }}
                       style={{
                         padding: '8px 10px',
                         borderRadius: '8px',

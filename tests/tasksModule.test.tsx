@@ -1,19 +1,22 @@
 import React from 'react';
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import TasksPage from '../src/pages/TasksPage';
 import useStore from '../src/store/useStore';
 import { LifeOSRepository } from '../src/db/repository';
 import { db } from '../src/db';
 import { todayLocal } from '../src/lib/dates';
 import {
+  DEFAULT_PRIORITY_WEIGHTS,
   computeSmartPriority,
   detectDeadlineRisks,
+  generateSmartPriorityOverview,
   generateSmartScheduleSlots,
   analyzeWorkload,
   analyzeOverdueTasks,
   generateTaskRecommendations,
   generateTaskBreakdown,
+  normalizeWeightsTo100,
 } from '../src/services/taskIntelligenceService';
 import { buildUnifiedCalendarEvents } from '../src/services/calendarService';
 
@@ -283,27 +286,157 @@ describe('Tasks Module Redesign — CRUD, Persistence, Views, Intelligence & Int
     const searchInput = screen.getByPlaceholderText(/Search tasks/i);
     fireEvent.change(searchInput, { target: { value: 'Alpha' } });
 
-    expect(screen.getByText('Alpha Sprint Task')).toBeInTheDocument();
-    expect(screen.queryByText('Beta Inbox Task')).not.toBeInTheDocument();
+    const workspace = () => within(screen.getByRole('region', { name: /Task view workspace/i }));
+    expect(workspace().getByText('Alpha Sprint Task')).toBeInTheDocument();
+    expect(workspace().queryByText('Beta Inbox Task')).not.toBeInTheDocument();
 
     // Switch to Kanban — filter context preserved
     fireEvent.click(screen.getByRole('button', { name: /^Kanban$/i }));
-    expect(screen.getByText('Alpha Sprint Task')).toBeInTheDocument();
-    expect(screen.queryByText('Beta Inbox Task')).not.toBeInTheDocument();
+    expect(workspace().getByText('Alpha Sprint Task')).toBeInTheDocument();
+    expect(workspace().queryByText('Beta Inbox Task')).not.toBeInTheDocument();
 
     // Switch to Timeline — filter context preserved
     fireEvent.click(screen.getByRole('button', { name: /^Timeline$/i }));
-    expect(screen.getAllByText('Alpha Sprint Task').length).toBeGreaterThanOrEqual(1);
-    expect(screen.queryByText('Beta Inbox Task')).not.toBeInTheDocument();
+    expect(workspace().getAllByText('Alpha Sprint Task').length).toBeGreaterThanOrEqual(1);
+    expect(workspace().queryByText('Beta Inbox Task')).not.toBeInTheDocument();
 
     // Switch to Calendar — filter context preserved
     fireEvent.click(screen.getByRole('button', { name: /^Calendar$/i }));
-    expect(screen.getByText('Alpha Sprint Task')).toBeInTheDocument();
+    expect(workspace().getByText('Alpha Sprint Task')).toBeInTheDocument();
 
     // Toggle Intelligence panel
     fireEvent.click(screen.getByRole('button', { name: /Intelligence/i }));
     await waitFor(() => {
-      expect(screen.getByText(/Task Intelligence & Prioritization Engine/i)).toBeInTheDocument();
+      expect(screen.getByText(/Task Intelligence & Scoring Weights/i)).toBeInTheDocument();
+    });
+  });
+
+  it('validates 8-factor Smart Prioritization across approaching deadlines, overdue tasks, missing metadata, dependencies, importance, and manual overrides with DB persistence', async () => {
+    const tomorrowDate = new Date();
+    tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+    const tomorrowStr = tomorrowDate.toISOString().slice(0, 10);
+
+    // 1. Task without deadline or links (missing metadata must stay low, not high)
+    await useStore.getState().addTask({
+      title: 'No Deadline Someday Idea',
+      priority: 'low',
+      category: 'General',
+      status: 'backlog',
+      subtasks: [],
+      isCompleted: false,
+      isOverdue: false,
+    });
+
+    // 2. Approaching deadline task linked to critical goal + featured project
+    await useStore.getState().addTask({
+      title: 'API Integration Blocker',
+      priority: 'high',
+      category: 'Projects',
+      status: 'todo',
+      dueDate: tomorrowStr,
+      estimatedDuration: 45,
+      goalId: 'g-proj',
+      careerProjectId: 'proj-1',
+      subtasks: [{ id: 's-1', title: 'Auth handshake', isCompleted: false }],
+      isCompleted: false,
+      isOverdue: false,
+    });
+    const blockerId = useStore.getState().tasks.find((t) => t.title === 'API Integration Blocker')!.id;
+
+    // 3. Downstream blocked task
+    await useStore.getState().addTask({
+      title: 'Downstream QA',
+      priority: 'high',
+      category: 'Projects',
+      status: 'todo',
+      dueDate: tomorrowStr,
+      dependsOnTaskIds: [blockerId],
+      subtasks: [],
+      isCompleted: false,
+      isOverdue: false,
+    });
+
+    // 4. Overdue critical task
+    await useStore.getState().addTask({
+      title: 'Overdue Security Patch',
+      priority: 'critical',
+      category: 'Work',
+      status: 'todo',
+      dueDate: '2026-11-20',
+      estimatedDuration: 25,
+      subtasks: [],
+      isCompleted: false,
+      isOverdue: true,
+    });
+
+    // Weights always normalize to 100%
+    const customWeights = normalizeWeightsTo100({
+      ...DEFAULT_PRIORITY_WEIGHTS,
+      deadlineProximity: 40,
+      dependencies: 30,
+    });
+    const weightSum = Object.values(customWeights).reduce((a, b) => a + b, 0);
+    expect(weightSum).toBe(100);
+
+    const state = useStore.getState();
+    const ctx = {
+      tasks: state.tasks,
+      goals: state.goals,
+      careerProjects: state.careerProjects,
+      academicSubjects: state.academicSubjects,
+      timetableSlots: state.timetableSlots,
+      eveningReviews: state.eveningReviews,
+      obsidianNotes: state.obsidianNotes,
+    };
+
+    const undated = state.tasks.find((t) => t.title === 'No Deadline Someday Idea')!;
+    const blocker = state.tasks.find((t) => t.title === 'API Integration Blocker')!;
+    const blocked = state.tasks.find((t) => t.title === 'Downstream QA')!;
+    const overdue = state.tasks.find((t) => t.title === 'Overdue Security Patch')!;
+
+    // Missing metadata stays low (< 30)
+    expect(undated.smartPriorityScore).toBeLessThan(30);
+    expect(undated.smartPriorityLevel).toBe('low');
+
+    // Blocker outscores blocked downstream task & has 8 factors summing to 100% weight
+    const blockerSmart = computeSmartPriority(blocker, ctx, todayStr);
+    expect(blockerSmart.factors).toHaveLength(8);
+    expect(blockerSmart.factors.reduce((s, f) => s + f.weightPct, 0)).toBe(100);
+    expect(blockerSmart.score).toBeGreaterThan(blocked.smartPriorityScore || 0);
+    expect(blockerSmart.blocksCount).toBe(1);
+
+    // Overdue task scores high/critical
+    expect(overdue.smartPriorityScore).toBeGreaterThanOrEqual(55);
+
+    // Manual override persists across reload and can be cleared back to AI classification
+    await useStore.getState().setTaskPriorityOverride(undated.id, 'critical');
+    let hydrated = await LifeOSRepository.initialize();
+    let persistedUndated = hydrated.tasks.find((t) => t.id === undated.id)!;
+    expect(persistedUndated.isPriorityOverridden).toBe(true);
+    expect(persistedUndated.priorityOverride).toBe('critical');
+    expect(persistedUndated.smartPriorityUpdatedAt).toBeTruthy();
+
+    await useStore.getState().setTaskPriorityOverride(undated.id, null);
+    hydrated = await LifeOSRepository.initialize();
+    persistedUndated = hydrated.tasks.find((t) => t.id === undated.id)!;
+    expect(persistedUndated.isPriorityOverridden).toBe(false);
+    expect(persistedUndated.priority).toBe(persistedUndated.smartPriorityLevel);
+
+    // Overview classifies Recommended Next, Top 3, Deadline Warnings, Complete First, Safe to Postpone
+    const overview = generateSmartPriorityOverview(useStore.getState(), todayStr);
+    expect(overview.recommendedNext).not.toBeNull();
+    expect(overview.topThree.length).toBeGreaterThanOrEqual(3);
+    expect(overview.completeBeforeOthers.some((x) => x.task.id === blocker.id)).toBe(true);
+    expect(overview.safeToPostpone.some((x) => x.task.id === undated.id)).toBe(true);
+    expect(overview.deadlineWarnings.length).toBeGreaterThanOrEqual(1);
+
+    // UI Verification: Smart Priority section, Distribution Chart, and Explain Priority modal
+    render(<TasksPage />);
+    expect(screen.getByRole('region', { name: /Smart Priority Engine/i })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /Priority distribution chart/i })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Explain Priority$/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('dialog', { name: /Explain Smart Priority/i })).toBeInTheDocument();
     });
   });
 });

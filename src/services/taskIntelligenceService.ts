@@ -13,27 +13,32 @@ import type {
 import { buildRagCorpus, retrieveRelevantContext } from './ragService';
 
 export interface PriorityWeightsConfig {
-  deadlineProximity: number; // 0-100
-  importance: number;        // 0-100
-  urgency: number;           // 0-100
-  projectPriority: number;   // 0-100
-  dependencies: number;      // 0-100
-  effort: number;            // 0-100
+  deadlineProximity: number; // default 25%
+  importance: number;        // default 18%
+  urgency: number;           // default 14%
+  estimatedTime: number;     // default 8%
+  projectImportance: number; // default 10%
+  dependencies: number;      // default 10%
+  overdueDuration: number;   // default 8%
+  userPriority: number;      // default 7%
 }
 
 export const DEFAULT_PRIORITY_WEIGHTS: PriorityWeightsConfig = {
-  deadlineProximity: 30,
-  importance: 20,
-  urgency: 20,
-  projectPriority: 12,
+  deadlineProximity: 25,
+  importance: 18,
+  urgency: 14,
+  estimatedTime: 8,
+  projectImportance: 10,
   dependencies: 10,
-  effort: 8,
+  overdueDuration: 8,
+  userPriority: 7,
 };
 
 export interface SmartPriorityFactor {
   key: keyof PriorityWeightsConfig;
   label: string;
-  rawScore: number; // 0-1
+  rawScore: number; // 0-100 normalized
+  weightPct: number; // normalized weight summing to 100
   weightedPoints: number;
   reason: string;
 }
@@ -42,8 +47,22 @@ export interface SmartPriorityResult {
   taskId: string;
   score: number; // 0-100
   recommendedPriority: Priority;
+  effectivePriority: Priority;
+  isOverridden: boolean;
   factors: SmartPriorityFactor[];
   explanation: string;
+  blocksCount: number;
+  blockedByCount: number;
+  canPostponeSafely: boolean;
+}
+
+export interface SmartPriorityOverview {
+  recommendedNext: { task: Task; smart: SmartPriorityResult } | null;
+  topThree: Array<{ task: Task; smart: SmartPriorityResult }>;
+  deadlineWarnings: Array<{ task: Task; smart: SmartPriorityResult; warning: string }>;
+  completeBeforeOthers: Array<{ task: Task; smart: SmartPriorityResult; reason: string }>;
+  safeToPostpone: Array<{ task: Task; smart: SmartPriorityResult; reason: string }>;
+  distribution: Record<Priority, number> & { total: number };
 }
 
 export interface DeadlineRiskItem {
@@ -114,18 +133,51 @@ export interface TaskIntelligenceContext {
   habits?: Habit[];
 }
 
-const PRIORITY_IMPORTANCE_MAP: Record<Priority, number> = {
-  critical: 1,
-  high: 0.78,
-  medium: 0.5,
-  low: 0.25,
+const USER_PRIORITY_SCALE: Record<Priority, number> = {
+  critical: 100,
+  high: 75,
+  medium: 45,
+  low: 15,
 };
+
+export function normalizeWeightsTo100(weights: PriorityWeightsConfig): PriorityWeightsConfig {
+  const keys: Array<keyof PriorityWeightsConfig> = [
+    'deadlineProximity',
+    'importance',
+    'urgency',
+    'estimatedTime',
+    'projectImportance',
+    'dependencies',
+    'overdueDuration',
+    'userPriority',
+  ];
+  const rawSum = keys.reduce((s, k) => s + Math.max(0, weights[k] || 0), 0);
+  if (rawSum <= 0) return { ...DEFAULT_PRIORITY_WEIGHTS };
+
+  const scaled = keys.map((k) => Math.round((Math.max(0, weights[k] || 0) / rawSum) * 100));
+  const diff = 100 - scaled.reduce((a, b) => a + b, 0);
+  if (diff !== 0) {
+    const maxIdx = scaled.indexOf(Math.max(...scaled));
+    scaled[maxIdx] = Math.max(0, scaled[maxIdx] + diff);
+  }
+
+  return {
+    deadlineProximity: scaled[0],
+    importance: scaled[1],
+    urgency: scaled[2],
+    estimatedTime: scaled[3],
+    projectImportance: scaled[4],
+    dependencies: scaled[5],
+    overdueDuration: scaled[6],
+    userPriority: scaled[7],
+  };
+}
 
 export function loadPriorityWeights(): PriorityWeightsConfig {
   try {
     const raw = localStorage.getItem('lifeos_task_priority_weights');
     if (!raw) return DEFAULT_PRIORITY_WEIGHTS;
-    return { ...DEFAULT_PRIORITY_WEIGHTS, ...JSON.parse(raw) };
+    return normalizeWeightsTo100({ ...DEFAULT_PRIORITY_WEIGHTS, ...JSON.parse(raw) });
   } catch {
     return DEFAULT_PRIORITY_WEIGHTS;
   }
@@ -133,190 +185,351 @@ export function loadPriorityWeights(): PriorityWeightsConfig {
 
 export function savePriorityWeights(weights: PriorityWeightsConfig): void {
   try {
-    localStorage.setItem('lifeos_task_priority_weights', JSON.stringify(weights));
+    localStorage.setItem(
+      'lifeos_task_priority_weights',
+      JSON.stringify(normalizeWeightsTo100(weights))
+    );
   } catch {
     // ignore storage errors
   }
 }
 
+export function classifyPriorityScore(score: number): Priority {
+  if (score >= 75) return 'critical';
+  if (score >= 55) return 'high';
+  if (score >= 30) return 'medium';
+  return 'low';
+}
+
 /**
- * Evaluates a single task across 6 configurable priority dimensions.
+ * Evaluates a single task across all 8 normalized (0-100) prioritization factors.
+ * Missing metadata yields 0 rather than artificial inflation.
  */
 export function computeSmartPriority(
   task: Task,
   ctx: TaskIntelligenceContext,
   todayStr: string,
-  weights: PriorityWeightsConfig = DEFAULT_PRIORITY_WEIGHTS
+  rawWeights: PriorityWeightsConfig = DEFAULT_PRIORITY_WEIGHTS
 ): SmartPriorityResult {
-  const totalWeight = Math.max(
-    1,
-    weights.deadlineProximity +
-      weights.importance +
-      weights.urgency +
-      weights.projectPriority +
-      weights.dependencies +
-      weights.effort
-  );
-
+  const weights = normalizeWeightsTo100(rawWeights);
   const todayMs = new Date(`${todayStr}T00:00:00`).getTime();
 
-  // 1. Deadline Proximity
-  let deadlineScore = 0.2;
-  let deadlineReason = 'No due date set';
+  // 1. Deadline Proximity (0-100)
+  let deadlineScore = 0;
+  let deadlineReason = 'No deadline specified';
+  let daysDiff: number | null = null;
   if (task.dueDate) {
     const dueMs = new Date(`${task.dueDate}T00:00:00`).getTime();
-    const daysDiff = Math.round((dueMs - todayMs) / 86400000);
-    if (daysDiff < 0 || task.isOverdue) {
-      deadlineScore = 1;
-      deadlineReason = `${Math.abs(daysDiff || 1)}d overdue`;
+    daysDiff = Math.round((dueMs - todayMs) / 86400000);
+    if (daysDiff < 0) {
+      deadlineScore = 100;
+      deadlineReason = `Deadline passed (${task.dueDate})`;
     } else if (daysDiff === 0) {
-      deadlineScore = 0.92;
+      deadlineScore = 94;
       deadlineReason = 'Due today';
     } else if (daysDiff === 1) {
-      deadlineScore = 0.78;
+      deadlineScore = 82;
       deadlineReason = 'Due tomorrow';
     } else if (daysDiff <= 3) {
-      deadlineScore = 0.62;
+      deadlineScore = 66;
       deadlineReason = `Due in ${daysDiff} days`;
     } else if (daysDiff <= 7) {
-      deadlineScore = 0.44;
+      deadlineScore = 45;
+      deadlineReason = `Due in ${daysDiff} days`;
+    } else if (daysDiff <= 14) {
+      deadlineScore = 25;
       deadlineReason = `Due in ${daysDiff} days`;
     } else {
-      deadlineScore = 0.22;
+      deadlineScore = 10;
       deadlineReason = `Due ${task.dueDate}`;
     }
   }
 
-  // 2. Importance (task priority + linked goal priority)
+  // 2. Task Importance (0-100) — Goal, Academic threshold, or milestone importance
   const linkedGoal = task.goalId ? ctx.goals.find((g) => g.id === task.goalId) : undefined;
-  const baseImportance = PRIORITY_IMPORTANCE_MAP[task.priority] ?? 0.5;
-  const goalImportance = linkedGoal ? PRIORITY_IMPORTANCE_MAP[linkedGoal.priority] ?? 0.5 : 0;
-  const importanceScore = Math.min(1, linkedGoal ? baseImportance * 0.65 + goalImportance * 0.35 : baseImportance);
-  const importanceReason = linkedGoal
-    ? `${task.priority} priority · linked to ${linkedGoal.priority} goal "${linkedGoal.title}"`
-    : `${task.priority} priority`;
-
-  // 3. Task Urgency (dueTime / status / effort vs remaining window)
-  let urgencyScore = task.status === 'in_progress' || task.status === 'in-progress' ? 0.72 : 0.4;
-  let urgencyReason = task.status === 'in_progress' || task.status === 'in-progress' ? 'Active in progress' : 'Standard queue';
-  if (task.dueDate === todayStr && task.dueTime) {
-    urgencyScore = 0.95;
-    urgencyReason = `Time-boxed today at ${task.dueTime}`;
-  } else if ((task.estimatedDuration || 0) >= 60 && task.dueDate && task.dueDate <= todayStr) {
-    urgencyScore = 0.9;
-    urgencyReason = `${task.estimatedDuration}m deep effort due immediately`;
+  const linkedSub = task.academicSubjectId
+    ? ctx.academicSubjects.find((s) => s.id === task.academicSubjectId)
+    : undefined;
+  let importanceScore = 0;
+  let importanceReason = 'No linked goal or critical milestone';
+  if (linkedGoal) {
+    importanceScore = USER_PRIORITY_SCALE[linkedGoal.priority] ?? 45;
+    if (linkedGoal.status === 'at-risk') importanceScore = Math.min(100, importanceScore + 15);
+    if (task.milestoneId) importanceScore = Math.min(100, importanceScore + 10);
+    importanceReason = `Supports ${linkedGoal.priority} goal "${linkedGoal.title}"`;
+  } else if (linkedSub && linkedSub.totalClasses > 0) {
+    const attPct = (linkedSub.attendedClasses / linkedSub.totalClasses) * 100;
+    importanceScore = attPct < linkedSub.targetAttendancePercentage ? 85 : 45;
+    importanceReason = `Linked to ${linkedSub.code} (${attPct.toFixed(0)}% attendance)`;
+  } else if (task.description || (task.subtasks?.length || 0) > 0) {
+    importanceScore = Math.min(60, 20 + (task.subtasks?.length || 0) * 10);
+    importanceReason = `${task.subtasks?.length || 0} structured subtask(s)`;
   }
 
-  // 4. Project Priority
+  // 3. Task Urgency (0-100) — Time-boxing, active work, or imminent effort window
+  let urgencyScore = 0;
+  let urgencyReason = 'No immediate time constraint';
+  const isInProgress = task.status === 'in_progress' || task.status === 'in-progress';
+  if (task.dueDate === todayStr && task.dueTime) {
+    urgencyScore = 95;
+    urgencyReason = `Time-boxed today at ${task.dueTime}`;
+  } else if (task.dueDate === todayStr) {
+    urgencyScore = isInProgress ? 85 : 75;
+    urgencyReason = isInProgress ? 'In progress & due today' : 'Scheduled for today';
+  } else if (daysDiff !== null && daysDiff < 0) {
+    urgencyScore = 95;
+    urgencyReason = 'Immediate overdue attention required';
+  } else if (isInProgress) {
+    urgencyScore = 60;
+    urgencyReason = 'Currently in progress';
+  } else if (daysDiff !== null && daysDiff <= 2) {
+    urgencyScore = 52;
+    urgencyReason = `Approaching window (${daysDiff}d left)`;
+  }
+
+  // 4. Estimated Completion Time (0-100) — Missing duration yields 0
+  let estimatedTimeScore = 0;
+  let estimatedTimeReason = 'No duration estimate';
+  if (task.estimatedDuration && task.estimatedDuration > 0) {
+    if (task.estimatedDuration <= 25) {
+      estimatedTimeScore = 75;
+      estimatedTimeReason = `${task.estimatedDuration}m quick win`;
+    } else if (task.estimatedDuration <= 60) {
+      estimatedTimeScore = 60;
+      estimatedTimeReason = `${task.estimatedDuration}m focused block`;
+    } else {
+      estimatedTimeScore = daysDiff !== null && daysDiff <= 2 ? 88 : 42;
+      estimatedTimeReason = `${task.estimatedDuration}m heavy effort`;
+    }
+  }
+
+  // 5. Project Importance (0-100) — Missing project yields 0
   const linkedProject = task.careerProjectId
     ? ctx.careerProjects.find((p) => p.id === task.careerProjectId)
     : undefined;
-  let projectScore = 0.25;
-  let projectReason = 'Standalone task';
+  let projectScore = 0;
+  let projectReason = 'No linked project';
   if (linkedProject) {
-    projectScore = linkedProject.featured ? 0.95 : linkedProject.status === 'in-progress' ? 0.78 : 0.45;
-    projectReason = `${linkedProject.featured ? 'Featured' : linkedProject.status} project "${linkedProject.title}"`;
-  } else if (linkedGoal) {
-    projectScore = linkedGoal.status === 'at-risk' ? 0.92 : 0.65;
-    projectReason = `Goal "${linkedGoal.title}" (${linkedGoal.progress}%)`;
+    if (linkedProject.featured) {
+      projectScore = 100;
+      projectReason = `Featured project "${linkedProject.title}"`;
+    } else if (linkedProject.status === 'in-progress') {
+      projectScore = 75;
+      projectReason = `Active project "${linkedProject.title}"`;
+    } else if (linkedProject.status === 'idea') {
+      projectScore = 35;
+      projectReason = `Early-stage project "${linkedProject.title}"`;
+    } else {
+      projectScore = 10;
+      projectReason = `Completed project "${linkedProject.title}"`;
+    }
   }
 
-  // 5. Dependencies (unlocking downstream tasks vs blocked)
+  // 6. Dependency Relationships (0-100)
   const taskMap = new Map(ctx.tasks.map((t) => [t.id, t]));
   const openBlockers = (task.dependsOnTaskIds || []).filter((id) => {
     const dep = taskMap.get(id);
     return dep && !dep.isCompleted;
   });
   const unblocksCount = ctx.tasks.filter(
-    (t) => !t.isCompleted && t.dependsOnTaskIds?.includes(task.id)
+    (t) => !t.isCompleted && !t.isArchived && t.dependsOnTaskIds?.includes(task.id)
   ).length;
 
-  let depScore = 0.45;
-  let depReason = 'Unblocked';
-  if (openBlockers.length > 0) {
-    depScore = 0.12;
+  let depScore = 0;
+  let depReason = 'No dependency links';
+  if (openBlockers.length > 0 && unblocksCount === 0) {
+    depScore = 10;
     depReason = `Blocked by ${openBlockers.length} unfinished task${openBlockers.length > 1 ? 's' : ''}`;
-  } else if (unblocksCount > 0) {
-    depScore = Math.min(1, 0.7 + unblocksCount * 0.15);
-    depReason = `Unblocks ${unblocksCount} downstream task${unblocksCount > 1 ? 's' : ''}`;
+  } else if (openBlockers.length > 0 && unblocksCount > 0) {
+    depScore = 35;
+    depReason = `Unblocks ${unblocksCount}, but blocked by ${openBlockers.length}`;
+  } else if (unblocksCount >= 2) {
+    depScore = 100;
+    depReason = `Blocks ${unblocksCount} other tasks`;
+  } else if (unblocksCount === 1) {
+    depScore = 75;
+    depReason = 'Blocks 1 other task';
   }
 
-  // 6. Estimated Effort (quick-win / momentum efficiency)
-  const mins = task.estimatedDuration || 30;
-  let effortScore = 0.55;
-  let effortReason = `${mins}m estimated`;
-  if (mins <= 25) {
-    effortScore = 0.82;
-    effortReason = `${mins}m quick win`;
-  } else if (mins >= 90) {
-    effortScore = 0.65;
-    effortReason = `${mins}m deep-work block`;
+  // 7. Overdue Duration (0-100)
+  let overdueScore = 0;
+  let overdueReason = 'Not overdue';
+  if (daysDiff !== null && daysDiff < 0) {
+    const lateDays = Math.abs(daysDiff);
+    if (lateDays >= 7) overdueScore = 100;
+    else if (lateDays >= 4) overdueScore = 90;
+    else if (lateDays >= 2) overdueScore = 75;
+    else overdueScore = 55;
+    overdueReason = `${lateDays} day${lateDays > 1 ? 's' : ''} overdue`;
+  } else if (task.isOverdue) {
+    overdueScore = 65;
+    overdueReason = 'Marked overdue';
   }
 
-  const factors: SmartPriorityFactor[] = [
-    {
-      key: 'deadlineProximity',
-      label: 'Deadline',
-      rawScore: deadlineScore,
-      weightedPoints: (deadlineScore * weights.deadlineProximity * 100) / totalWeight,
-      reason: deadlineReason,
-    },
-    {
-      key: 'importance',
-      label: 'Importance',
-      rawScore: importanceScore,
-      weightedPoints: (importanceScore * weights.importance * 100) / totalWeight,
-      reason: importanceReason,
-    },
-    {
-      key: 'urgency',
-      label: 'Urgency',
-      rawScore: urgencyScore,
-      weightedPoints: (urgencyScore * weights.urgency * 100) / totalWeight,
-      reason: urgencyReason,
-    },
-    {
-      key: 'projectPriority',
-      label: 'Project/Goal',
-      rawScore: projectScore,
-      weightedPoints: (projectScore * weights.projectPriority * 100) / totalWeight,
-      reason: projectReason,
-    },
-    {
-      key: 'dependencies',
-      label: 'Dependencies',
-      rawScore: depScore,
-      weightedPoints: (depScore * weights.dependencies * 100) / totalWeight,
-      reason: depReason,
-    },
-    {
-      key: 'effort',
-      label: 'Effort',
-      rawScore: effortScore,
-      weightedPoints: (effortScore * weights.effort * 100) / totalWeight,
-      reason: effortReason,
-    },
+  // 8. User-Defined Priority (0-100)
+  const userBase = task.isPriorityOverridden && task.priorityOverride
+    ? USER_PRIORITY_SCALE[task.priorityOverride]
+    : USER_PRIORITY_SCALE[task.priority] ?? 45;
+  const userScore = task.isPriorityOverridden ? Math.min(100, userBase + 5) : userBase;
+  const userReason = task.isPriorityOverridden
+    ? `Manual override: ${task.priorityOverride || task.priority}`
+    : `User priority: ${task.priority}`;
+
+  const rawFactors: Array<{
+    key: keyof PriorityWeightsConfig;
+    label: string;
+    rawScore: number;
+    weightPct: number;
+    reason: string;
+  }> = [
+    { key: 'deadlineProximity', label: 'Deadline Proximity', rawScore: deadlineScore, weightPct: weights.deadlineProximity, reason: deadlineReason },
+    { key: 'importance', label: 'Task Importance', rawScore: importanceScore, weightPct: weights.importance, reason: importanceReason },
+    { key: 'urgency', label: 'Task Urgency', rawScore: urgencyScore, weightPct: weights.urgency, reason: urgencyReason },
+    { key: 'estimatedTime', label: 'Estimated Time', rawScore: estimatedTimeScore, weightPct: weights.estimatedTime, reason: estimatedTimeReason },
+    { key: 'projectImportance', label: 'Project Importance', rawScore: projectScore, weightPct: weights.projectImportance, reason: projectReason },
+    { key: 'dependencies', label: 'Dependencies', rawScore: depScore, weightPct: weights.dependencies, reason: depReason },
+    { key: 'overdueDuration', label: 'Overdue Duration', rawScore: overdueScore, weightPct: weights.overdueDuration, reason: overdueReason },
+    { key: 'userPriority', label: 'User Priority', rawScore: userScore, weightPct: weights.userPriority, reason: userReason },
   ];
 
-  const totalScore = Math.min(
+  const factors: SmartPriorityFactor[] = rawFactors.map((f) => ({
+    ...f,
+    weightedPoints: Number(((f.rawScore * f.weightPct) / 100).toFixed(2)),
+  }));
+
+  const rawTotal = Math.min(
     100,
     Math.max(0, Math.round(factors.reduce((sum, f) => sum + f.weightedPoints, 0)))
   );
 
-  const recommendedPriority: Priority =
-    totalScore >= 76 ? 'critical' : totalScore >= 58 ? 'high' : totalScore >= 38 ? 'medium' : 'low';
+  // Blocked tasks cannot outrank ready critical tasks unless manually overridden
+  const score = openBlockers.length > 0 && !task.isPriorityOverridden
+    ? Math.min(rawTotal, 64)
+    : rawTotal;
 
-  const topReasons = [...factors]
+  const recommendedPriority = classifyPriorityScore(score);
+  const isOverridden = Boolean(task.isPriorityOverridden);
+  const effectivePriority = isOverridden && task.priorityOverride ? task.priorityOverride : task.priority;
+
+  const activeReasons = [...factors]
+    .filter((f) => f.rawScore > 0)
     .sort((a, b) => b.weightedPoints - a.weightedPoints)
     .slice(0, 2)
     .map((f) => f.reason);
 
+  const explanation =
+    activeReasons.length > 0
+      ? activeReasons.join(' · ')
+      : 'Low urgency — no deadline, project, or dependency pressure';
+
+  const canPostponeSafely =
+    score < 30 &&
+    unblocksCount === 0 &&
+    overdueScore === 0 &&
+    (daysDiff === null || daysDiff > 7);
+
   return {
     taskId: task.id,
-    score: totalScore,
+    score,
     recommendedPriority,
+    effectivePriority,
+    isOverridden,
     factors,
-    explanation: topReasons.join(' · '),
+    explanation,
+    blocksCount: unblocksCount,
+    blockedByCount: openBlockers.length,
+    canPostponeSafely,
+  };
+}
+
+/**
+ * Generates Top 3 tasks, deadline warnings, dependency-first advice, and safe-to-postpone items.
+ */
+export function generateSmartPriorityOverview(
+  ctx: TaskIntelligenceContext,
+  todayStr: string,
+  weights: PriorityWeightsConfig = DEFAULT_PRIORITY_WEIGHTS
+): SmartPriorityOverview {
+  const openTasks = ctx.tasks.filter((t) => !t.isCompleted && !t.isArchived);
+  const scored = openTasks
+    .map((task) => ({
+      task,
+      smart: computeSmartPriority(task, ctx, todayStr, weights),
+    }))
+    .sort((a, b) => {
+      // Unblocked tasks precede blocked tasks on tie
+      if (a.smart.blockedByCount === 0 && b.smart.blockedByCount > 0 && Math.abs(a.smart.score - b.smart.score) < 12) {
+        return -1;
+      }
+      if (b.smart.blockedByCount === 0 && a.smart.blockedByCount > 0 && Math.abs(a.smart.score - b.smart.score) < 12) {
+        return 1;
+      }
+      return b.smart.score - a.smart.score;
+    });
+
+  const readyOrTop = scored.filter((x) => x.smart.blockedByCount === 0);
+  const topThree = (readyOrTop.length >= 3 ? readyOrTop : scored).slice(0, 3);
+
+  const distribution: SmartPriorityOverview['distribution'] = {
+    critical: 0,
+    high: 0,
+    medium: 0,
+    low: 0,
+    total: scored.length,
+  };
+  for (const item of scored) {
+    distribution[item.smart.recommendedPriority] += 1;
+  }
+
+  const todayMs = new Date(`${todayStr}T00:00:00`).getTime();
+  const deadlineWarnings = scored
+    .filter(({ task }) => {
+      if (task.isOverdue) return true;
+      if (!task.dueDate) return false;
+      const diff = Math.round((new Date(`${task.dueDate}T00:00:00`).getTime() - todayMs) / 86400000);
+      return diff <= 2;
+    })
+    .slice(0, 5)
+    .map(({ task, smart }) => {
+      const diff = task.dueDate
+        ? Math.round((new Date(`${task.dueDate}T00:00:00`).getTime() - todayMs) / 86400000)
+        : -1;
+      const warning =
+        diff < 0 || task.isOverdue
+          ? `Overdue (${task.dueDate || 'past due'})`
+          : diff === 0
+          ? `Due today${task.dueTime ? ` at ${task.dueTime}` : ''}`
+          : `Due in ${diff} day${diff > 1 ? 's' : ''}`;
+      return { task, smart, warning };
+    });
+
+  const completeBeforeOthers = scored
+    .filter(({ smart }) => smart.blocksCount > 0 && smart.blockedByCount === 0)
+    .slice(0, 4)
+    .map(({ task, smart }) => ({
+      task,
+      smart,
+      reason: `Complete "${task.title}" first because it blocks ${smart.blocksCount} other task${smart.blocksCount > 1 ? 's' : ''}${
+        task.dueDate ? ` and is due ${task.dueDate === todayStr ? 'today' : task.dueDate}` : ''
+      }.`,
+    }));
+
+  const safeToPostpone = scored
+    .filter(({ smart }) => smart.canPostponeSafely)
+    .slice(0, 4)
+    .map(({ task, smart }) => ({
+      task,
+      smart,
+      reason: `Score ${smart.score}/100 · No urgent deadline and blocks 0 tasks.`,
+    }));
+
+  return {
+    recommendedNext: topThree[0] || null,
+    topThree,
+    deadlineWarnings,
+    completeBeforeOthers,
+    safeToPostpone,
+    distribution,
   };
 }
 
@@ -351,7 +564,6 @@ export function detectDeadlineRisks(
       });
     }
 
-    // Dependency inversion: task due before an unfinished blocker
     if (t.dueDate && t.dependsOnTaskIds?.length) {
       for (const depId of t.dependsOnTaskIds) {
         const blocker = taskMap.get(depId);
@@ -380,7 +592,7 @@ export function detectDeadlineRisks(
         severity: totalMins > 480 ? 'critical' : 'warning',
         kind: 'day_overload',
         dueDate: date,
-        reason: `${Math.round(totalMins / 60 * 10) / 10}h of tasks scheduled on ${date} exceeds 6h capacity.`,
+        reason: `${Math.round((totalMins / 60) * 10) / 10}h of tasks scheduled on ${date} exceeds 6h capacity.`,
       });
     }
   }
@@ -413,7 +625,7 @@ export function analyzeWorkload(
     const classMinutes = dayClasses.reduce((sum, slot) => {
       const [sh, sm] = slot.startTime.split(':').map(Number);
       const [eh, em] = slot.endTime.split(':').map(Number);
-      const diff = (eh * 60 + em) - (sh * 60 + sm);
+      const diff = eh * 60 + em - (sh * 60 + sm);
       return sum + (diff > 0 ? diff : 60);
     }, 0);
 
@@ -529,7 +741,7 @@ export function generateSmartScheduleSlots(
       suggestedDate: chosenDay.date,
       suggestedTime,
       estimatedDuration: dur,
-      reason: `Smart score ${smart.score} · ${chosenDay.label} has lowest load (${Math.round(currentMins / 60 * 10) / 10}h).`,
+      reason: `Smart score ${smart.score} · ${chosenDay.label} has lowest load (${Math.round((currentMins / 60) * 10) / 10}h).`,
     });
   }
 
@@ -548,7 +760,6 @@ export function generateTaskRecommendations(
     ctx.tasks.filter((t) => !t.isCompleted && !t.isArchived).map((t) => t.title.toLowerCase())
   );
 
-  // 1. Unblocked critical bottleneck task
   const unblocking = ctx.tasks
     .filter((t) => !t.isCompleted && !t.isArchived)
     .map((t) => ({
@@ -569,7 +780,6 @@ export function generateTaskRecommendations(
     });
   }
 
-  // 2. Low-attendance academic subject without open study/catchup task
   const lowSub = ctx.academicSubjects.find(
     (s) =>
       s.totalClasses > 0 &&
@@ -595,7 +805,6 @@ export function generateTaskRecommendations(
     });
   }
 
-  // 3. Evening Review tomorrowPriorities not converted into tasks
   const latestReview = [...ctx.eveningReviews].sort((a, b) => b.date.localeCompare(a.date))[0];
   if (latestReview) {
     const missingPriority = latestReview.tomorrowPriorities.find(
@@ -619,7 +828,6 @@ export function generateTaskRecommendations(
     }
   }
 
-  // 4. High-priority Goal with 0 open tasks
   const orphanGoal = ctx.goals.find(
     (g) =>
       !g.isArchived &&
@@ -655,10 +863,6 @@ export interface TaskBreakdownResult {
   explanation: string;
 }
 
-/**
- * Generates actionable subtasks using connected Gemini API when configured,
- * or real structural decomposition grounded in task metadata + RAG notes.
- */
 export async function generateTaskBreakdown(
   taskInput: {
     title: string;
@@ -684,7 +888,6 @@ export async function generateTaskBreakdown(
     3
   );
 
-  // Connected AI path when user has configured a Gemini API key
   if (geminiApiKey && geminiApiKey.trim()) {
     try {
       const contextLines = related
@@ -740,7 +943,6 @@ export async function generateTaskBreakdown(
     }
   }
 
-  // Local structural breakdown grounded in actual task text, duration, and matched notes
   const steps: string[] = [];
   const rawDetails = [taskInput.description, taskInput.notes].filter(Boolean).join('\n');
   const extractedLines = rawDetails

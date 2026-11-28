@@ -2,6 +2,13 @@ import { create } from 'zustand';
 import { v4 as uuidv4 } from 'uuid';
 import { LifeOSRepository } from '../db/repository';
 import { todayLocal, toLocalDateString } from '../lib/dates';
+import {
+  computeSmartPriority,
+  loadPriorityWeights,
+  normalizeWeightsTo100,
+  savePriorityWeights,
+  type PriorityWeightsConfig,
+} from '../services/taskIntelligenceService';
 import type {
   Goal,
   Task,
@@ -110,6 +117,9 @@ interface StoreState {
   bulkCompleteTasks: (ids: string[]) => Promise<void>;
   bulkUpdateTasks: (ids: string[], updates: Partial<Task>) => Promise<void>;
   bulkDeleteTasks: (ids: string[]) => Promise<void>;
+  recalculateTaskPriorities: (weights?: PriorityWeightsConfig) => Promise<void>;
+  setTaskPriorityOverride: (id: string, priority: Priority | null) => Promise<void>;
+  updatePriorityWeights: (weights: PriorityWeightsConfig) => Promise<void>;
 
   // 3. Habits (Advanced Habit Tracking 2.0)
   habits: Habit[];
@@ -787,7 +797,8 @@ export const useStore = create<StoreState>((set, get) => ({
           initError: null,
           isOnboardingOpen: shouldOpenOnboarding,
         });
-        get().markOverdueTasks();
+        await get().markOverdueTasks();
+        await get().recalculateTaskPriorities();
 
         // Request persistent storage on first run with one-time notice
         if (typeof navigator !== 'undefined' && navigator.storage && navigator.storage.persist) {
@@ -1359,13 +1370,48 @@ export const useStore = create<StoreState>((set, get) => ({
       id: uuidv4(),
       isCompleted: taskData.isCompleted ?? false,
       isOverdue: false,
+      isPriorityOverridden: taskData.isPriorityOverridden,
+      priorityOverride: taskData.priorityOverride,
       subtasks: taskData.subtasks ?? [],
       createdAt: now,
       updatedAt: now,
     };
+    const stateSnap = get();
+    const todayStr = todayLocal(stateSnap.settings.dayStartHour);
+    const weights = stateSnap.settings.priorityWeights || loadPriorityWeights();
+    const computed = computeSmartPriority(
+      newTask,
+      {
+        tasks: [newTask, ...stateSnap.tasks],
+        goals: stateSnap.goals,
+        careerProjects: stateSnap.careerProjects,
+        academicSubjects: stateSnap.academicSubjects,
+        timetableSlots: stateSnap.timetableSlots,
+        eveningReviews: stateSnap.eveningReviews,
+        obsidianNotes: stateSnap.obsidianNotes,
+      },
+      todayStr,
+      weights
+    );
+    newTask.smartPriorityScore = computed.score;
+    newTask.smartPriorityLevel = computed.recommendedPriority;
+    newTask.smartPriorityReason = computed.explanation;
+    newTask.smartPriorityUpdatedAt = now;
+    newTask.smartPriorityMetadata = {
+      topFactors: computed.factors
+        .filter((f) => f.rawScore > 0)
+        .sort((a, b) => b.weightedPoints - a.weightedPoints)
+        .slice(0, 3)
+        .map((f) => ({ key: f.key, label: f.label, score: f.rawScore, weight: f.weightPct })),
+      blocksCount: computed.blocksCount,
+      blockedByCount: computed.blockedByCount,
+      canPostponeSafely: computed.canPostponeSafely,
+    };
+
     set((s) => ({ tasks: [newTask, ...s.tasks] }));
     try {
       await LifeOSRepository.saveTask(newTask);
+      await get().recalculateTaskPriorities();
     } catch (err) {
       set((s) => ({ tasks: s.tasks.filter((t) => t.id !== newTask.id) }));
       get().addToast({
@@ -1395,6 +1441,7 @@ export const useStore = create<StoreState>((set, get) => ({
     if (updatedTask) {
       try {
         await LifeOSRepository.saveTask(updatedTask);
+        await get().recalculateTaskPriorities();
       } catch (err) {
         set((s) => ({
           tasks: s.tasks.map((t) => (t.id === id ? prevTask : t)),
@@ -1435,6 +1482,7 @@ export const useStore = create<StoreState>((set, get) => ({
     try {
       await LifeOSRepository.deleteTask(id);
       await Promise.all(affectedDependents.map((dep) => LifeOSRepository.saveTask(dep)));
+      await get().recalculateTaskPriorities();
     } catch (err) {
       set({ tasks: prevTasks });
       get().addToast({
@@ -1688,6 +1736,7 @@ export const useStore = create<StoreState>((set, get) => ({
     }));
     if (updatedTask) {
       await LifeOSRepository.saveTask(updatedTask);
+      await get().recalculateTaskPriorities();
       get().addToast({
         type: 'info',
         title: 'Task Rescheduled',
@@ -1758,6 +1807,7 @@ export const useStore = create<StoreState>((set, get) => ({
     };
     set((s) => ({ tasks: [newTask, ...s.tasks] }));
     await LifeOSRepository.saveTask(newTask);
+    await get().recalculateTaskPriorities();
     get().addToast({
       type: 'success',
       title: 'Task Created',
@@ -1827,6 +1877,7 @@ export const useStore = create<StoreState>((set, get) => ({
     set({ tasks: nextTasks });
     try {
       await Promise.all(changed.map((t) => LifeOSRepository.saveTask(t)));
+      await get().recalculateTaskPriorities();
     } catch (err) {
       set({ tasks: prevTasks });
       get().addToast({
@@ -1842,6 +1893,104 @@ export const useStore = create<StoreState>((set, get) => ({
     for (const id of ids) {
       await get().deleteTask(id);
     }
+  },
+
+  recalculateTaskPriorities: async (overrideWeights?: PriorityWeightsConfig) => {
+    const state = get();
+    const todayStr = todayLocal(state.settings.dayStartHour);
+    const weights = normalizeWeightsTo100(
+      overrideWeights || state.settings.priorityWeights || loadPriorityWeights()
+    );
+    const now = new Date().toISOString();
+    const ctx = {
+      tasks: state.tasks,
+      goals: state.goals,
+      careerProjects: state.careerProjects,
+      academicSubjects: state.academicSubjects,
+      timetableSlots: state.timetableSlots,
+      eveningReviews: state.eveningReviews,
+      obsidianNotes: state.obsidianNotes,
+    };
+
+    const changedTasks: Task[] = [];
+    const nextTasks = state.tasks.map((task) => {
+      if (task.isArchived) return task;
+      const smart = computeSmartPriority(task, ctx, todayStr, weights);
+      const nextMeta = {
+        topFactors: smart.factors
+          .filter((f) => f.rawScore > 0)
+          .sort((a, b) => b.weightedPoints - a.weightedPoints)
+          .slice(0, 3)
+          .map((f) => ({ key: f.key, label: f.label, score: f.rawScore, weight: f.weightPct })),
+        blocksCount: smart.blocksCount,
+        blockedByCount: smart.blockedByCount,
+        canPostponeSafely: smart.canPostponeSafely,
+      };
+
+      const changed =
+        task.smartPriorityScore !== smart.score ||
+        task.smartPriorityLevel !== smart.recommendedPriority ||
+        task.smartPriorityReason !== smart.explanation ||
+        task.smartPriorityMetadata?.blocksCount !== nextMeta.blocksCount ||
+        task.smartPriorityMetadata?.blockedByCount !== nextMeta.blockedByCount;
+
+      if (!changed) return task;
+
+      const updated: Task = {
+        ...task,
+        smartPriorityScore: smart.score,
+        smartPriorityLevel: smart.recommendedPriority,
+        smartPriorityReason: smart.explanation,
+        smartPriorityUpdatedAt: now,
+        smartPriorityMetadata: nextMeta,
+      };
+      changedTasks.push(updated);
+      return updated;
+    });
+
+    if (changedTasks.length === 0) return;
+    set({ tasks: nextTasks });
+    try {
+      await Promise.all(changedTasks.map((t) => LifeOSRepository.saveTask(t)));
+    } catch {
+      // Non-fatal background cache sync; in-memory scores remain consistent
+    }
+  },
+
+  setTaskPriorityOverride: async (id: string, priority: Priority | null) => {
+    const task = get().tasks.find((t) => t.id === id);
+    if (!task) return;
+    if (priority === null) {
+      const targetPriority = task.smartPriorityLevel || task.priority;
+      await get().updateTask(id, {
+        priority: targetPriority,
+        isPriorityOverridden: false,
+        priorityOverride: null,
+      });
+      get().addToast({
+        type: 'info',
+        title: 'AI Priority Restored',
+        message: `"${task.title}" reverted to AI classification (${targetPriority}).`,
+      });
+    } else {
+      await get().updateTask(id, {
+        priority,
+        isPriorityOverridden: true,
+        priorityOverride: priority,
+      });
+      get().addToast({
+        type: 'info',
+        title: 'Manual Priority Override',
+        message: `"${task.title}" pinned to ${priority}.`,
+      });
+    }
+  },
+
+  updatePriorityWeights: async (weights: PriorityWeightsConfig) => {
+    const normalized = normalizeWeightsTo100(weights);
+    savePriorityWeights(normalized);
+    await get().updateSettings({ priorityWeights: normalized });
+    await get().recalculateTaskPriorities(normalized);
   },
 
   markOverdueTasks: async () => {

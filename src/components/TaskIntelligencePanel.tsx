@@ -20,6 +20,7 @@ import {
   detectDeadlineRisks,
   generateSmartScheduleSlots,
   generateTaskRecommendations,
+  normalizeWeightsTo100,
   type PriorityWeightsConfig,
   type SmartPriorityResult,
   type TaskIntelligenceContext,
@@ -36,11 +37,13 @@ type IntelTab = 'briefing' | 'risks' | 'schedule' | 'workload' | 'weights';
 
 const WEIGHT_LABELS: Array<{ key: keyof PriorityWeightsConfig; label: string }> = [
   { key: 'deadlineProximity', label: 'Deadline Proximity' },
-  { key: 'importance', label: 'Importance (Priority & Goal)' },
-  { key: 'urgency', label: 'Task Urgency (Time-box & Effort)' },
-  { key: 'projectPriority', label: 'Project Priority' },
-  { key: 'dependencies', label: 'Dependency Leverage' },
-  { key: 'effort', label: 'Estimated Effort Fit' },
+  { key: 'importance', label: 'Task Importance' },
+  { key: 'urgency', label: 'Task Urgency' },
+  { key: 'estimatedTime', label: 'Estimated Time' },
+  { key: 'projectImportance', label: 'Project Importance' },
+  { key: 'dependencies', label: 'Dependencies' },
+  { key: 'overdueDuration', label: 'Overdue Duration' },
+  { key: 'userPriority', label: 'User-Defined Priority' },
 ];
 
 export default function TaskIntelligencePanel({
@@ -64,6 +67,7 @@ export default function TaskIntelligencePanel({
   const addToast = useStore((s) => s.addToast);
 
   const [tab, setTab] = useState<IntelTab>('briefing');
+  const [draftWeights, setDraftWeights] = useState<PriorityWeightsConfig>(weights);
   const todayStr = todayLocal(settings.dayStartHour);
 
   const ctx: TaskIntelligenceContext = useMemo(
@@ -109,6 +113,8 @@ export default function TaskIntelligencePanel({
     .filter((t) => !t.isCompleted && !t.isArchived && t.dueDate === todayStr)
     .reduce((sum, t) => sum + (t.estimatedDuration || 30), 0);
 
+  const draftSum = Object.values(draftWeights).reduce((a, b) => a + b, 0);
+
   const handleRescheduleAllOverdue = async () => {
     const overdueIds = tasks
       .filter((t) => !t.isCompleted && !t.isArchived && (t.isOverdue || (t.dueDate && t.dueDate < todayStr)))
@@ -143,7 +149,7 @@ export default function TaskIntelligencePanel({
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Sparkles size={15} color="var(--accent-primary)" />
           <span style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--text-primary)' }}>
-            Task Intelligence &amp; Prioritization Engine
+            Task Intelligence &amp; Scoring Weights
           </span>
           <span className="badge badge-silver font-tabular" style={{ fontSize: '10.5px' }}>
             Live OS Data{settings.geminiApiKey ? ' · Gemini Connected' : ''}
@@ -156,7 +162,7 @@ export default function TaskIntelligencePanel({
             { id: 'risks', label: 'Risks & Overdue', icon: AlertTriangle, badge: risks.length },
             { id: 'schedule', label: 'Smart Schedule', icon: CalendarClock, badge: scheduleSlots.length },
             { id: 'workload', label: 'Workload', icon: BarChart2 },
-            { id: 'weights', label: 'Priority Weights', icon: Sliders },
+            { id: 'weights', label: '8-Factor Weights', icon: Sliders },
           ]}
           activeId={tab}
           onChange={setTab}
@@ -169,7 +175,7 @@ export default function TaskIntelligencePanel({
           <div className="card card-sm" style={{ background: 'var(--bg-subtle)', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <span className="section-eyebrow">Daily Task Briefing</span>
             <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-              Today has <strong style={{ color: 'var(--text-primary)' }}>{Math.round(todayLoadMinutes / 60 * 10) / 10}h</strong> estimated work queued,{' '}
+              Today has <strong style={{ color: 'var(--text-primary)' }}>{Math.round((todayLoadMinutes / 60) * 10) / 10}h</strong> estimated work queued,{' '}
               <strong style={{ color: overdueAnalysis.count > 0 ? 'var(--status-danger)' : 'var(--text-primary)' }}>
                 {overdueAnalysis.count} overdue
               </strong>{' '}
@@ -195,7 +201,7 @@ export default function TaskIntelligencePanel({
                       {task.title}
                     </div>
                     <div style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>
-                      Score {smart?.score} · {smart?.explanation}
+                      Score {smart?.score} ({smart?.recommendedPriority}) · {smart?.explanation}
                     </div>
                   </div>
                   <button
@@ -400,7 +406,15 @@ export default function TaskIntelligencePanel({
 
       {tab === 'weights' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '10px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+            <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+              Configure scoring distribution (normalized to 100% upon save).
+            </span>
+            <span className={`badge font-tabular ${draftSum === 100 ? 'badge-success' : 'badge-warning'}`}>
+              Draft Total: {draftSum}%
+            </span>
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '10px' }}>
             {WEIGHT_LABELS.map((w) => (
               <label
                 key={w.key}
@@ -415,27 +429,43 @@ export default function TaskIntelligencePanel({
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                   <span style={{ fontWeight: 600 }}>{w.label}</span>
                   <span className="font-tabular" style={{ color: 'var(--accent-light)', fontWeight: 700 }}>
-                    {weights[w.key]}
+                    {draftWeights[w.key]}%
                   </span>
                 </div>
                 <input
                   type="range"
                   min={0}
                   max={50}
-                  value={weights[w.key]}
-                  onChange={(e) => onChangeWeights({ ...weights, [w.key]: Number(e.target.value) })}
+                  value={draftWeights[w.key]}
+                  onChange={(e) =>
+                    setDraftWeights((prev) => ({ ...prev, [w.key]: Number(e.target.value) }))
+                  }
                   style={{ width: '100%', accentColor: 'var(--accent-primary)' }}
                 />
               </label>
             ))}
           </div>
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
             <button
               type="button"
-              onClick={() => onChangeWeights(DEFAULT_PRIORITY_WEIGHTS)}
+              onClick={() => {
+                setDraftWeights(DEFAULT_PRIORITY_WEIGHTS);
+                onChangeWeights(DEFAULT_PRIORITY_WEIGHTS);
+              }}
               className="btn btn-ghost btn-sm"
             >
-              <RotateCcw size={12} /> Reset Default Weights
+              <RotateCcw size={12} /> Reset Defaults (100%)
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const normalized = normalizeWeightsTo100(draftWeights);
+                setDraftWeights(normalized);
+                onChangeWeights(normalized);
+              }}
+              className="btn btn-primary btn-sm"
+            >
+              <Check size={12} /> Normalize to 100% &amp; Recalculate
             </button>
           </div>
         </div>
