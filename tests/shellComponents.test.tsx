@@ -78,7 +78,7 @@ describe('Redesigned Shell Interactive Components', () => {
     expect(onOpenQuickTask).toHaveBeenCalledTimes(1);
   });
 
-  it('toggles theme cleanly from ThemeToggle and Sidebar theme buttons', () => {
+  it('toggles theme cleanly from ThemeToggle and omits theme switcher from Sidebar', () => {
     useStore.setState((s) => ({
       settings: { ...s.settings, theme: 'dark' },
     }));
@@ -94,11 +94,15 @@ describe('Redesigned Shell Interactive Components', () => {
     expect(useStore.getState().settings.theme).toBe('light');
     expect(document.documentElement.getAttribute('data-theme')).toBe('light');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Obsidian' }));
+    fireEvent.click(screen.getByLabelText('Toggle theme'));
     expect(useStore.getState().settings.theme).toBe('dark');
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Paper' }));
-    expect(useStore.getState().settings.theme).toBe('light');
+    expect(screen.queryByRole('button', { name: 'Obsidian', exact: true })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Paper', exact: true })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Obsidian', exact: true }));
+    expect(useStore.getState().activeView).toBe('universe');
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(useStore.getState().activeView).toBe('settings');

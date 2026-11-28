@@ -60,7 +60,6 @@ export default function Sidebar({
   const rawGoals = useStore((s) => s.goals);
   const rawSubjects = useStore((s) => s.academicSubjects);
   const settings = useStore((s) => s.settings);
-  const setTheme = useStore((s) => s.setTheme);
 
   const isDemoMode = settings.isDemoMode;
   const tasks = useMemo(() => filterVisible(rawTasks, isDemoMode), [rawTasks, isDemoMode]);
@@ -117,7 +116,7 @@ export default function Sidebar({
     { id: 'focus', label: 'Deep Focus', icon: Compass },
     { id: 'review', label: 'Evening Review', icon: Moon },
     { id: 'history', label: 'Review Archive', icon: History },
-    { id: 'universe', label: 'Knowledge Universe', icon: Orbit },
+    { id: 'universe', label: 'Obsidian', icon: Orbit },
   ];
 
   const studentHub: NavItem[] = [
@@ -333,65 +332,6 @@ export default function Sidebar({
             >
               <ChevronRight size={16} />
             </button>
-          )}
-
-          {!collapsed && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                padding: '3px',
-                borderRadius: 'var(--radius-sm)',
-                background: 'var(--bg-subtle)',
-                border: '1px solid var(--border-subtle)',
-              }}
-            >
-              <button
-                type="button"
-                onClick={() => setTheme('dark')}
-                style={{
-                  flex: 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '5px',
-                  padding: '5px 8px',
-                  borderRadius: '6px',
-                  border: 'none',
-                  fontSize: '11.5px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  background: settings.theme === 'dark' ? 'var(--bg-elevated)' : 'transparent',
-                  color: settings.theme === 'dark' ? 'var(--text-primary)' : 'var(--text-muted)',
-                  boxShadow: settings.theme === 'dark' ? 'var(--shadow-xs)' : 'none',
-                }}
-              >
-                <Moon size={12} /> Obsidian
-              </button>
-              <button
-                type="button"
-                onClick={() => setTheme('light')}
-                style={{
-                  flex: 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '5px',
-                  padding: '5px 8px',
-                  borderRadius: '6px',
-                  border: 'none',
-                  fontSize: '11.5px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  background: settings.theme === 'light' ? 'var(--bg-surface)' : 'transparent',
-                  color: settings.theme === 'light' ? 'var(--text-primary)' : 'var(--text-muted)',
-                  boxShadow: settings.theme === 'light' ? 'var(--shadow-xs)' : 'none',
-                }}
-              >
-                <Sun size={12} /> Paper
-              </button>
-            </div>
           )}
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>

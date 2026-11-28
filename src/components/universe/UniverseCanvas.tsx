@@ -1249,7 +1249,7 @@ export const UniverseCanvas = forwardRef<UniverseCanvasHandle, UniverseCanvasPro
       >
         <canvas
           ref={canvasRef}
-          aria-label="Knowledge Universe Interactive Graph Canvas"
+          aria-label="Obsidian Interactive Graph Canvas"
           style={{
             display: 'block',
             width: '100%',

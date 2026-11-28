@@ -289,7 +289,7 @@ export default function KnowledgeUniversePage() {
       {/* Interactive d3-force Canvas */}
       <ErrorBoundary
         compact
-        title="Knowledge Universe Canvas Recovery"
+        title="Obsidian Canvas Recovery"
         resetKey={`${prefs.activeMode}:${projectedGraph.nodes.length}`}
         onNavigateHome={() => setActiveView('dashboard')}
       >
@@ -313,7 +313,7 @@ export default function KnowledgeUniversePage() {
           <div className="universe-brand-pill">
             <Orbit size={15} color="var(--accent-primary)" />
             <span style={{ fontWeight: 700, fontSize: '13px', color: 'var(--text-primary)' }}>
-              Knowledge Universe
+              Obsidian
             </span>
             <span
               className="font-tabular"
@@ -336,7 +336,7 @@ export default function KnowledgeUniversePage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search nodes, tags, domains..."
-              aria-label="Search Knowledge Universe nodes"
+              aria-label="Search Obsidian nodes"
               style={{
                 background: 'transparent',
                 border: 'none',
@@ -870,7 +870,7 @@ export default function KnowledgeUniversePage() {
           addToast({
             type: 'success',
             title: 'Relationship Created',
-            message: 'Nodes linked in Knowledge Universe.',
+            message: 'Nodes linked in Obsidian.',
           });
         }}
       />

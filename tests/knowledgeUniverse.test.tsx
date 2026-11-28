@@ -412,7 +412,7 @@ describe('Knowledge Universe 2.0 & INR Currency Suite', () => {
       />
     );
 
-    expect(screen.getByLabelText('Knowledge Universe Interactive Graph Canvas')).toBeInTheDocument();
+    expect(screen.getByLabelText('Obsidian Interactive Graph Canvas')).toBeInTheDocument();
 
     // Update node metadata without changing topology
     rerender(
@@ -428,7 +428,7 @@ describe('Knowledge Universe 2.0 & INR Currency Suite', () => {
       />
     );
 
-    expect(screen.getByLabelText('Knowledge Universe Interactive Graph Canvas')).toBeInTheDocument();
+    expect(screen.getByLabelText('Obsidian Interactive Graph Canvas')).toBeInTheDocument();
   });
 
   it('recovers cleanly through ErrorBoundary on transient render failures', () => {
@@ -440,12 +440,12 @@ describe('Knowledge Universe 2.0 & INR Currency Suite', () => {
 
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(
-      <ErrorBoundary title="Knowledge Universe Canvas Recovery">
+      <ErrorBoundary title="Obsidian Canvas Recovery">
         <FaultyChild />
       </ErrorBoundary>
     );
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Knowledge Universe Canvas Recovery');
+    expect(screen.getByRole('alert')).toHaveTextContent('Obsidian Canvas Recovery');
     expect(screen.getByRole('alert')).toHaveTextContent('Synthetic canvas fault');
 
     shouldThrow = false;
@@ -466,7 +466,8 @@ describe('Knowledge Universe 2.0 & INR Currency Suite', () => {
 
     await waitFor(() => {
       expect(useStore.getState().activeView).toBe('universe');
-      expect(screen.getByLabelText('Knowledge Universe Interactive Graph Canvas')).toBeInTheDocument();
+      expect(screen.getByLabelText('Obsidian Interactive Graph Canvas')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Obsidian' })).toBeInTheDocument();
     });
   });
 });
