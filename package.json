@@ -10,7 +10,11 @@
     "test": "vitest run",
     "lint": "eslint src",
     "cap:sync": "npm run build && npx cap sync android",
-    "android:open": "npx cap open android"
+    "android:open": "npx cap open android",
+    "sync": "node scripts/sync/git-sync.mjs sync",
+    "sync-start": "node scripts/sync/git-sync.mjs start",
+    "sync-status": "node scripts/sync/git-sync.mjs status",
+    "sync-finish": "node scripts/sync/git-sync.mjs finish"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
