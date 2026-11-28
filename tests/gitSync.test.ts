@@ -167,4 +167,24 @@ describe('Team Git Synchronization Suite (git-sync.mjs)', () => {
     expect(syncRes.stderr).toContain('[CONFLICT]');
     expect(syncRes.stderr).toContain('README.md');
   });
+
+  it('sync-finish blocks staging secret files like .env.local and sync-setup configures safe defaults', { timeout: 20000 }, () => {
+    expect(runSync(devA, ['setup']).code).toBe(0);
+    expect(git(devA, ['config', '--local', '--get', 'pull.rebase'])).toBe('false');
+    expect(git(devA, ['config', '--local', '--get', 'fetch.prune'])).toBe('true');
+
+    expect(runSync(devA, ['start', '--branch', 'feature/secret-check']).code).toBe(0);
+    const fakeToken = ['AIzaSy', 'DummySecretValue123456'].join('');
+    fs.writeFileSync(path.join(devA, '.env.local'), `VITE_GEMINI_API_KEY=${fakeToken}\n`);
+    const res = runSync(devA, [
+      'finish',
+      '--files',
+      '.env.local',
+      '--message',
+      'chore: bad secret',
+      '--skip-checks',
+    ]);
+    expect(res.code).toBe(1);
+    expect(res.stderr).toContain('sensitive file');
+  });
 });

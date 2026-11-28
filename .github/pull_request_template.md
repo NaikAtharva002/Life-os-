@@ -17,7 +17,7 @@
 - [ ] Analytics & Productivity Intelligence
 - [ ] Academics & Attendance
 - [ ] Career & Skill Roadmap
-- [ ] AI Copilot (Astra)
+- [ ] Personal AI Agent (RIT) & Briefing
 - [ ] Obsidian Notes Vault
 - [ ] Evening Review / Archive
 - [ ] Database Schema / Repository (Dexie.js)
@@ -27,15 +27,16 @@
 
 ## Visual Verification (Screenshots / Recordings)
 <!-- If any UI or layout changes were made, attach before/after screenshots or clips here. -->
-<!-- Note: Ensure changes strictly follow the Anti-AI-Slop design rules (no purple gradients, no glassmorphism, solid surfaces, tabular figures). -->
+<!-- Note: Follow Obsidian & Paper Ink design rules and the Geist typography scale. -->
 
 ---
 
 ## Testing Completed
 <!-- Describe the manual and automated verification conducted. -->
+- [ ] `npm run lint` passes with **0 errors**.
+- [ ] `npm test` passes completely.
 - [ ] `npm run build` succeeds with **0 errors**.
 - [ ] Local manual testing performed in browser.
-- [ ] Playwright E2E suite executed (`node e2e-test.mjs`).
 - [ ] Responsive behavior verified on mobile/desktop viewports.
 
 ---
@@ -48,8 +49,8 @@
 ---
 
 ## Pre-Merge Checklist
-- [ ] **Synchronized with `develop`**: Ran `git fetch origin` and merged `origin/develop` with 0 conflicts.
-- [ ] **Follows Anti-AI-Slop Rules**: No purple AI gradients, no glowing buttons, solid surfaces, restrained radii (4-6px).
+- [ ] **Synchronized with `develop`**: Ran `npm run sync` (or merged `origin/develop`) with 0 conflicts.
+- [ ] **Design System & Typography**: Follows Obsidian & Paper Ink surfaces and Geist typography system.
 - [ ] **Target Branch**: This pull request targets `develop` (NEVER target `main` directly).
 - [ ] **No Secrets**: Verified no API keys, credentials, or `.env` files are included.
 - [ ] **Code Quality**: Meaningful commit messages, no orphaned `console.log` statements, clean TypeScript typing.

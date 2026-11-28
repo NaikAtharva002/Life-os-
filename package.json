@@ -14,7 +14,8 @@
     "sync": "node scripts/sync/git-sync.mjs sync",
     "sync-start": "node scripts/sync/git-sync.mjs start",
     "sync-status": "node scripts/sync/git-sync.mjs status",
-    "sync-finish": "node scripts/sync/git-sync.mjs finish"
+    "sync-finish": "node scripts/sync/git-sync.mjs finish",
+    "sync-setup": "node scripts/sync/git-sync.mjs setup"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",
